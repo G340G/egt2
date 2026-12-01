@@ -1826,12 +1826,7 @@ function buildDarkroom(){
   returnDoor.prompt='[ E ] RETURN TO THE CELLAR';
   z.mist=addFog(z.group,18,26,0x151613,156);z.fog=new THREE.FogExp2(z.fogColor,z.density);
   z.solids.push({minX:-10,maxX:-9.7,minZ:-12,maxZ:12},{minX:9.7,maxX:10,minZ:-12,maxZ:12},{minX:-10,maxX:-1.4,minZ:11.7,maxZ:12},{minX:1.4,maxX:10,minZ:11.7,maxZ:12},{minX:-10,maxX:10,minZ:-12.2,maxZ:-12});
-  // Il Primo is a moving absence. The light catches him; the dark lets him move.
-  const hunter=makeNPC(z.group,7.7,-9.5,'The First',0x171614,1);
-  const idx=z.interactables.findIndex(item=>item===hunter);if(idx>=0)z.interactables.splice(idx,1);
-  hunter.object.visible=false;hunter.object.scale.set(.92,1.04,.86);hunter.object.rotation.y=Math.PI;
-  hunter.dialogue={line:'You found the room. It was waiting before you were born.',choices:['What is on the tape?','Why are you following me?'],replies:['The same thing that was here before the tape: a room.','I am not following you. I am keeping the distance at which you can still choose.']};
-  storyRef.darkroomHunter=hunter;darkroomHunt={active:false,elapsed:0,reappear:0,lastFlash:0};
+  // v34: no presence that moves when unobserved. Somebody from the house may come down with a lantern (society.js).
   return z;
 }
 buildRoad(); buildHome(); buildChurch(); buildRuin(); buildAbattoir(); buildCellar(); buildDarkroom(); buildStoryExtras();
@@ -3729,7 +3724,7 @@ function endFirstTeaScene(){
   showToast('IL PRIMO IS GONE.');
 }
 function storyLine(text, prio = null) { presentLine(() => storyLineNow(text), text, null, prio); }
-function ambientLine(text) { storyLine(text, 1); }
+function ambientLine(text) { if (storyScene?.quiet) return; storyLine(text, 1); }   // v34: a quiet scene is not talked over
 function storyLineNow(text) {
   if (TEST_MODE) (window.__lines = window.__lines || []).push([Math.round(performance.now()), text.slice(0, 60)]);
   const m = /^\(/.test(text) ? null : /^([^:]+):\s*/.exec(text);
@@ -3990,45 +3985,8 @@ function escapeForest() {
   showToast('THE CAR NEVER LEFT THE CLEARING. THE ROAD TAKES YOU BACK.');
   updateMissions();
 }
-function updateDarkroomHunt(dt,t){
-  if (noEnemies()) { if (storyRef.darkroomHunter?.object) storyRef.darkroomHunter.object.visible = false; darkroomHunt.active = false; return; }
-  if(currentZone!=='darkroom'||!darkroomHunt.active||storyFlags.has('darkroom-cleared')||gameEnded||dialogueOpen||journalOpen||storyScene)return;
-  const npc=storyRef.darkroomHunter;if(!npc?.object)return;
-  const p=playerAnchor.position,h=npc.object.position;
-  darkroomHunt.elapsed+=dt;darkroomHunt.reappear-=dt;
-  const dx=p.x-h.x,dz=p.z-h.z,dist=Math.hypot(dx,dz)||.001;
-  camera.getWorldDirection(camDir2);const len=Math.hypot(camDir2.x,camDir2.z)||1;
-  const dot=(camDir2.x*dx+camDir2.z*dz)/(len*dist);
-  const lampOn=flashlightOn&&dot>.78&&dist<12;
-  if(lampOn){
-    npc.object.visible=true;darkroomHunt.lastFlash=t;
-    npc.object.rotation.y=Math.atan2(dx,dz);
-    npc.object.rotation.z=Math.sin(t*.002)*.035;
-    fear=Math.max(.10,fear-.025*dt);
-    if(dist<4.5&&darkroomHunt.warning<=0){darkroomHunt.warning=4;showToast('IL PRIMO IS STANDING IN THE LIGHT. DO NOT LOOK AWAY.');audio?.mechanicalTone(82,42,.8,'sine',.035,0);}
-  }else{
-    npc.object.visible=t-darkroomHunt.lastFlash<240;
-    darkroomHunt.warning=Math.max(0,darkroomHunt.warning-dt);
-    if(dist>1.65){
-      const step=Math.min(dist-1.55,(.78+Math.min(.55,darkroomHunt.elapsed*.012))*dt*enemySpeed()/.95);
-      h.x+=dx/dist*step;h.z+=dz/dist*step;
-    }
-  }
-  // When the player keeps the beam elsewhere, Il Primo crosses the room without a footstep.
-  if(darkroomHunt.reappear<=0&&!lampOn&&dist>5.5){
-    const back=new THREE.Vector3(-camDir2.x,0,-camDir2.z);
-    h.set(THREE.MathUtils.clamp(p.x+back.x*(4.5+Math.random()*2),-8.6,8.6),0,THREE.MathUtils.clamp(p.z+back.z*(4.5+Math.random()*2),-10.6,10.6));
-    darkroomHunt.reappear=4.5+Math.random()*3.5;npc.object.visible=false;
-    flashFragment('collapse',95);audio?.mechanicalEvent('scrape');
-  }
-  if(dist<1.45&&!lampOn){
-    flashFragment('collapse',180);
-    if(lethalContact()){darkroomHunt.active=false;triggerDeath('IL PRIMO FOUND YOU','You saw him only when the beam reached him. When the beam moved, he was already beside you. The room kept the rest of the recording.');return;}
-    enemyContact('room',()=>{h.set(THREE.MathUtils.clamp(-p.x,-8.6,8.6),0,THREE.MathUtils.clamp(-p.z,-10.6,10.6));});
-  }
-}
 function storyTick(dt, t) {
-  try { updatePorchPrimo(dt); updateAtmosphere(); updateEscalation(dt); updateCellarHunt(dt, t); updateDarkroomHunt(dt,t); updateChurchBell(dt); updateCinematic(); } catch (err) { console.error('primo', err); }
+  try { updatePorchPrimo(dt); updateAtmosphere(); updateEscalation(dt); updateCellarHunt(dt, t); updateChurchBell(dt); updateCinematic(); } catch (err) { console.error('primo', err); }
   try {
     updateEmitters(dt);
     updateIndustryNoise(dt);
@@ -6979,7 +6937,7 @@ function updateWelcome(dt) {
 }
 
 // ---- The grave under the willow (v10 §7.5) -----------------------------------
-const grave = { built: false, group: null, larvae: [], hand: null, jaw: null, case: null };
+const grave = { built: false, group: null, larvae: [], hand: null, jaw: null, case: null, head: null };
 function buildGraveV8() {
   const g = new THREE.Group(); g.position.set(-21.5, 0, 19.9); g.visible = false; zones.road.group.add(g); grave.group = g;
   const soil = v7mat(0x231a12, 1), soilLt = v7mat(0x33261a, 1);
@@ -6992,9 +6950,18 @@ function buildGraveV8() {
   const shroud = new THREE.Mesh(new THREE.CapsuleGeometry(.24, 1.25, 6, 14), linen); shroud.rotation.z = Math.PI / 2; shroud.scale.set(1, 1, .55); body.add(shroud);
   for (let i = 0; i < 9; i++) { const f = new THREE.Mesh(new THREE.TorusGeometry(.24, .018, 5, 14, Math.PI), linen); f.position.set(-.6 + i * .15, .02, 0); f.rotation.y = Math.PI / 2; f.scale.set(1, .55, 1); body.add(f); }
   const flesh = v7mat(0x7a7464, .9), dark = v7mat(0x2c261f, 1);
-  const head = new THREE.Group(); head.position.set(-.92, .05, 0); body.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(.15, 16, 12), flesh); skull.scale.set(1.05, .85, .95); head.add(skull);
-  const socketL = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), dark); socketL.position.set(-.02, .1, .06); head.add(socketL); const socketR = socketL.clone(); socketR.position.z = -.06; head.add(socketR);
+  const head = new THREE.Group(); head.position.set(-.92, .05, 0); head.scale.setScalar(.72); body.add(head); grave.head = head;   // v34: life size (about 22 cm crown to chin), and the one Dario asks for
+  // v34: the head reads as a skull with the last of the skin on it, in profile as well as from above (the
+  // face is +y, the crown -x, the chin +x): a long cranium, a brow ridge, deep orbits, the nasal opening,
+  // cheekbones, the upper teeth and the jaw that has fallen open.
+  const bone = v7mat(0xa59b84, .82), hole = v7mat(0x0d0a08, 1);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.15, 20, 14), bone); skull.scale.set(.84, 1.0, .8); skull.position.set(-.035, -.03, 0); head.add(skull);
+  const skin = new THREE.Mesh(new THREE.SphereGeometry(.151, 16, 12, 0, Math.PI * 2, 0, Math.PI * .45), flesh); skin.scale.set(.84, 1.0, .8); skin.rotation.z = Math.PI * .5; skin.position.set(-.04, -.03, 0); head.add(skin);
+  const brow = new THREE.Mesh(new THREE.CapsuleGeometry(.024, .13, 4, 8), bone); brow.rotation.x = Math.PI / 2; brow.position.set(-.035, .108, 0); brow.scale.set(1, 1, .8); head.add(brow);
+  const socketL = new THREE.Mesh(new THREE.SphereGeometry(.036, 10, 8), hole); socketL.scale.set(1, .7, 1); socketL.position.set(.005, .11, .046); head.add(socketL); const socketR = socketL.clone(); socketR.position.z = -.046; head.add(socketR);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.017, .04, 3), hole); nose.rotation.z = -Math.PI / 2; nose.position.set(.05, .118, 0); head.add(nose);
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(.058, 12, 9), bone); muzzle.scale.set(.8, .75, 1.15); muzzle.position.set(.06, .075, 0); head.add(muzzle);
+  [-1, 1].forEach(sd => { const cheek = new THREE.Mesh(new THREE.SphereGeometry(.024, 8, 6), bone); cheek.position.set(.035, .09, sd * .075); head.add(cheek); });
   const jaw = new THREE.Group(); jaw.position.set(.06, .02, 0); head.add(jaw); grave.jaw = jaw;
   const jm = new THREE.Mesh(new THREE.SphereGeometry(.1, 12, 8, 0, Math.PI * 2, Math.PI * .5, Math.PI * .5), flesh); jm.rotation.z = -Math.PI / 2; jaw.add(jm);
   const tooth = v7mat(0xc9c2ae, .5), filling = v7mat(0x6e7270, .3, { metalness: .6 });
@@ -7039,6 +7006,127 @@ function endGraveScene(save) {
   playerAnchor.position.copy(save.pos); camera.position.set(0, 1.63, 0); camera.rotation.set(save.rx, save.ry, 0); resetLook();
   journal.push({ id: 'grave-body', title: 'The Body Under the Willow', description: 'The grave held a body with my scar and my teeth. Four short healed cuts on the inside of the left forearm, evenly spaced. A guitar string in the sleeve. I have not been buried. I cannot make the two sentences agree.', kind: 'witness account', zone: 'road' }); updateJournalCount();
   storyFlags.add('grave-body-seen'); updateMissions();
+}
+
+// ---- v34: the head from the grave ---------------------------------------------------
+// Not a prop: the head of the body Tobia dug up under the willow. It is lifted out of that grave,
+// carried in his hands (visible in view), handed over, and stays wherever it is put.
+const skullCarry = { state: 'grave', home: null, q: new THREE.Quaternion(), m: new THREE.Matrix4() };
+function skullState() { return skullCarry.state; }
+function skullWorld(v = new THREE.Vector3()) { return grave.head ? grave.head.getWorldPosition(v) : v; }
+function liftSkull() {
+  const h = grave.head; if (!h || skullCarry.state === 'held') return false;
+  if (!skullCarry.home) skullCarry.home = { parent: h.parent, pos: h.position.clone(), rot: h.rotation.clone() };
+  h.parent?.remove(h); camera.add(h);
+  // low in the right of view, the face turned up toward Tobia, the jaw hanging
+  h.position.set(.15, -.21, -.5);
+  { // the face turned up toward Tobia, the crown away from him, tipped a little in the hand
+    const Y = new THREE.Vector3(-.2, .35, .92).normalize(), X = new THREE.Vector3(.08, -.92, .36).normalize(), Z = new THREE.Vector3().crossVectors(X, Y).normalize(); X.crossVectors(Y, Z).normalize();
+    h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); }
+  // this close the torch flattens it to a white blob: in the hands it takes the light the way the
+  // hands would (a darker copy of each material, given back when it is set down)
+  h.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; if (!o.userData.mat0) { o.userData.mat0 = o.material; o.material = o.material.clone(); o.material.color.multiplyScalar(.32); } } });
+  skullCarry.state = 'held'; audio?.mechanicalNoise(.25, 380, .8, .12, 0); return true;
+}
+function skullMaterials(h) { h.traverse(o => { if (o.isMesh && o.userData.mat0) { o.material.dispose(); o.material = o.userData.mat0; o.userData.mat0 = null; } }); }
+function reburySkull() {
+  const h = grave.head, H = skullCarry.home; if (!h || !H) return false; skullMaterials(h);
+  h.parent?.remove(h); H.parent.add(h); h.position.copy(H.pos); h.rotation.copy(H.rot);
+  h.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  skullCarry.state = 'grave'; return true;
+}
+// Put the head somewhere in the world: a point, facing a yaw (the face toward +yaw).
+function placeSkull(parent, x, y, z, yaw = 0) {
+  const h = grave.head; if (!h) return; skullMaterials(h); h.parent?.remove(h); parent.add(h);
+  h.position.set(x, y, z); orientSkull(h, new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), 0);
+  h.traverse(o => { if (o.isMesh) o.castShadow = true; }); skullCarry.state = 'placed';
+}
+// Face (the head's local +y) toward dir, crown (local -x) up, tipped back by tilt radians.
+function orientSkull(h, dir, tilt = 0) {
+  const Y = dir.clone().setY(0).normalize(), up = new THREE.Vector3(0, 1, 0);
+  Y.applyAxisAngle(new THREE.Vector3().crossVectors(up, Y).normalize(), -tilt);
+  const X = new THREE.Vector3(0, -1, 0).applyAxisAngle(new THREE.Vector3().crossVectors(up, dir.clone().setY(0).normalize()).normalize(), -tilt);
+  const Z = new THREE.Vector3().crossVectors(X, Y);
+  skullCarry.m.makeBasis(X, Y, Z); skullCarry.q.setFromRotationMatrix(skullCarry.m);
+  const pq = new THREE.Quaternion(); h.parent?.getWorldQuaternion(pq); h.quaternion.copy(pq.invert().multiply(skullCarry.q));
+}
+// Two-handed holds, in the rig's anatomical angles [flexion, abduction, internal rotation, elbow, supination].
+// (skullGive / skullHold / skullRaise live in ATTACK_POSES below.)
+// The kiss. No music, almost no words; the camera stays still and lets it take its time.
+// Beats (s): 0 the hand-over · 3.5 the hands · 9 the face, the lift · 13.5 the distance · 16.5 the
+// kiss · 19.5 away · 21.5 back to Tobia's eyes · 25 play again.
+function skullKiss(n, { onEnd } = {}) {
+  const h = grave.head; if (!h || !n?.rig) { onEnd?.(); return false; }
+  keys.clear();
+  const save = { pos: playerAnchor.position.clone(), rx: camera.rotation.x, ry: camera.rotation.y, fov: camera.fov };
+  const par = n.object.parent, o = n.object.position, me = playerAnchor.position;
+  // he turns to Tobia if he is standing; a seated man keeps his chair
+  if (!n.seated) n.object.rotation.y = Math.atan2(me.x - o.x, me.z - o.z);
+  const yaw = n.object.rotation.y, fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+  const music = audio?.activeMusic?.name; if (music) audio.stopMusic(music, 2.2);
+  const start = new THREE.Vector3(); h.getWorldPosition(start);
+  h.parent?.remove(h); par.add(h); par.worldToLocal(h.position.copy(start)); h.traverse(m => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
+  skullMaterials(h);
+  // Tobia's torch goes off for the length of it: the room's own light, nothing pointed at him
+  const torch = flashlight.visible; flashlight.visible = false; fillFlash.visible = false;
+  skullCarry.state = 'dario';
+  n.posed = true; n.forceEmo = { serene: .35, sad: .25 }; n.lookAt = null;
+  const W = new THREE.Vector3(), mid = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), headW = new THREE.Vector3(), mouth = new THREE.Vector3(), tmp = new THREE.Vector3();
+  const sm = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  const shotAt = (t) => {
+    n.rig.head.getWorldPosition(headW);
+    if (t < 3.5) return { pos: tmp.copy(o).addScaledVector(fwd, 1.25).setY(n.seated ? 1.38 : 1.55), look: W.copy(mid).lerp(headW, .45), fov: 50 };
+    if (t < 9) return { pos: tmp.copy(mid).addScaledVector(side, .78).addScaledVector(fwd, .42).setY(mid.y + .08), look: mid, fov: 34 };
+    if (t < 21.5) return { pos: tmp.copy(headW).addScaledVector(side, 1.05).addScaledVector(fwd, .2).setY(headW.y - .06), look: W.copy(headW).addScaledVector(fwd, .16).setY(headW.y - .07), fov: 27 };
+    return { pos: tmp.copy(o).addScaledVector(fwd, 1.7).setY(1.6), look: W.copy(headW).setY(headW.y - .35), fov: 56 };
+  };
+  storyScene = { type: 'v8', t: 0, dur: 25, i: 0, skippable: true, quiet: true, lines: [[.9, '(Dario takes it from you with both hands.)']], update(s, dt) {
+    const t = s.t;
+    if (t > 4.6 && !s.hushed) { s.hushed = true; $('subtitle-wrap').classList.remove('visible'); }   // then nothing on screen but the picture
+    // the arms: given → held at the chest → lifted to the face → lowered again
+    if (t < 1.4) setAttackPose(n, 'skullGive', 'skullGive', 1);
+    else if (t < 3.2) setAttackPose(n, 'skullGive', 'skullHold', sm((t - 1.4) / 1.8));
+    else if (t < 9.5) setAttackPose(n, 'skullHold', 'skullHold', 1);
+    else if (t < 13.5) setAttackPose(n, 'skullHold', 'skullRaise', sm((t - 9.5) / 4));
+    else if (t < 20) setAttackPose(n, 'skullRaise', 'skullRaise', 1);
+    else setAttackPose(n, 'skullRaise', 'skullHold', sm((t - 20) / 3.2));
+    // the head sits on the palms; for the kiss it is brought the last few centimetres to the mouth
+    const R = n.rig; R.arms[0].wr.getWorldPosition(a); R.arms[1].wr.getWorldPosition(b);
+    mid.copy(a).add(b).multiplyScalar(.5).addScaledVector(fwd, .05); mid.y += .085;
+    R.head.getWorldPosition(headW); mouth.copy(headW).addScaledVector(fwd, .2).setY(headW.y - .055);
+    const kiss = t < 13.5 ? 0 : t < 16.5 ? .55 * sm((t - 13.5) / 2) : t < 19.5 ? .55 + .45 * sm((t - 16.5) / 1.6) : 1 - sm((t - 19.5) / 1.8);
+    W.copy(mid).lerp(mouth, kiss);
+    if (t < 1.4) { // out of Tobia's hands into his
+      const e = sm(t / 1.4), cam = camera.getWorldPosition(tmp); W.lerpVectors(cam.addScaledVector(fwd, -.42).setY(cam.y - .3), W, e);
+    }
+    par.worldToLocal(h.position.copy(W));
+    orientSkull(h, fwd.clone().negate(), .25 - kiss * .2);
+    // where he looks: at it, then very near it; at the touch the eyes close
+    R.lookW = 1; n.lookAt = mid.clone();
+    R.eyesShut = t > 16.9 && t < 19.4 ? 1 : 0;
+    if (R.anim) R.talk = 0;
+    // the camera: three set-ups, held still; the cut is the only movement
+    const sh = shotAt(t), cut = s.lastShot !== (t < 3.5 ? 0 : t < 9 ? 1 : t < 21.5 ? 2 : 3);
+    s.lastShot = t < 3.5 ? 0 : t < 9 ? 1 : t < 21.5 ? 2 : 3;
+    if (cut || !s.shot) s.shot = { pos: sh.pos.clone(), fov: sh.fov };
+    playerAnchor.position.set(s.shot.pos.x, 0, s.shot.pos.z); camera.position.set(0, s.shot.pos.y, 0);
+    aimCamera(sh.look, cut ? 1 : Math.min(1, dt * 2.2)); setFov(cut ? sh.fov : THREE.MathUtils.lerp(camera.fov, sh.fov, Math.min(1, dt * 2)));
+    if (t >= s.dur) end();
+  }, skip(s) { s.t = s.dur; } };
+  setCinema(true);
+  function end() {
+    storyScene = null; setCinema(false); setFov(save.fov); $('subtitle-wrap').classList.remove('visible');
+    playerAnchor.position.copy(save.pos); camera.position.set(0, 1.63, 0); camera.rotation.set(save.rx, save.ry, 0); resetLook();
+    setAttackPose(n, null, null); n.rig.eyesShut = 0; n.posed = false; n.forceEmo = null; n.lookAt = null;
+    flashlight.visible = torch && flashlightOn; fillFlash.visible = torch && flashlightOn;
+    // he keeps it: set down in front of him, the face toward the room
+    const g = n.object.getWorldPosition(new THREE.Vector3()), ts = currentZone === 'home' ? storyRef.tableSeats : null, T = ts ? { x: ts.top[0], z: ts.top[1], hw: .525, hd: 2.3, y: ts.topY } : null;
+    if (T && Math.abs(g.x - T.x) < T.hw + .9 && Math.abs(g.z - T.z) < T.hd + .9) { const px = THREE.MathUtils.clamp(g.x, T.x - T.hw + .15, T.x + T.hw - .15), pz = THREE.MathUtils.clamp(g.z, T.z - T.hd + .15, T.z + T.hd - .15); placeSkull(par, ...par.worldToLocal(new THREE.Vector3(px, T.y + .075, pz)).toArray(), yaw + Math.PI); }
+    else placeSkull(par, ...par.worldToLocal(g.clone().addScaledVector(fwd, .35).setY(.075)).toArray(), yaw);
+    if (music || currentZone) audio?.setZone(currentZone);
+    onEnd?.();
+  }
+  return true;
 }
 
 // ---- The church comes down: Crollo (v10 §8.12) --------------------------------
@@ -8172,7 +8260,9 @@ const ATTACK_POSES = {
   knifeHold: [[12, 8, 8, 38, -.2]], knifeRaise: [[62, 16, 0, 96, -.3]], knifeCock: [[18, 26, -12, 112, -.4]], knifeThrust: [[78, 6, 12, 12, -.4]],
   wrenchHold: [[4, 9, 0, 16, -.1]], wrenchHigh: [[155, 22, 0, 38, 0]], wrenchSmash: [[38, 12, 0, 12, 0]],
   wrenchBack: [[-28, 86, -22, 52, 0], [62, -8, 58, 92, .2]], wrenchThrough: [[72, 12, 34, 14, 0], [44, 4, 30, 40, .2]],
-  cupOffer: [[44, 6, 18, 70, .55]], gripBehind: [[70, 14, 46, 118, -.2], [70, 14, 46, 118, -.2]], reachOut: [[66, 8, 6, 24, .2]]
+  cupOffer: [[44, 6, 18, 70, .55]], gripBehind: [[70, 14, 46, 118, -.2], [70, 14, 46, 118, -.2]], reachOut: [[66, 8, 6, 24, .2]],
+  // v34: a head carried in two hands
+  skullGive: [[42, 6, 6, 36, .9], [42, 6, 6, 36, .9]], skullHold: [[24, 10, 40, 96, .95], [24, 10, 40, 96, .95]], skullRaise: [[44, 12, 46, 126, 1.05], [44, 12, 46, 126, 1.05]]
 };
 function setAttackPose(n, from, to, k) {
   if (!n?.rig) return; if (!to) { n.armPose = null; return; }
@@ -8198,7 +8288,7 @@ function impact(kind) {
   else if (kind === 'stone') { audio.mechanicalNoise(1.6, 220, .6, .2, 0); audio.mechanicalTone(55, 48, 1.6, 'sawtooth', .04, 0); }
   else if (kind === 'kettle') { audio.mechanicalTone(1800, 2300, 2.4, 'sine', .018, 0); }
 }
-society = createSociety({ THREE, camera, playerAnchor, look, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
+society = createSociety({ THREE, camera, playerAnchor, look, skull: { state: skullState, lift: liftSkull, rebury: reburySkull, kiss: skullKiss, at: skullWorld, place: placeSkull, grave: () => grave }, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
   line: storyLine, lineNow: storyLine, say: storyLine, ambient: ambientLine, queueAction, linesBusy: () => linesPending(), clearLines,
   scene: (def) => { keys.clear(); storyScene = Object.assign({ type: 'v8', t: 0, dur: 99999, i: 0, lines: [], skippable: false }, def); setCinema(true); $('skip-hint').classList.remove('visible'); }, endScene: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); }, aim: aimCamera, fov: setFov, fade: (on, sec = .6) => { const d = $('intro-dark'); d.style.transition = `opacity ${sec}s linear`; d.style.opacity = on ? '1' : '0'; }, firstNpc: () => welcome.first, resetLook, talk: (n) => openDialogue(n), enter: (name, sp) => enterZone(name, sp), voice: speakVoice, audio: () => audio, flags: storyFlags, journal: (e) => { journal.push(e); updateJournalCount(); }, canAct: () => playerInputEnabled(), blood,
   fear: () => fear, difficulty: () => SETTINGS.difficulty, walk: walkNPC, turn: turnNPC, earplugs: setEarplugs, mat: v7mat, photoTex: socialPhotoTexture, el: (id) => $(id), welcomed: () => welcome.done, parkedVan: () => storyRef.van?.visible ? storyRef.van : null, zones: () => zones, flashlight: () => flashlightOn, buildVan: (g) => buildVan(g), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); },
@@ -8208,7 +8298,7 @@ society = createSociety({ THREE, camera, playerAnchor, look, zone: () => current
   clues: () => collected.size,
   progress: () => Math.min(1, collected.size / 8 * .7 + ['altar-lit', 'darkroom-cleared', 'church-collapsed', 'escaped-forest'].filter(f => storyFlags.has(f)).length * .075),
   peril: { PERIL, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
-if (TEST_MODE) window.__epi = { inspectTarget, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);

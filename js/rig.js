@@ -502,6 +502,7 @@ export function updatePerson(P, dt, t, camPos) {
   P.head.rotation.x += (hx - P.head.rotation.x) * Math.min(1, dt * 5);
   P.head.rotation.z += (P.headTilt - (ov ? ov.roll * 0.55 : 0) - P.head.rotation.z) * Math.min(1, dt * 3);
   let blink = 0; if (P.lids) { P.blinkT = (P.blinkT ?? (2 + P.t0 % 3)) - dt; if (P.blinkT < 0.12) blink = 1; if (P.blinkT < 0) P.blinkT = 2.4 + Math.random() * 4 * (eb.energy > 1.2 ? .6 : 1); }
+  if (P.eyesShut) blink = Math.max(blink, P.eyesShut);   // v34: held shut for a moment (a kiss, a prayer)
   let open = 0;
   if (P.talk > 0) { open = (Math.sin(t * 17 + P.t0) * 0.5 + 0.5) * (Math.sin(t * 5.3) * 0.3 + 0.7); P.talk -= dt; }
   if (lg > 0) open = Math.max(open, 0.7 + Math.sin(t * 22) * 0.3);

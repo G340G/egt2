@@ -44,6 +44,33 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 34 — the head, the house's attention, the veglia, the room below
+
+**No earplugs at the table.** Il Primo no longer puts his earplugs in at the farmhouse, at the first dinner or at any gathering, and does not touch them while talking. The orange pair stays on the cloth at his end of the table: people notice it, move it, take it, ask about it. The journal now says only that they are there and that nobody touches them.
+
+**The head from the willow.** After the grave has been dug and its scene has played, the same grave offers its head: the head of the body Tobia uncovered, not a new object (made life size, about 22 cm). He can lift it out and carry it; it is seen in his hands, and in the house whoever is looking sees it too, and reacts. Dario asks for it, once, through the existing request system, without saying why (if Tobia asks, he gets an answer that is not one). Tobia can agree, ask, refuse or say nothing; agreeing is a promise, and leaving him waiting or putting the head back breaks it. Giving it to him plays a short, silent scene: Dario takes it in both hands, looks at it, lifts it slowly to his face, stops a few centimetres short for a long moment, kisses it on the forehead with his eyes closed, and lowers it. The music stops for it, Tobia's torch goes off, nobody talks over it, and three still camera set-ups do the work. Then play resumes and Dario keeps the head, set down in front of him. The people who saw it remember it, Dario's relationship to Tobia changes, and the story travels.
+
+**One deed, several stories.** Some deeds now carry readings: what the same act becomes in the mouth of each circle. The faithful (Dario, Walter, Marta, Franco), the carers (Ines, Anna, Livia) and the doubters (Sergio, Pino, Gabri) tell it differently; Ottavio tells it as it was. A refusal of Dario's request is arrogance to one, fear to another, good sense to a third, and when a hostile teller distorts it, it can become something Tobia never did. Tobia can overhear each version once.
+
+**Nobody turns on a timer.** The guarantee that someone turns envious by the sixth clue is gone. Sitting still and keeping to oneself are still noticed, but are no longer a reason by themselves. What Tobia examines or brings back only counts if someone saw it, and the one who reads it has to be a believer or someone who already holds something against him. The pressure director no longer makes someone decide after a fixed calm period: that only happens when the house has already weighed Tobia and that person has reasons on record.
+
+**The house's attention.** The house now holds Tobia at one of six stages: unseen, noticed, discussed, tested, weighed, taken. The stage is never shown. It is read from what is already there: each person's trust, grievance and fear, the stories going round, the questions put to him, decisions taken. It goes back down when they do, and grievance with no new reasons slowly cools. The circles disagree, and it shows in the world:
+- when a story is due to pass between two people at home, they get up and go to the stove to tell it, and stop when Tobia comes in;
+- the chairs beside his place are pushed back when the house weighs him, and drawn in when the people near him are on his side;
+- someone who cares says quietly, once per stage, what is being said about him, and whether it is what they saw.
+
+**La Veglia.** When the house has weighed him, a bell goes at the wrong hour and everyone sits down. Il Primo says to sit, and Tobia chooses: his own place, the empty chair between Dario and Sergio, or standing. Bread, a knife and an empty place are in the middle of the table. Then each person says something drawn from the actual run:
+- what they saw him do, in their circle's reading;
+- what they were told, and by whom;
+- a confession, or an ambiguous remark.
+
+Someone who was there may contradict what someone else only heard. Tobia has one moment: speak, break the bread, pick up the knife and put it down, or say nothing. Il Primo says "Thank you" and puts a piece of bread in the empty place. Nothing is decided aloud. What follows depends on who said what and on what Tobia did:
+- the faithful may cool, and his place stays set;
+- or the table splits;
+- or his place is taken away, the house door is bolted against him sooner, and the one who spoke hardest may act on it.
+
+**The room under the cellar.** There is no longer a figure that moves when it is not looked at. Once Tobia has found two things in the dark room, someone from the house comes down: the hatch, the bolt, steps, a lantern. They have their own errand, timing the empty reels with a watch and writing the number down. The lantern and Tobia's torch decide whether he is seen: with the torch off, keeping still and keeping out of its light, he stays hidden. If he is found, it is a conversation with consequences, not a death.
+
 ## Version 33 — talk that does not loop, keys, the bell, paper
 
 **No more looping talk.** Every witness of something Tobia did used to pass it on, and every retelling he was near produced another overheard line, so the same remark about the same theft came round again and again and held up everything else. Now the lines on screen have three priorities. What follows an E press goes first and cuts off any chatter on screen; story and gameplay lines come next; background talk (gossip, rumours, overheard remarks, people muttering as you pass) waits behind everything, at most two at a time, expires if it has waited 20 seconds, and the same thing is never said twice within a few minutes. A rumour about something Tobia did is overheard once; after that it still travels and still changes how people feel, silently. An examined object's text is no longer overwritten by the next queued line.
