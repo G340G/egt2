@@ -7019,7 +7019,7 @@ function liftSkull() {
   if (!skullCarry.home) skullCarry.home = { parent: h.parent, pos: h.position.clone(), rot: h.rotation.clone() };
   h.parent?.remove(h); camera.add(h);
   // low in the right of view, the face turned up toward Tobia, the jaw hanging
-  h.position.set(.15, -.21, -.5);
+  h.position.set(.2, -.15, -.52);
   { // the face turned up toward Tobia, the crown away from him, tipped a little in the hand
     const Y = new THREE.Vector3(-.2, .35, .92).normalize(), X = new THREE.Vector3(.08, -.92, .36).normalize(), Z = new THREE.Vector3().crossVectors(X, Y).normalize(); X.crossVectors(Y, Z).normalize();
     h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); }
