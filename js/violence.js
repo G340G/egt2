@@ -838,27 +838,19 @@ export function createViolence(C) {
   };
   const ENVY_ORDER = ['dario', 'marta', 'walter', 'gabri', 'anna', 'franco', 'sergio', 'pino', 'ines'];
   const DIFFV = (a) => a[Math.min(3, G.difficulty())];
-  // how many people envy Tobia, by difficulty and by how close he is to the truth
-  function envyWanted(p, since) {
-    const d = G.difficulty();
-    if (d <= 0) return p >= .35 ? 1 : 0;
-    if (d === 1) return (p >= .06 || since > 120 ? 1 : 0) + (p >= .45 ? 1 : 0) + (p >= .85 ? 1 : 0);
-    if (d === 2) return (since > 50 || p > 0 ? 1 : 0) + (p >= .3 ? 1 : 0) + (p >= .65 ? 1 : 0);
-    return (since > 25 || p > 0 ? 1 : 0) + (p >= .15 ? 1 : 0) + (p >= .45 ? 1 : 0) + (p >= .8 ? 1 : 0);
-  }
   // v31: nobody snaps on a timer. The house watches what Tobia does, and somebody reads it the way the
   // faithful read everything: as Il Bianco choosing him. Each kind of behaviour has its reading. First the
   // reader is seen noticing (a line, a stare); if Tobia keeps on, they snap, and say why.
   const SUSP = {
     look: { notice: 3, snap: 6, see: (N, he, his) => `(${N} has been watching you read the house. Every time you stop at something, ${he} stops eating.)`,
       say: (U) => `${U}: You look at everything. Every paper, every wall, every crack. Like it was written for you. Like it is talking to you.`, why: (N, he, him) => `${N} watched you read the house as if it were speaking to you, and decided Il Bianco had chosen you to hear it first.` },
-    idle: { notice: 30, snap: 55, see: (N, he, his) => `(${N} is watching you sit there doing nothing. ${he[0].toUpperCase() + he.slice(1)} has gone very still too, as if trying to hear what you hear.)`,
+    idle: { notice: 30, snap: Infinity, see: (N, he, his) => `(${N} is watching you sit there doing nothing. ${he[0].toUpperCase() + he.slice(1)} has gone very still too, as if trying to hear what you hear.)`,
       say: (U) => `${U}: A whole minute. You sat there a whole minute and did not move. Only someone listening sits like that. What does it sound like? Tell me what it sounds like.`, why: (N, he, him) => `You sat still too long. ${N} decided you were listening to Il Bianco, and that it was talking to you instead of to ${him}.` },
     out: { notice: 2, snap: 3, see: (N, he, his) => `(When you come back in, ${N} looks at your shoes, at the mud on them, for a long time.)`,
       say: (U) => `${U}: Out, in, out. Where do you go in the dark? The church? On your own? It does not let anybody in on their own. Not unless it wants them.`, why: (N, he, him) => `You kept going out alone. ${N} decided you were going to meet Il Bianco without the rest of you.` },
     found: { notice: 1, snap: 2, see: (N, he, his) => `(${N} sees what you are carrying. ${his[0].toUpperCase() + his.slice(1)} face does something, and then stops doing it.)`,
       say: (U) => `${U}: That was mine to find. Years I have been looking in this house, and you walk in out of the fog and it gives itself to you.`, why: (N, he, him) => `${N} saw you find what ${he} had looked for for years.` },
-    avoid: { notice: 90, snap: 140, see: (N, he, his) => `(${N} has noticed you have not spoken to anyone. ${his[0].toUpperCase() + his.slice(1)} eyes follow you round the room.)`,
+    avoid: { notice: 90, snap: Infinity, see: (N, he, his) => `(${N} has noticed you have not spoken to anyone. ${his[0].toUpperCase() + his.slice(1)} eyes follow you round the room.)`,
       say: (U) => `${U}: You walk round and round us and never say a word. Like you are counting the chairs. Like you are working out which one is yours.`, why: (N, he, him) => `You circled the house without speaking to anyone. ${N} decided you were counting them, and choosing.` },
     traitor: { notice: 2, snap: 3, see: (N, he, his, X) => `(${N} watches you go back to ${X} again. ${he[0].toUpperCase() + he.slice(1)} says something to ${his} plate.)`,
       say: (U, X) => `${U}: You keep going back to ${X}. Whispering. ${X}! You think we do not know what the two of you talk about? Who it is you are going to tell?`, why: (N, he, him, X) => `You kept whispering with ${X}, whom ${N} despises. ${N} decided you were a traitor, and that traitors do not get to reach Il Bianco.` }
@@ -871,22 +863,27 @@ export function createViolence(C) {
   function behaviourTick(dt) {
     const U = SUS(), home = G.zone() === 'home', act = G.canAct() && !V.scene && !R.scene && !S.ui;
     if (act) U.grace += dt;
-    const ins = G.inspects?.() ?? 0; if (U.insp == null) U.insp = ins; if (ins > U.insp) { U.look += (ins - U.insp) * (home ? 1 : .5); U.insp = ins; U.idle = 0; }
+    // v34: a deed only counts as a reason if someone was there to read it
+    const eyes = home ? C.witnesses(C.playerPos()).filter(k => k !== 'primo') : [];
+    const ins = G.inspects?.() ?? 0; if (U.insp == null) U.insp = ins; if (ins > U.insp) { if (eyes.length) { U.look += ins - U.insp; U.lookBy = eyes.find(k => C.CIRCLE[k] === 'faithful') || eyes[0]; } U.insp = ins; U.idle = 0; }
     const p = C.playerPos(); if (!U.pos) U.pos = { x: p.x, z: p.z };
     const moved = Math.hypot(p.x - U.pos.x, p.z - U.pos.z) > .35; if (moved) { U.pos.x = p.x; U.pos.z = p.z; U.idle = 0; }
     else if (act && home) U.idle += dt;
     if (act && home) U.avoid += dt;
-    if (U.lastZone === 'home' && G.zone() !== 'home') U.out++;
+    if (U.lastZone === 'home' && G.zone() !== 'home') U.away = true;
+    // coming back in: only if somebody sees him come in (the mud on his shoes, what is in his hands)
+    if (U.away && home && act) { U.backT = (U.backT || 0) + dt; if (eyes.length) { U.out++; U.away = false; U.backT = 0; if (U.pendFound) { U.found += U.pendFound; U.foundBy = eyes.find(k => C.CIRCLE[k] === 'faithful') || eyes[0]; U.pendFound = 0; } } else if (U.backT > 20) { U.away = false; U.backT = 0; } }
     U.lastZone = G.zone();
-    const prog = G.progress ? G.progress() : 0; if (prog > U.lastP + .05) { U.found += Math.round((prog - U.lastP) / .0875) || 1; U.lastP = prog; }
+    const prog = G.progress ? G.progress() : 0; if (prog > U.lastP + .05) { U.pendFound = (U.pendFound || 0) + (Math.round((prog - U.lastP) / .0875) || 1); U.lastP = prog; }
   }
-  function envyWanted(p) {
-    const d = G.difficulty(), g = SUS().grace >= graceNeeded();
-    if (!g) return 0;
-    if (d <= 0) return p >= .35 ? 1 : 0;
-    if (d === 1) return 1 + (p >= .45 ? 1 : 0) + (p >= .85 ? 1 : 0);
-    if (d === 2) return 1 + (p >= .3 ? 1 : 0) + (p >= .65 ? 1 : 0);
-    return 1 + (p >= .15 ? 1 : 0) + (p >= .45 ? 1 : 0) + (p >= .8 ? 1 : 0);
+  // v34: how many people can be turned by envy depends on where the house stands with Tobia (collective
+  // attention), never on how many clues he holds or how long he has been there. Difficulty only changes how
+  // quickly a reading becomes a decision once the house is already there.
+  function envyWanted() {
+    const d = G.difficulty(), st = C.attention().stage; if (SUS().grace < graceNeeded()) return 0;
+    if (st < 3) return 0;
+    if (st === 3) return d >= 2 ? 1 : 0;
+    return 1 + (d >= 2 ? 1 : 0) + (d >= 3 ? 1 : 0);
   }
   function envyTick(dt) {
     if (!G.welcomed() || S.ending) return;
@@ -896,8 +893,7 @@ export function createViolence(C) {
     for (const m of env) { m.envySpeed = 1 + p * .55; if (S.rel[m.k]) S.rel[m.k].grievance = Math.max(S.rel[m.k].grievance, 2 + p * 4); }
     if (p > (V.envyP || 0) + .05) { const was = V.envyP || 0; V.envyP = p; if (was > 0) taunt(env); }
     if (V.envyBusy) return;
-    // v32: at the latest by the sixth clue somebody has turned, at every difficulty, wherever Tobia is
-    if (!V.everEnvy && (G.clues?.() ?? 0) >= 6 && !env.length) { forceEnvy(); return; }
+    // v34: no guarantee. Finding things does not by itself make anybody want him dead.
     if (G.zone() !== 'home' || !canStart()) return;
     // never two at once: one person turns, and the house has time to see it before the next
     if (now() - (V.lastSnap ?? -1e9) < DIFFV([200, 150, 100, 70])) return;
@@ -905,30 +901,22 @@ export function createViolence(C) {
     const scores = Object.entries(SUSP).map(([key, R0]) => [key, U[key] / (R0.snap * f), U[key] / (R0.notice * f)]).sort((a, b) => b[1] - a[1]);
     const [key, snapR, noticeR] = scores[0]; if (noticeR < 1) return;
     const R0 = SUSP[key], X = key === 'traitor' ? nm(U.traitorX) : null;
-    const candOk = (x) => x && ENVY[x] && C.alive(x) && !C.live(x) && !C.R.dead.has(x) && !R.motives[x]?.alive && x !== U.traitorX;
-    let k = key === 'traitor' && candOk(U.traitorBy) ? U.traitorBy : (U.seen[key] && candOk(U.seen[key]) ? U.seen[key] : ENVY_ORDER.find(x => candOk(x) && C.near(x, 9)));
+    // the reader has to be someone for whom the reading makes sense: a believer, or someone already against him
+    const candOk = (x) => x && ENVY[x] && C.alive(x) && !C.live(x) && !C.R.dead.has(x) && !R.motives[x]?.alive && x !== U.traitorX && (C.CIRCLE[x] === 'faithful' || (S.rel[x]?.grievance ?? 0) >= 2);
+    const by = { look: U.lookBy, found: U.foundBy }[key];
+    let k = key === 'traitor' && candOk(U.traitorBy) ? U.traitorBy : (U.seen[key] && candOk(U.seen[key]) ? U.seen[key] : candOk(by) && C.near(by, 9) ? by : ENVY_ORDER.find(x => candOk(x) && C.near(x, 9) && C.witnesses(C.playerPos()).includes(x)));
     if (!k) return; const n = C.npcOf(k); if (!n || !C.sameZone(n)) return;
     if (!U.seen[key]) {
       // first: they are seen noticing it. The player is told what is being read into what he does.
       U.seen[key] = k; n.stareUntil = G.elapsed() + 18; n.forceEmo = { contempt: .5, anger: .3 };
       G.line(R0.see(nm(k), he(k), his(k), X)); G.peril.shock(.25); return;
     }
-    if (snapR < 1 || env.length >= envyWanted(p)) return;
+    if (snapR < 1 || env.length >= envyWanted()) return;
     V.envyBusy = true;
     const why = R0.why(nm(k), he(k), him(k), X), line = R0.say(UP(k), X), flavour = ENVY[k][0];
     U[key] = 0; U.idle = 0; U.avoid = 0; delete U.seen[key];
     const turn = () => { C.motive(k, 'envy', why, true); const m = R.motives[k]; if (m) { m.envySpeed = 1 + p * .55; m.born = now(); m.reason = key; } V.envyBusy = false; V.everEnvy = true; V.lastSnap = now(); note(k, why); };
     envyScene(k, n, line, turn, flavour);
-  }
-  // the guarantee: Tobia has found six things; whoever has watched him most cannot bear it any longer
-  function forceEnvy() {
-    const U = SUS(), cands = ENVY_ORDER.filter(x => ENVY[x] && C.alive(x) && !C.live(x) && !C.R.dead.has(x) && !R.motives[x]?.alive);
-    const k = (U.seen.found && cands.includes(U.seen.found)) ? U.seen.found : (cands.find(x => C.near(x, 9)) || cands[0]); if (!k) return;
-    const R0 = SUSP.found, why = R0.why(nm(k), he(k), him(k)), n = C.npcOf(k), p = G.progress ? G.progress() : 0;
-    V.envyBusy = true; U.found = 0;
-    const turn = () => { C.motive(k, 'envy', why, true); const m = R.motives[k]; if (m) { m.envySpeed = 1 + p * .55; m.born = now(); m.reason = 'found'; } V.envyBusy = false; V.everEnvy = true; V.lastSnap = now(); note(k, why); };
-    if (G.zone() === 'home' && n && C.sameZone(n) && canStart()) envyScene(k, n, R0.say(UP(k)), turn, ENVY[k][0]);
-    else { G.line(`(Somewhere behind you, ${nm(k)}’s voice, too loud, not meant for you: “${R0.say(UP(k)).replace(/^[A-Z]+: /, '')}”)`); turn(); }
   }
   function graceOver(extra = 0) { return SUS().grace >= graceNeeded() + extra; }
   // the moment it turns: a short scene, close on the face, and the anger is not hidden
