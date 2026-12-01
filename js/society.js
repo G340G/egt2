@@ -1638,10 +1638,18 @@ export function createSociety(G) {
       if (I.t > 13) { I.phase = 'leave'; n.lookAt = null; walkTo(I.k, DR.back, () => endIntruder(false)); }
     }
   }
+  const k0 = (I) => I.k;
   function found(I, n) {
     I.found = true; I.phase = 'found'; R.moves = R.moves.filter(m => m.k !== I.k); n.walking = false;
-    const p = playerPos(); n.object.rotation.y = Math.atan2(p.x - n.object.position.x, p.z - n.object.position.z); n.lookAt = p.clone().setY(1.55); n.stareUntil = G.elapsed() + 30;
+    const p = playerPos(), o = n.object.position, dx = p.x - o.x, dz = p.z - o.z, dd = Math.hypot(dx, dz) || 1;
+    n.object.rotation.y = Math.atan2(dx, dz); n.lookAt = p.clone().setY(1.55); n.stareUntil = G.elapsed() + 30;
+    // he comes across to him, the lantern first
+    if (dd > 1.4) { n.walkSpeed = 1.0; walkTo(k0(I), [[p.x - dx / dd * 1.15, p.z - dz / dd * 1.15]], () => { n.lookAt = playerPos().clone().setY(1.55); }); }
+    // the lantern comes up, arm out, to the height of a face
+    if (I.lamp) { I.lamp.position.set(.2, 1.42, .52); G.peril?.pose?.(n, 'reachOut', 'reachOut', 1); }
     G.peril?.shock?.(.35);
+    // Tobia turns toward the light in his face
+    for (let i = 1; i <= 90; i++) later(i * .04, () => { const hd = n.rig?.head?.getWorldPosition(new THREE.Vector3()); if (hd && G.zone() === 'darkroom') G.aim(hd, .14); });
     const k = I.k, U = UP(k);
     const open = { walter: `${U}: (He lifts the lantern to your face and keeps it there.) This room is not on the plan of the house.`, dario: `${U}: (The lantern comes up to your face.) You found it by yourself. Nobody brought you.`, marta: `${U}: (She holds the light up. Her other hand is full of pencils.) You shouldn’t be in here without a name.`, franco: `${U}: (He laughs, too loudly, at nothing.) Madonna. You gave me a fright.` }[k];
     G.line(open);
@@ -1651,12 +1659,12 @@ export function createSociety(G) {
       ['(Show what you found.)', () => { say(null, `${nm(k)} looks at it for a long time in the lantern light and gives it back to you without a word.`); affect(k, { t: .6, f: .2 }); I.said = 'showed'; }]
     ], { silence: () => { say(null, `${nm(k)} waits with the light on your face. Then lowers it.`); affect(k, { g: .7 }, `${nm(k)} found you hiding in the room under the cellar, and you would not say a word.`); I.said = 'silence'; } });
     gesture('darkroom-found', { seenBy: [k] });
-    later(9, () => { if (R.intruder !== I) return; n.lookAt = null; I.phase = 'gone'; const z = n.object.position.z; walkTo(k, z > 5 ? [DR.hatch] : DR.back, () => endIntruder(true)); });
+    later(9, () => { if (R.intruder !== I) return; n.lookAt = null; I.phase = 'gone'; G.peril?.pose?.(n, null, null); if (I.lamp) I.lamp.position.set(.26, 1.02, .28); const z = n.object.position.z; walkTo(k, z > 5 ? [DR.hatch] : z > -5 ? [[-3.1, 6.2], DR.hatch] : DR.back, () => endIntruder(true)); });
   }
   function endIntruder(wasFound) {
     const I = R.intruder; R.intruder = null; set('intruder-done'); if (!I) return;
     const n = npcOf(I.k); if (I.lamp) { I.lamp.parent?.remove(I.lamp); I.pl?.dispose?.(); }
-    if (n) { n.walkSpeed = null; n.lookAt = null; returnHome(n); }
+    if (n) { n.walkSpeed = null; n.lookAt = null; G.peril?.pose?.(n, null, null); returnHome(n); }
     if (!wasFound && !I.found) { G.audio()?.doorCreak?.(); later(1.2, () => G.line('(The hatch closes. No bolt this time. On the shelf by the reels there is a fresh pencil mark, a number, under all the others.)')); S.truths.push(`${nm(I.k)} came down to the room under the cellar while you were in it, timed the empty reels and wrote it down. ${SOCIAL[I.k]?.female ? 'She' : 'He'} did not see you.`); note(I.k, `${nm(I.k)} came down with a lantern while you hid in the dark.`); }
     else { S.truths.push(`${nm(I.k)} found you in the room under the cellar.`); G.line('(The light goes back up the steps. The hatch stays open.)'); }
   }

@@ -3290,7 +3290,7 @@ function currentMissionText(){
  if(storyFlags.has('pino-sent')&&!storyFlags.has('pino-collapsed')&&currentZone==='road')return 'PINO WENT TOWARD THE WHEAT FIELD. FOLLOW THE ENGINE.';
   if(currentZone==='church'&&storyFlags.has('station-dario')&&storyFlags.has('talked-remo')&&!storyFlags.has('dario-bell-death'))return 'THE BELL ROPE HANGS BY THE LEFT WALL OF THE NAVE. IL PRIMO SAYS YOUR HANDS ARE STEADY.';
  if(currentZone==='abattoir'&&!storyFlags.has('carcasses-decided'))return 'DECIDE WHAT TO DO WITH THE HANGING BODIES.';
- if(currentZone==='darkroom'&&!storyFlags.has('darkroom-cleared'))return 'SEARCH THE DARK ROOM — '+darkroomFindCount()+' / 6. Keep the beam moving.';
+ if(currentZone==='darkroom'&&!storyFlags.has('darkroom-cleared'))return 'SEARCH THE DARK ROOM — '+darkroomFindCount()+' / 6. Listen for the hatch.';
  if(storyFlags.has('altar-lit')&&!storyFlags.has('darkroom-cleared'))return currentZone==='cellar'?'THE SIDE DOOR IS OPEN. SEARCH THE DARK ROOM FOR THE SIX RECORDS.':'RETURN TO THE CELLAR. THE SIDE DOOR HAS OPENED.';
  if(storyFlags.has('darkroom-cleared')&&!storyFlags.has('escaped-forest'))return currentZone==='forest'?'WALK BACK TO THE LAMP IN THE CLEARING. DO NOT STOP.':'GO TO THE SLAUGHTERHOUSE. IL PRIMO IS WAITING WITH THE CAR. IT IS NOT A REQUEST.';
  if(storyFlags.has('darkroom-cleared')&&!storyFlags.has('first-tea'))return currentZone==='abattoir'?'SPEAK WITH IL PRIMO AGAIN. ASK HIM ABOUT THE SOUND HE REFUSED TO HEAR.':'RETURN TO THE SLAUGHTERHOUSE. IL PRIMO IS WAITING BESIDE THE HOOKS.';
