@@ -8198,8 +8198,8 @@ function setErrands(rows) {
   const el = $('errands'); if (!el) return;
   el.innerHTML = rows.length ? '<div class="head">ERRANDS</div>' + rows.map(r => `<div class="errand ${r.tone || ''}"><span><b>${r.who}</b> ${r.text}</span><i>${r.tag || ''}</i></div>`).join('') : '';
 }
-// The van: a split second from the other side — the driver's hands, Tobia small in the lights — and
-// back. The van keeps coming while it plays; the cut costs Tobia that moment, it does not give him one.
+// The van: a split second of the machine — the lamp coming on beside the turning wheel, then the grille
+// and both lamps filling everything — and back. The van keeps coming while it plays; the cut costs Tobia that moment, it does not give him one.
 function vanCut(v, onEnd) {
   if (storyScene) { onEnd?.(); return; }
   keys.clear();
@@ -8208,12 +8208,12 @@ function vanCut(v, onEnd) {
   glitchPulse = Math.max(glitchPulse, 1.2); audio?.mechanicalNoise(.35, 1800, .8, .22, 0); audio?.mechanicalTone(48, 140, .5, 'sawtooth', .08, 0);
   storyScene = { type: 'v8', t: 0, dur: .55, i: 0, lines: [], skippable: false, skipped: true, update(s, dt) {   // skipped: never held open for a subtitle
     const o = v.position;
-    if (s.t < .3) { // in the cab, behind the wheel: through the glass, him, in the lights
-      const at = o.clone().addScaledVector(head, .35).setY(1.5); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
-      aimCamera(me.clone().setY(1.45), 1); setFov(30);
-    } else { // at his feet: the grille and both lamps, very close, already too close
-      const dir = o.clone().sub(me).setY(0).normalize(), at = me.clone().addScaledVector(dir, .7).setY(.32); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
-      aimCamera(o.clone().addScaledVector(head, 2.1).setY(.85), 1); setFov(58); if (!s.c2) { s.c2 = true; glitchPulse = Math.max(glitchPulse, 1); }
+    if (s.t < .28) { // beside the front wheel: the lamp coming on, the tyre already turning toward him
+      const side = new THREE.Vector3(head.z, 0, -head.x), at = o.clone().addScaledVector(head, 1.15).addScaledVector(side, 1.7).setY(.66); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
+      aimCamera(o.clone().addScaledVector(head, 1.75).addScaledVector(side, .55).setY(.7), 1); setFov(42);
+    } else { // down at the bumper: the grille and both lamps filling everything, the engine coming up
+      const at = o.clone().addScaledVector(head, 3.1).setY(.42); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
+      aimCamera(o.clone().addScaledVector(head, 2.0).setY(.78), 1); setFov(64); if (!s.c2) { s.c2 = true; glitchPulse = Math.max(glitchPulse, 1); }
     }
     if (s.t >= s.dur) { storyScene = null; playerAnchor.position.copy(save.pos); camera.position.set(0, 1.63, 0); camera.rotation.set(save.rx, save.ry, 0); setFov(save.fov); onEnd?.(); }
   } };

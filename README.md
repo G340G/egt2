@@ -68,9 +68,9 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 
 When an errand turns, it shows in the room (a stare that isn't hidden, a smile that doesn't reach the eyes, a drawer shut carefully somewhere in the house), in a mark ("INES IS TESTING YOU", "DARIO — THE ERRAND IS A TRAP"), and in the errand list ("WATCHED", a red "TRAP"). Livia and Ottavio never set traps.
 
-**The van.** When its lights come on, a split-second cut: from the cab, behind the wheel, Tobia small in the beams; then from his feet, the grille already too close. Then it is his eyes again. The van keeps coming while the cut plays, and its wind-up is shorter than before, so the cut costs him that moment rather than giving him one. The reflex window is unchanged.
+**The van.** When its lights come on, a split-second cut of the machine: the tyre against the headlight's glare, then the grille and both lamps filling the screen from bumper height. Then it is his eyes again. The van keeps coming while the cut plays, and its wind-up is shorter than before, so the cut costs him that moment rather than giving him one. The reflex window is unchanged.
 
-**Blood.** A blow to the body throws blood across one side of the lens. It runs down and fades, with a red edge that pulses and goes. A cut throws less, and a death more.
+**Blood.** A wound throws blood across one side of the lens (a clean dodge does not). It runs down and fades, with a red edge that pulses and goes. A cut throws less, and a death more.
 
 ## Version 34 — the head, the house's attention, the veglia, the room below
 

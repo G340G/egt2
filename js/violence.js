@@ -764,7 +764,7 @@ export function createViolence(C) {
         W.passed = true; const dove = W.dove, lat2 = W.minLat;
         if (dove === 'clean' || (lat2 > 1.25 && dove !== 'late')) { G.peril.shake(.5); G.peril.shock(.9); G.line(pick(['(It goes past close enough to move your coat. No brake lights.)', '(Wind, metal, the smell of hot oil. It does not stop.)'])); vanAfter(W, 'clean'); }
         else if (dove === 'late' || lat2 > .75) { G.peril.impact('body'); G.peril.shake(1.2); G.peril.lurch([1.4, -1.0, 1.2], .3, { hold: 1.6, back: .9 }); G.peril.PERIL.limp = Math.max(G.peril.PERIL.limp, .7); G.peril.bleed(); G.line('(The wing mirror takes you across the hip. Then you are in the ditch, looking at the sky, and the van is gone.)'); vanAfter(W, 'hurt'); }
-        else { W.phase = 'done'; G.peril.impact('body'); G.peril.shake(1.4); setTimeout(() => C.kill(W.m.k, 'van'), 300); }
+        else { W.phase = 'done'; G.peril.impact('body'); G.peril.splat?.(2); G.peril.shake(1.4); setTimeout(() => C.kill(W.m.k, 'van'), 300); }
       }
       if (W.t > 9) parkVan(W);
       return;
