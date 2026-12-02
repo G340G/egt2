@@ -44,6 +44,34 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 35 — errands from the first night, tests and traps, the van, blood
+
+**Every errand is given at the table.** When the names have gone round at the first dinner, Il Primo says that everyone will ask Tobia for something: "That is how we say welcome here." One by one, in front of the others, they ask, in words that sound ordinary:
+- Ines needs a pair of young hands at the stove.
+- Pino's van is making a noise.
+- Walter has a small job, measuring.
+- Franco will show him how they cut.
+- Marta wants to draw him.
+- Dario wants him to sit with him one evening.
+- Anna has a place at the table that needs somebody.
+- Gabri taps the chair beside him.
+- Livia slides him a blank napkin.
+
+"You don't have to do any of it. We will all know which." From then on the errands are listed under the objective. Going to the person starts the real conversation, where he learns what they actually want. Anyone he leaves waiting comes to ask him directly.
+
+**Every choice moves the whole table.** An answer to an errand reaches the people who heard it, and then everyone the story is retold to. The requester's circle warms or cools, rival circles go the other way, and the carers become afraid when the errand is a dark one. When someone's opinion of Tobia moves, a short mark appears in the corner: who, which way (against you / on your side / afraid of you), and why. For example: "INES WILL REMEMBER THIS", or "DARIO, WALTER — AGAINST YOU: Seen: you took the bread knife off the kitchen table."
+
+**Errands turn.** An errand can become a test: the requester and their people watch him openly, and whatever he then does is weighed by everyone in the room, almost twice as heavily. A test can become a trap. Then the requester decides, and the errand is where it happens: as soon as he goes back to them or to the errand's object, or a little later anyway, it uses the existing dangers (the knife, the wrench, the cup, the van, the pit). Three things turn an errand, and each is something Tobia did:
+- **who he is seen talking to:** a rival of the requester, seen by the requester or one of their circle (talking to Dario or Walter after agreeing to Pino's plan is enough on its own);
+- **how he answers when asked straight out:** someone from a rival circle asks what the errand was, and a polite answer that isn't believed, "ask them yourself", silence, or the truth all travel back;
+- **what he is seen looking at:** the objects tied to an errand (the basin, the van, the dresser and the keys, the bowl, the knife, the photograph, the beam, the earplugs, the grave).
+
+When an errand turns, it shows in the room (a stare that isn't hidden, a smile that doesn't reach the eyes, a drawer shut carefully somewhere in the house), in a mark ("INES IS TESTING YOU", "DARIO — THE ERRAND IS A TRAP"), and in the errand list ("WATCHED", a red "TRAP"). Livia and Ottavio never set traps.
+
+**The van.** When its lights come on, a split-second cut: from the cab, behind the wheel, Tobia small in the beams; then from his feet, the grille already too close. Then it is his eyes again. The van keeps coming while the cut plays, and its wind-up is shorter than before, so the cut costs him that moment rather than giving him one. The reflex window is unchanged.
+
+**Blood.** A blow to the body throws blood across one side of the lens. It runs down and fades, with a red edge that pulses and goes. A cut throws less, and a death more.
+
 ## Version 34 — the head, the house's attention, the veglia, the room below
 
 **No earplugs at the table.** Il Primo no longer puts his earplugs in at the farmhouse, at the first dinner or at any gathering, and does not touch them while talking. The orange pair stays on the cloth at his end of the table: people notice it, move it, take it, ask about it. The journal now says only that they are there and that nobody touches them.

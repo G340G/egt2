@@ -200,3 +200,23 @@ img[data-logo]{opacity:0;transition:opacity .4s}img[data-logo].ready{opacity:1}
 .ending-ledger .ledger-head{font-size:9px;letter-spacing:.22em;color:var(--gold,#c19a5a);margin-bottom:8px}
 #bleedout{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;transition:opacity 1.5s;background:radial-gradient(ellipse 55% 50% at 50% 50%,transparent 20%,rgba(30,4,4,.55) 60%,rgba(6,1,1,.97) 100%);mix-blend-mode:multiply}
 #gas{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;transition:opacity 1.2s;background:radial-gradient(ellipse 60% 55% at 50% 50%,rgba(236,233,224,.35),rgba(236,233,224,.92) 75%)}
+
+/* v35 — the errands Tobia was given at the table, and the marks his choices leave */
+#errands{margin-top:12px;display:flex;flex-direction:column;gap:4px}
+#errands:empty{display:none}
+#errands .head{font-size:8px;letter-spacing:.26em;color:var(--gold);margin-bottom:2px}
+#errands .errand{font-size:8.5px;line-height:1.3;color:rgba(221,216,205,.72);display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+#errands .errand span{overflow:hidden;text-overflow:ellipsis}
+#errands .errand b{font-weight:500;color:#d8d0bf;letter-spacing:.08em}
+#errands .errand i{font-style:normal;font-size:7.5px;letter-spacing:.18em;color:rgba(221,216,205,.45);white-space:nowrap}
+#errands .errand.done{opacity:.45;text-decoration:line-through}
+#errands .errand.watched i{color:#d9b46a}
+#errands .errand.trap{color:#e7b0a4}#errands .errand.trap i{color:#e0503c;text-shadow:0 0 6px rgba(224,80,60,.7);animation:blink 1.4s steps(2) infinite}
+#marks{position:fixed;right:26px;top:86px;z-index:7;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+#marks .mark{font:500 10px/1.3 "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;padding:7px 11px;background:rgba(4,4,4,.72);border-right:2px solid #8f8a7e;color:#d8d2c5;opacity:0;transform:translateX(12px);transition:opacity .35s,transform .35s;max-width:340px;text-align:right}
+#marks .mark.on{opacity:1;transform:none}
+#marks .mark.cold{border-color:#b94737;color:#e2b2a6}#marks .mark.warm{border-color:#9fb07a;color:#d5dcc0}#marks .mark.fear{border-color:#8a7fb0;color:#cfc8e6}#marks .mark.trap{border-color:#e0503c;color:#ffd3c8;background:rgba(40,4,2,.82)}#marks .mark.watch{border-color:#d9b46a;color:#eadbb8}
+#marks .mark small{display:block;font-size:8px;letter-spacing:.1em;text-transform:none;color:rgba(221,216,205,.6);margin-top:2px}
+#blood-lens{position:fixed;inset:0;width:100vw;height:100vh;z-index:6;pointer-events:none}
+@media (max-height:760px){#errands .errand.done{display:none}#errands .errand{line-height:1.15}}
+@media (max-height:560px){#errands .errand:not(.trap):not(.watched){display:none}}

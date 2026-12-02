@@ -741,9 +741,9 @@ export function createViolence(C) {
       return;
     }
     if (W.phase === 'start') {
-      if (W.t > .95 && !W.lit) { W.lit = true; v.traverse(x => { if (x.isSpotLight) { x.intensity = 26; x.distance = 30; } }); G.peril.shock(.5); }
-      if (W.t > 1.6 && !W.rev) { W.rev = true; G.peril.impact('engine'); }
-      if (W.t > 2.5) { W.phase = 'charge'; W.t = 0; W.sp = 1; W.dir = new THREE.Vector3(p.x - o.x, 0, p.z - o.z).normalize(); W.minLat = 99; }
+      if (W.t > .95 && !W.lit) { W.lit = true; v.traverse(x => { if (x.isSpotLight) { x.intensity = 26; x.distance = 30; } }); G.peril.shock(.5); G.peril.vanCut?.(v); }   // v35: a split second from the cab, then back; it does not wait
+      if (W.t > 1.45 && !W.rev) { W.rev = true; G.peril.impact('engine'); }
+      if (W.t > 2.1) { W.phase = 'charge'; W.t = 0; W.sp = 1; W.dir = new THREE.Vector3(p.x - o.x, 0, p.z - o.z).normalize(); W.minLat = 99; }
       return;
     }
     if (W.phase === 'charge') {

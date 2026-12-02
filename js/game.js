@@ -2614,6 +2614,7 @@ function inspectTarget(item) {
   if (item.type !== 'npc' && item.type !== 'door') inspectCount++;
   if(item.requiresFlag&&!storyFlags.has(item.requiresFlag)){showToast(item.blockedHint||'The way is not open yet.');audio?.stinger(.22);return;}
   if(item.requiresFlags&&!item.requiresFlags.every(flag=>storyFlags.has(flag))){showToast(item.blockedHint||'The way is not open yet.');audio?.stinger(.22);return;}
+  try { society?.onInspect?.(item); } catch (err) { console.error(err); }
   if (item.type === 'clue') { collectClue(item); return; }
   if (item.type === 'event') { if(item.used)return;item.used=true;const ix=zone.interactables.indexOf(item);if(ix>=0)zone.interactables.splice(ix,1);item.run?.();return; }
   if (item.type === 'npc') { openDialogue(item); return; }
@@ -4520,6 +4521,7 @@ function animateZone(t, dt) {
 function clearSavedEvidence() { try { localStorage.removeItem(EVIDENCE_SAVE_KEY); } catch (_) {} }
 function triggerDeath(reason='THE ROOM HAS FOUND YOU',copy='The recording continues for eleven seconds after the body has stopped.') {
   clearSavedEvidence();
+  bloodSplat(1.6);
   if(gameEnded)return;gameEnded=true;controls.unlock();keys.clear();$('hud').classList.add('hidden-hud');$('death-title').textContent=reason;$('death-copy').textContent=copy;$('death-screen').classList.add('active');audio?.killSting();
 }
 function updateHorror(dt,t){
@@ -4567,7 +4569,7 @@ function loop() {
   { const fa = society?.distort || 0; fleshPass.uniforms.amount.value = fa; fleshPass.uniforms.time.value = t * .001; fleshPass.enabled = fa > .004; }
   bloom.strength = .24 + dread * .15; bloom.threshold = .78 - dread * .12;
   storyTick(dt, t);
-  updateReflex(dt); updateLurch(dt); woundTick(dt);
+  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt);
   lightBudget(dt); shadowTick();
   perilCamPre(t); composer.render(); perilCamPost();
 }
@@ -8149,6 +8151,75 @@ function lightBudget(dt) {
 renderer.shadowMap.autoUpdate = false; let _shadowFrame = 0;
 function shadowTick() { renderer.shadowMap.needsUpdate = (++_shadowFrame & 1) === 0 || !!storyScene; }
 // =============================================================================
+// v35 — what a choice costs, on screen. Blood that lands on the lens and runs; a short mark when
+// somebody's opinion of Tobia moves (who, which way, why); the errands he was given at the table.
+// =============================================================================
+const SPLAT = { cv: null, g: null, drops: [], t: 0 };
+function bloodSplat(amount = 1) {
+  if (!SPLAT.cv) { const c = document.createElement('canvas'); c.id = 'blood-lens'; document.body.appendChild(c); SPLAT.cv = c; SPLAT.g = c.getContext('2d'); }
+  const c = SPLAT.cv; c.width = Math.max(320, Math.round(innerWidth / 2)); c.height = Math.max(180, Math.round(innerHeight / 2));
+  const n = Math.round(5 + amount * 16), side = Math.random() < .5 ? -1 : 1;
+  for (let i = 0; i < n; i++) {
+    // they land where the blow came from: one side of the lens, thrown across it
+    const x = (.5 + side * (.15 + Math.random() * .4) + (Math.random() - .5) * .3) * c.width, y = (Math.random() * .85) * c.height;
+    const r = (2 + Math.random() ** 2 * 16 * amount) * c.width / 640;
+    SPLAT.drops.push({ x, y, r, run: 0, speed: (4 + Math.random() * 14) * (r > 6 ? 1 : .3), seed: Math.random() * 100, life: 9 + Math.random() * 5, age: 0 });
+  }
+  SPLAT.t = Math.min(1.4, SPLAT.t + amount * .5);
+  if (SPLAT.drops.length > 220) SPLAT.drops.splice(0, SPLAT.drops.length - 220);
+}
+function updateSplat(dt) {
+  if (!SPLAT.cv || (!SPLAT.drops.length && SPLAT.t <= 0)) return;
+  const g = SPLAT.g, W = SPLAT.cv.width, H = SPLAT.cv.height; g.clearRect(0, 0, W, H);
+  SPLAT.t = Math.max(0, SPLAT.t - dt * .25);
+  if (SPLAT.t > 0) { const v = g.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, W * .7); v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(1, `rgba(120,6,4,${Math.min(.85, SPLAT.t * .6)})`); g.fillStyle = v; g.fillRect(0, 0, W, H); }
+  for (const d of SPLAT.drops) {
+    d.age += dt; const a = Math.max(0, 1 - d.age / d.life); if (!a) continue;
+    if (d.r > 4) d.run = Math.min(H * .5, d.run + d.speed * dt * Math.max(0, 1 - d.age / 6));
+    g.fillStyle = `rgba(${105 + d.seed % 45},${4 + d.seed % 8},${3 + d.seed % 5},${(.82 * a).toFixed(3)})`;
+    g.beginPath(); for (let k = 0; k <= 10; k++) { const an = k / 10 * Math.PI * 2, rr = d.r * (.78 + .32 * Math.sin(an * 3 + d.seed) * Math.sin(an * 5 + d.seed * .7)); const px = d.x + Math.cos(an) * rr, py = d.y + Math.sin(an) * rr; k ? g.lineTo(px, py) : g.moveTo(px, py); } g.fill();
+    if (d.run > 1) { g.fillRect(d.x - d.r * .18, d.y, d.r * .36, d.run); g.beginPath(); g.arc(d.x, d.y + d.run, d.r * .26, 0, Math.PI * 2); g.fill(); }
+    if (d.r > 3) { g.fillStyle = `rgba(215,70,55,${(.28 * a).toFixed(3)})`; g.beginPath(); g.arc(d.x - d.r * .3, d.y - d.r * .32, d.r * .22, 0, Math.PI * 2); g.fill(); }   // the wet highlight
+  }
+  SPLAT.drops = SPLAT.drops.filter(d => d.age < d.life);
+}
+// a mark: somebody's view of Tobia moved, and the player is told who, which way, and what for
+const MARKS = { q: [], seen: new Map() };
+function markConsequence(title, why = '', tone = 'cold') {
+  const key = title + '|' + tone; if (performance.now() - (MARKS.seen.get(key) || -1e9) < 6000) return; MARKS.seen.set(key, performance.now());
+  const box = $('marks'); if (!box) return;
+  const el = document.createElement('div'); el.className = 'mark ' + tone; el.textContent = title; if (why) { const s = document.createElement('small'); s.textContent = why; el.appendChild(s); }
+  box.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+  if (TEST_MODE) (window.__marks = window.__marks || []).push([tone, title, why]);
+  while (box.children.length > 5) box.firstChild.remove();
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 450); }, tone === 'trap' ? 7000 : 5200);
+}
+function setErrands(rows) {
+  const el = $('errands'); if (!el) return;
+  el.innerHTML = rows.length ? '<div class="head">ERRANDS</div>' + rows.map(r => `<div class="errand ${r.tone || ''}"><span><b>${r.who}</b> ${r.text}</span><i>${r.tag || ''}</i></div>`).join('') : '';
+}
+// The van: a split second from the other side — the driver's hands, Tobia small in the lights — and
+// back. The van keeps coming while it plays; the cut costs Tobia that moment, it does not give him one.
+function vanCut(v, onEnd) {
+  if (storyScene) { onEnd?.(); return; }
+  keys.clear();
+  const save = { pos: playerAnchor.position.clone(), rx: camera.rotation.x, ry: camera.rotation.y, fov: camera.fov };
+  const head = new THREE.Vector3(-Math.sin(v.rotation.y), 0, -Math.cos(v.rotation.y)), me = save.pos.clone();
+  glitchPulse = Math.max(glitchPulse, 1.2); audio?.mechanicalNoise(.35, 1800, .8, .22, 0); audio?.mechanicalTone(48, 140, .5, 'sawtooth', .08, 0);
+  storyScene = { type: 'v8', t: 0, dur: .55, i: 0, lines: [], skippable: false, skipped: true, update(s, dt) {   // skipped: never held open for a subtitle
+    const o = v.position;
+    if (s.t < .3) { // in the cab, behind the wheel: through the glass, him, in the lights
+      const at = o.clone().addScaledVector(head, .35).setY(1.5); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
+      aimCamera(me.clone().setY(1.45), 1); setFov(30);
+    } else { // at his feet: the grille and both lamps, very close, already too close
+      const dir = o.clone().sub(me).setY(0).normalize(), at = me.clone().addScaledVector(dir, .7).setY(.32); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
+      aimCamera(o.clone().addScaledVector(head, 2.1).setY(.85), 1); setFov(58); if (!s.c2) { s.c2 = true; glitchPulse = Math.max(glitchPulse, 1); }
+    }
+    if (s.t >= s.dur) { storyScene = null; playerAnchor.position.copy(save.pos); camera.position.set(0, 1.63, 0); camera.rotation.set(save.rx, save.ry, 0); setFov(save.fov); onEnd?.(); }
+  } };
+}
+
+// =============================================================================
 // v29 — PERIL. What a body does when somebody in the house tries to kill Tobia.
 // Not a combat system: one reflex, in the right place, for the right danger; the body's
 // memory of it afterwards; and the objects people were already holding.
@@ -8276,6 +8347,7 @@ function setAttackPose(n, from, to, k) {
 }
 // a sound for each thing that happens to a body or near it
 function impact(kind) {
+  if (kind === 'flesh') bloodSplat(.6);   // a blade; a blow that draws blood is marked by bleed()
   if (!audio?.ctx) return;
   if (kind === 'wood') { audio.mechanicalNoise(.18, 260, 1.4, .3, 0); audio.mechanicalTone(140, 70, .2, 'triangle', .12, 0); }
   else if (kind === 'metal') { audio.mechanicalNoise(.5, 2400, 6, .22, 0); audio.mechanicalTone(820, 760, .9, 'triangle', .07, 0); audio.mechanicalTone(1340, 1290, .7, 'sine', .04, 0); }
@@ -8288,7 +8360,7 @@ function impact(kind) {
   else if (kind === 'stone') { audio.mechanicalNoise(1.6, 220, .6, .2, 0); audio.mechanicalTone(55, 48, 1.6, 'sawtooth', .04, 0); }
   else if (kind === 'kettle') { audio.mechanicalTone(1800, 2300, 2.4, 'sine', .018, 0); }
 }
-society = createSociety({ THREE, camera, playerAnchor, look, skull: { state: skullState, lift: liftSkull, rebury: reburySkull, kiss: skullKiss, at: skullWorld, place: placeSkull, grave: () => grave }, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
+society = createSociety({ THREE, camera, playerAnchor, look, mark: markConsequence, errands: setErrands, skull: { state: skullState, lift: liftSkull, rebury: reburySkull, kiss: skullKiss, at: skullWorld, place: placeSkull, grave: () => grave }, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
   line: storyLine, lineNow: storyLine, say: storyLine, ambient: ambientLine, queueAction, linesBusy: () => linesPending(), clearLines,
   scene: (def) => { keys.clear(); storyScene = Object.assign({ type: 'v8', t: 0, dur: 99999, i: 0, lines: [], skippable: false }, def); setCinema(true); $('skip-hint').classList.remove('visible'); }, endScene: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); }, aim: aimCamera, fov: setFov, fade: (on, sec = .6) => { const d = $('intro-dark'); d.style.transition = `opacity ${sec}s linear`; d.style.opacity = on ? '1' : '0'; }, firstNpc: () => welcome.first, resetLook, talk: (n) => openDialogue(n), enter: (name, sp) => enterZone(name, sp), voice: speakVoice, audio: () => audio, flags: storyFlags, journal: (e) => { journal.push(e); updateJournalCount(); }, canAct: () => playerInputEnabled(), blood,
   fear: () => fear, difficulty: () => SETTINGS.difficulty, walk: walkNPC, turn: turnNPC, earplugs: setEarplugs, mat: v7mat, photoTex: socialPhotoTexture, el: (id) => $(id), welcomed: () => welcome.done, parkedVan: () => storyRef.van?.visible ? storyRef.van : null, zones: () => zones, flashlight: () => flashlightOn, buildVan: (g) => buildVan(g), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); },
@@ -8297,8 +8369,8 @@ society = createSociety({ THREE, camera, playerAnchor, look, skull: { state: sku
   inspects: () => inspectCount,
   clues: () => collected.size,
   progress: () => Math.min(1, collected.size / 8 * .7 + ['altar-lit', 'darkroom-cleared', 'church-collapsed', 'escaped-forest'].filter(f => storyFlags.has(f)).length * .075),
-  peril: { PERIL, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
-if (TEST_MODE) window.__epi = { tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+  peril: { PERIL, splat: bloodSplat, vanCut, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
+if (TEST_MODE) window.__epi = { bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);
