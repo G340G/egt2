@@ -69,7 +69,7 @@ Someone who was there may contradict what someone else only heard. Tobia has one
 - or the table splits;
 - or his place is taken away, the house door is bolted against him sooner, and the one who spoke hardest may act on it.
 
-**The room under the cellar.** There is no longer a figure that moves when it is not looked at. Once Tobia has found two things in the dark room, someone from the house comes down: the hatch, the bolt, steps, a lantern. They have their own errand, timing the empty reels with a watch and writing the number down. The lantern and Tobia's torch decide whether he is seen: with the torch off, keeping still and keeping out of its light, he stays hidden. If he is found, it is a conversation with consequences, not a death.
+**The room under the cellar.** There is no longer a figure that moves when it is not looked at. Once Tobia has found two things in the dark room, someone from the house comes down: the hatch, the bolt, steps, a lantern. They have their own errand, timing the empty reels with a watch and writing the number down. The lantern and Tobia's torch decide whether he is seen. In the lantern's light he is seen quickly, faster if he moves. A torch across the room takes a few seconds to be sure of. With the torch off, keeping still and out of the light, he stays hidden, and afterwards there is a new pencil mark by the reels. If he is found, the person comes across, lifts the lantern to his face and talks; he can answer, ask, or show what he found. It is remembered and retold, and then they go back up. Nobody dies in that room. The objective there now reads "Listen for the hatch."
 
 ## Version 33 — talk that does not loop, keys, the bell, paper
 
