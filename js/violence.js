@@ -193,7 +193,8 @@ export function createViolence(C) {
     n.walking = false; n.seated = false; n.lookAt = null;
     const base = { x: n.object.position.x, z: n.object.position.z, r: n.object.rotation.y };
     const behind = (kind === 'grip' || kind === 'thrust') && !C.sees(n);
-    if (kind === 'grip') { const p = C.playerPos(); G.camera.getWorldDirection(tmp); n.object.position.set(p.x - tmp.x * .55, n.object.position.y, p.z - tmp.z * .55); G.turn(n, p.x, p.z, 1, 99); base.x = n.object.position.x; base.z = n.object.position.z; base.r = n.object.rotation.y; }
+    // v36: hands come from where the person is: behind him if he had his back to them, at his throat from in front if not
+    if (kind === 'grip') { const p = C.playerPos(); G.camera.getWorldDirection(tmp); const f = behind ? -1 : 1; n.object.position.set(p.x + f * tmp.x * .55, n.object.position.y, p.z + f * tmp.z * .55); G.turn(n, p.x, p.z, 1, 99); base.x = n.object.position.x; base.z = n.object.position.z; base.r = n.object.rotation.y; }
     const sc = { t: 0, res: null, act: null, rt: 0, k, kind, n, base, behind, done: false };
     if (R.motives[k]?.kind === 'envy') { n.forceEmo = { anger: 1, contempt: .4 }; G.line(pick([`${UP(k)}: (screaming it) It was mine!`, `${UP(k)}: You don’t get to hear it first!`, `${UP(k)}: (sobbing with rage) Give it back. Give it back to me.`, `${UP(k)}: It chose wrong. I’ll fix it.`])); }
     // the body tells you first: sounds that belong to the movement

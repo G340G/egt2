@@ -69,6 +69,7 @@ const VEGLIA_ACTS = {
 };
 Object.assign(ACTS, VEGLIA_ACTS);
 // v34: circles of influence, not factions. Who someone tends to stand near, and the way they hear things.
+const FEM = new Set(['ines', 'anna', 'marta', 'livia']);
 const CIRCLE = { dario: 'faithful', walter: 'faithful', marta: 'faithful', franco: 'faithful', ines: 'carers', anna: 'carers', livia: 'carers', sergio: 'doubters', pino: 'doubters', gabri: 'doubters', ottavio: null };
 const VERB = { 'earplugs-take': 'took Il Primo’s earplugs. Pocketed them', 'photo-take': 'took the boy’s photograph', 'bowl-eat': 'ate out of the dead man’s bowl' };
 
@@ -475,7 +476,7 @@ export function createSociety(G) {
     if (!B.on && B.level < .05) { if (kind === 'tissue') { showPacket(3); G.line('(You touch your lip. Dry. For now.)'); } return; }
     if (B.wipe > 0 || !G.canAct()) return;
     if (kind === 'tissue' && B.tissues <= 0) { showPacket(3); G.line('(The packet is empty. You turn it inside out anyway.)'); tense(.06); return; }
-    B.wipeKind = kind; B.wipeDur = kind === 'tissue' ? 3.4 : 1.4; B.wipe = B.wipeDur;
+    B.wipeKind = kind; B.wipeDur = kind === 'tissue' ? 3.4 : 1.4; B.wipe = B.wipeDur; B.wipeStart = now();
     if (kind === 'tissue') { B.tissues--; showPacket(4); } else { B.stain++; gesture('blood-sleeve'); }
     const w = G.el('wipe'); if (w) { w.className = ''; void w.offsetWidth; w.style.setProperty('--dur', B.wipeDur + 's'); w.className = 'active ' + kind; }
     G.audio()?.mechanicalNoise(B.wipeDur * .8, kind === 'tissue' ? 2400 : 900, .6, .05, 0);
@@ -1250,7 +1251,7 @@ export function createSociety(G) {
   function vio() {
     if (VIO) return VIO;
     // walk a body toward a point in a zone, around furniture, at a person's pace
-    const stepTo = (n, tx, tz, sp, dt, zone) => { const Z = zoneOf(zone || G.zone()), o = n.object.position, dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz) || 1, st = Math.min(d, sp * dt); let moved = false; const nx = o.x + dx / d * st, nz = o.z + dz / d * st; if (!solidAt(Z, nx, o.z, .25)) { o.x = nx; moved = true; } if (!solidAt(Z, o.x, nz, .25)) { o.z = nz; moved = true; } if (!moved) { const sx = o.x - dz / d * st, sz = o.z + dx / d * st; if (!solidAt(Z, sx, sz, .25)) { o.x = sx; o.z = sz; } } n.walking = true; G.turn(n, tx, tz, dt, 5); };
+    const stepTo = (n, tx, tz, sp, dt, zone) => { navStep(n, tx, tz, sp, dt, zone); };
     const wallNear = (pos, r) => { const Z = zoneOf(G.zone()); return !!Z && (solidAt(Z, pos.x, pos.z, r) || pos.x < Z.bounds.minX + r || pos.x > Z.bounds.maxX - r || pos.z < Z.bounds.minZ + r || pos.z > Z.bounds.maxZ - r); };
     const wallBehind = (dist) => { const Z = zoneOf(G.zone()), p = playerPos(); G.camera.getWorldDirection(tmp2); const x = p.x - tmp2.x * dist, z = p.z - tmp2.z * dist; return !Z || solidAt(Z, x, z, .3) || x < Z.bounds.minX || x > Z.bounds.maxX || z < Z.bounds.minZ || z > Z.bounds.maxZ; };
     VIO = createViolence({ G: Object.assign(Object.create(G), { anchor: G.playerAnchor }), S, R, THREE, SOCIAL, nm, UP, pick, now, say, me, ch, later, note, affect, conflict, defuse, kill, click, motive, live, alive, present, near, alone, playerPos, sees, attention: () => attention(), witnesses, CIRCLE, solidAt, zoneOf, sendTo, returnHome, keepHome, leaveHouse, walkTo, has, set, tense, startBleed, B, npcOf, inKitchen, playerLooksAt, dist2, closeUI, TOOL, mercy, sameZone, stand, stepTo, wallNear, wallBehind });
@@ -1377,7 +1378,7 @@ export function createSociety(G) {
     skull: { k: 'dario', label: 'the willow', obj: ['grave-head'] }
   };
   const rival = (a, b) => (CIRCLE[a] === 'faithful' && CIRCLE[b] === 'doubters') || (CIRCLE[a] === 'doubters' && CIRCLE[b] === 'faithful') || (S.between[a + '>' + b] || 0) + (S.between[b + '>' + a] || 0) > 0;
-  const heP = (k) => (SOCIAL[k]?.female ? 'she' : 'he'), HeP = (k) => heP(k)[0].toUpperCase() + heP(k).slice(1);
+  const heP = (k) => (FEM.has(k) ? 'she' : 'he'), HeP = (k) => heP(k)[0].toUpperCase() + heP(k).slice(1);
   function errand(id) { const M = R.reqs[id]; return M && M.given ? M : null; }
   function assignErrands() {
     const given = [];
@@ -1399,13 +1400,13 @@ export function createSociety(G) {
     if (next === 'test') {
       if (n) { n.stareUntil = G.elapsed() + 40; n.forceEmo = { contempt: .4, serene: .2 }; later(40, () => { if (n.forceEmo?.contempt === .4) n.forceEmo = null; }); }
       for (const p of present()) if (CIRCLE[p.key] === CIRCLE[k] && p.key !== k) p.npc.stareUntil = G.elapsed() + 25;
-      G.line(pick([`(${U} has stopped what ${heP(k)} was doing. ${HeP(k)} is watching you now, and not hiding it.)`, `(${U} says something to the person beside ${SOCIAL[k]?.female ? 'her' : 'him'} without taking ${SOCIAL[k]?.female ? 'her' : 'his'} eyes off you.)`]));
+      G.line(pick([`(${U} has stopped what ${heP(k)} was doing. ${HeP(k)} is watching you now, and not hiding it.)`, `(${U} says something to the person beside ${FEM.has(k) ? 'her' : 'him'} without taking ${FEM.has(k) ? 'her' : 'his'} eyes off you.)`]));
       G.mark?.(`${U.toUpperCase()} IS TESTING YOU`, `${detail}. The errand (${ERRAND[id].label}) is being watched.`, 'watch');
       tense(.18); G.peril?.shock?.(.25);
     } else {
       if (n) { n.stareUntil = G.elapsed() + 6; n.forceEmo = { joy: .35, contempt: .5 }; }
       G.audio()?.mechanicalTone?.(46, 38, 3.2, 'sine', .09, 0); G.audio()?.mechanicalNoise?.(1.6, 220, .7, .05, 0);
-      G.line(pick([`(${U} smiles at you for the first time. It does not reach ${SOCIAL[k]?.female ? 'her' : 'his'} eyes.)`, `(Somewhere in the house a drawer is opened and shut again, very carefully. When you look, ${U} is already looking back.)`, `(${U} turns away to the wall. ${HeP(k)} stays like that, quite still, for a long time.)`]));
+      G.line(pick([`(${U} smiles at you for the first time. It does not reach ${FEM.has(k) ? 'her' : 'his'} eyes.)`, `(Somewhere in the house a drawer is opened and shut again, very carefully. When you look, ${U} is already looking back.)`, `(${U} turns away to the wall. ${HeP(k)} stays like that, quite still, for a long time.)`]));
       G.mark?.(`${U.toUpperCase()} — THE ERRAND IS A TRAP`, `${detail}. Whatever you do next for ${U}, ${heP(k)} will be ready.`, 'trap');
       tense(.35); G.peril?.shock?.(.55); G.glitch?.(.5); G.peril?.flash?.('collapse', 110);
       S.truths.push(`${U}'s errand (${ERRAND[id].label}) became a trap: ${detail}.`);
@@ -1420,7 +1421,21 @@ export function createSociety(G) {
     const k = ERRAND[id].k; if (!alive(k) || live(k)) return;
     M.sprung = true; M.springAt = null;
     click(k, `${nm(k)} turned the errand (${ERRAND[id].label}) into a trap: ${M.causes.map(c => c.detail).slice(-1)[0] || 'something you did'}.`);
-    G.mark?.(`${nm(k).toUpperCase()} HAS DECIDED`, where || `The errand was the trap. ${HeP(k)} will not come at you from where you expect.`, 'trap');
+    const m = R.motives[k]; if (m) { m.trap = true; m.bold = true; m.high = true; }
+    G.mark?.(`${nm(k).toUpperCase()} HAS DECIDED`, where || `The errand was the trap. ${HeP(k)} is coming for you now.`, 'trap');
+    // v36: it is seen to spring
+    G.peril?.trapPulse?.(); G.peril?.flash?.('collapse', 160);
+    const n = npcOf(k), here = n && sameZone(n) && n.object.visible;
+    if (here) {
+      const head = () => n.rig?.head?.getWorldPosition(new THREE.Vector3()) || n.object.position.clone().setY(1.6);
+      for (let i = 1; i <= 30; i++) later(i * .03, () => { if (G.canAct() || !R.scene) G.aim(head(), .18); });   // his eyes go to them
+      const tool = m ? arm(m, n) : null; n.forceEmo = { anger: 1, contempt: .4 }; n.stareUntil = G.elapsed() + 30; n.seated = false;
+      G.line(`(${nm(k)} puts down what ${heP(k)} was holding${tool ? ` and takes up ${TOOL[k][1]}` : ''}. ${HeP(k)} looks at you.${G.zone() === 'home' ? ' Everyone else looks at their plates.' : ''})`);
+      if (G.zone() === 'home') for (const p of present()) if (p.key !== k && p.key !== 'primo') { p.npc.stareUntil = 0; p.npc.lookAt = null; }
+      // a hunter now, in this room, face to face
+      if (m && m.kind === 'stalk' && !m.hunt) { keepHome(n); m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 2.5 }; placeH(m, G.zone(), n.object.position.x, n.object.position.z, n.object.rotation.y); m.hunt.state = 'stalk'; }
+    } else G.line(pick([`(Somewhere in the house a chair goes over. Nobody picks it up.)`, `(A door bangs, far off in the house, and then another, nearer.)`]));
+    tense(.5);
     errandsHud(true);
   }
   // every answer to an errand moves the whole table, not only the one who asked
@@ -1479,7 +1494,7 @@ export function createSociety(G) {
       say(a, pick([`What did ${r} want with you? (Not unkindly. Not kindly either.)`, `You were a long time with ${r}. What did ${heP(E.k)} ask you for?`, `${r} asked you for something. Everybody saw. What was it?`]));
       ch([
         [`“${E.label[0].toUpperCase() + E.label.slice(1)}. That’s all.”`, () => { me(`${E.label[0].toUpperCase() + E.label.slice(1)}. That’s all.`); if (weightOf(a) > 1 || S.rel[a].trust < 0) { say(a, 'Of course.'); affect(a, { g: .4 }, `You gave ${nm(a)} the polite answer about ${r}'s errand. ${HeP(a)} didn't believe it.`); snapErrand(id, 'asked', `${nm(a)} asked you about it and did not believe your answer`); } else { say(a, '(A nod.) Fine.'); affect(a, { t: .2 }); } }],
-        ['“Ask them yourself.”', () => { me('Ask them yourself.'); say(a, 'I might.'); affect(a, { g: .5 }, `You told ${nm(a)} to ask ${r} directly.`); later(30, () => { if (alive(E.k) && alive(a)) { conflict(a, E.k, 'the errand'); snapErrand(id, 'asked', `${nm(a)} went and asked ${r}, and told ${SOCIAL[E.k]?.female ? 'her' : 'him'} you had sent ${SOCIAL[a]?.female ? 'her' : 'him'}`); } }); }],
+        ['“Ask them yourself.”', () => { me('Ask them yourself.'); say(a, 'I might.'); affect(a, { g: .5 }, `You told ${nm(a)} to ask ${r} directly.`); later(30, () => { if (alive(E.k) && alive(a)) { conflict(a, E.k, 'the errand'); snapErrand(id, 'asked', `${nm(a)} went and asked ${r}, and told ${FEM.has(E.k) ? 'her' : 'him'} you had sent ${FEM.has(a) ? 'her' : 'him'}`); } }); }],
         ['(Tell the truth about it.)', () => { me(`${r} asked me for something I don't like.`); say(a, '(Very quietly.) Then don’t do it. And don’t tell anyone you told me.'); affect(a, { t: .7 }); later(20, () => { if (alive(E.k)) snapErrand(id, 'asked', `${nm(a)} repeated what you said about ${r}'s errand, and it reached ${r}`, true); }); }]
       ], { silence: () => { say(a, '(They wait. Then go back to what they were doing, and tell someone.)'); affect(a, { g: .4 }, `You would not tell ${nm(a)} what ${r} asked of you.`); snapErrand(id, 'asked', `${nm(a)} asked you about it and you said nothing`); } });
       return;
@@ -1647,7 +1662,7 @@ export function createSociety(G) {
   // what they were told, what they will not say. Il Primo says very little. There is no verdict; what
   // follows depends on who said what, and on what Tobia did at the table.
   // ===================================================================================
-  function vegliaReady() { return !S.veglia && attention().stage >= 4 && G.zone() === 'home' && G.canAct() && G.welcomed() && S.introDone && !S.ui && !R.scene && !R.active && !R.beckon && !R.huddle && !S.gather.active && !G.linesBusy() && !R.kissing && present().filter(p => p.key !== 'primo').length >= 5 && !!who('primo'); }
+  function vegliaReady() { return !S.veglia && !R.ambush && !stalkers().some(m => m.hunt?.where === G.zone()) && attention().stage >= 4 && G.zone() === 'home' && G.canAct() && G.welcomed() && S.introDone && !S.ui && !R.scene && !R.active && !R.beckon && !R.huddle && !S.gather.active && !G.linesBusy() && !R.kissing && present().filter(p => p.key !== 'primo').length >= 5 && !!who('primo'); }
   const CONFESS = {
     ines: 'INES: I have sat with every one of them at the end. I would sit with him too. That’s all I’m going to say.',
     anna: 'ANNA: I set a place for him the first night. I would do it again. I don’t know any more if that is a kindness.',
@@ -1751,7 +1766,7 @@ export function createSociety(G) {
       S.placeDenied = true; if (S.place) S.place.visible = false; if (S.coat) { const T = G.seats(); S.coat.position.set(T.top[0], .78, T.top[1] + 4.6 / 2 + .62); S.coat.visible = true; }
       S.vegliaAgainst = true;
       // the one who spoke hardest has said it aloud now, in front of everybody, and nobody stopped them
-      if (accuser && S.rel[accuser].grievance >= 2.4) later(70, () => { if (!live(accuser) && alive(accuser)) click(accuser, `At the veglia ${nm(accuser)} said it aloud in front of everyone, and nobody stopped ${SOCIAL[accuser]?.female ? 'her' : 'him'}.`); });
+      if (accuser && S.rel[accuser].grievance >= 2.4) later(70, () => { if (!live(accuser) && alive(accuser)) click(accuser, `At the veglia ${nm(accuser)} said it aloud in front of everyone, and nobody stopped ${FEM.has(accuser) ? 'her' : 'him'}.`); });
     }
     if (out === 'divided') later(25, () => { S.warned = {}; });
     G.journal({ id: 'la-veglia', title: 'La Veglia', description: `The bell went at the wrong hour and they sat down together. ${VG.seat === 'aurelio' ? 'I sat in the empty chair between Dario and Sergio. ' : VG.seat === 'standing' ? 'I stayed standing. ' : 'I sat at my place. '}` + VG.voices.map(v => v.text.replace(/^([A-Z]+): /, (m, n) => n[0] + n.slice(1).toLowerCase() + ': ')).join(' ') + ` ${({ speak: 'I said I did what I did.', bread: 'I broke the bread.', knife: 'I picked up the knife and put it down.', silence: 'I said nothing.' })[VG.tobia]} Il Primo put a piece of bread in the empty place. Nobody said what had been decided.`, kind: 'witness account', zone: 'home' });
@@ -1837,7 +1852,7 @@ export function createSociety(G) {
     const I = R.intruder; R.intruder = null; set('intruder-done'); if (!I) return;
     const n = npcOf(I.k); if (I.lamp) { I.lamp.parent?.remove(I.lamp); I.pl?.dispose?.(); }
     if (n) { n.walkSpeed = null; n.lookAt = null; G.peril?.pose?.(n, null, null); returnHome(n); }
-    if (!wasFound && !I.found) { G.audio()?.doorCreak?.(); later(1.2, () => G.line('(The hatch closes. No bolt this time. On the shelf by the reels there is a fresh pencil mark, a number, under all the others.)')); S.truths.push(`${nm(I.k)} came down to the room under the cellar while you were in it, timed the empty reels and wrote it down. ${SOCIAL[I.k]?.female ? 'She' : 'He'} did not see you.`); note(I.k, `${nm(I.k)} came down with a lantern while you hid in the dark.`); }
+    if (!wasFound && !I.found) { G.audio()?.doorCreak?.(); later(1.2, () => G.line('(The hatch closes. No bolt this time. On the shelf by the reels there is a fresh pencil mark, a number, under all the others.)')); S.truths.push(`${nm(I.k)} came down to the room under the cellar while you were in it, timed the empty reels and wrote it down. ${FEM.has(I.k) ? 'She' : 'He'} did not see you.`); note(I.k, `${nm(I.k)} came down with a lantern while you hid in the dark.`); }
     else { S.truths.push(`${nm(I.k)} found you in the room under the cellar.`); G.line('(The light goes back up the steps. The hatch stays open.)'); }
   }
 
@@ -1902,6 +1917,61 @@ export function createSociety(G) {
   }
   // ---- following ---------------------------------------------------------------------
   const solidAt = (Z, x, z, m = .3) => Z.solids.some(o => x + m > o.minX && x - m < o.maxX && z + m > o.minZ && z - m < o.maxZ);
+  // ---- v36: finding the way. A coarse grid over each room's solids (35 cm cells, kept 30 cm clear of
+  // furniture), A* across it, the path pulled taut wherever the line is clear. Followers go round the
+  // table instead of pressing into it; anyone who stops moving looks for another way; anyone standing
+  // inside furniture (a chair pushed in, a table edge) steps out onto clear floor first.
+  const NAV = new WeakMap();
+  function navGrid(Z) {
+    const sig = Z.solids.length; let g = NAV.get(Z); if (g && g.sig === sig) return g;
+    const b = Z.bounds || { minX: -12, maxX: 12, minZ: -12, maxZ: 12 }, c = .35, W = Math.ceil((b.maxX - b.minX) / c) + 1, H = Math.ceil((b.maxZ - b.minZ) / c) + 1, block = new Uint8Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) block[j * W + i] = solidAt(Z, b.minX + i * c, b.minZ + j * c, .3) ? 1 : 0;
+    g = { sig, b, c, W, H, block }; NAV.set(Z, g); return g;
+  }
+  function clearLine(Z, a, b2, m = .26) { const d = Math.hypot(b2.x - a.x, b2.z - a.z), n = Math.max(1, Math.ceil(d / .2)); for (let i = 1; i <= n; i++) { const x = a.x + (b2.x - a.x) * i / n, z = a.z + (b2.z - a.z) * i / n; if (solidAt(Z, x, z, m)) return false; } return true; }
+  function navFree(Z, x, z) { const g = navGrid(Z), { b, c, W, H, block } = g; const i0 = Math.round((x - b.minX) / c), j0 = Math.round((z - b.minZ) / c); for (let r = 0; r < 10; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const i = i0 + di, j = j0 + dj; if (i >= 0 && j >= 0 && i < W && j < H && !block[j * W + i]) return [i, j]; } return null; }
+  function navPath(Z, from, to) {
+    const g = navGrid(Z), { b, c, W, H, block } = g, free = (i, j) => i >= 0 && j >= 0 && i < W && j < H && !block[j * W + i];
+    const s = navFree(Z, from.x, from.z), t = navFree(Z, to.x, to.z); if (!s || !t) return null;
+    const N = W * H, gS = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+    const heap = [], push = (f, k) => { heap.push([f, k]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    const si = s[1] * W + s[0], ti = t[1] * W + t[0]; gS[si] = 0; push(0, si);
+    let it = 0;
+    while (heap.length && it++ < 9000) {
+      const [, cur] = pop(); if (closed[cur]) continue; closed[cur] = 1; if (cur === ti) break;
+      const ci = cur % W, cj = (cur / W) | 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (!free(ni, nj)) continue;
+        if (di && dj && (!free(ci + di, cj) || !free(ci, cj + dj))) continue;   // no cutting corners of tables
+        const nk = nj * W + ni; if (closed[nk]) continue; const ng = gS[cur] + (di && dj ? 1.414 : 1);
+        if (ng < gS[nk]) { gS[nk] = ng; came[nk] = cur; push(ng + Math.hypot(t[0] - ni, t[1] - nj), nk); }
+      }
+    }
+    if (ti !== si && came[ti] < 0) return null;
+    const pts = []; for (let k = ti; k !== -1 && k !== si; k = came[k]) pts.push({ x: b.minX + (k % W) * c, z: b.minZ + ((k / W) | 0) * c }); pts.reverse(); pts.push({ x: to.x, z: to.z });
+    const out = []; let a = { x: from.x, z: from.z }, i = 0;
+    while (i < pts.length) { let j = pts.length - 1; while (j > i && !clearLine(Z, a, pts[j])) j--; out.push(pts[j]); a = pts[j]; i = j + 1; }
+    return out;
+  }
+  function navStep(n, tx, tz, sp, dt, zoneName) {
+    const Z = zoneOf(zoneName || G.zone()); if (!Z || !n) return null;
+    const o = n.object.position, N = n._nav || (n._nav = { path: null, at: -1e9, goal: { x: 1e9, z: 1e9 }, last: { x: o.x, z: o.z }, still: 0 });
+    let wx = tx, wz = tz;
+    // standing inside something: first out onto clear floor
+    if (solidAt(Z, o.x, o.z, .05)) { const f = navFree(Z, o.x, o.z); if (f) { const g = navGrid(Z); wx = g.b.minX + f[0] * g.c; wz = g.b.minZ + f[1] * g.c; } }
+    else if (!clearLine(Z, o, { x: tx, z: tz })) {
+      if (!N.path || now() - N.at > .7 || Math.hypot(N.goal.x - tx, N.goal.z - tz) > .8 || N.still > .45) { N.path = navPath(Z, o, { x: tx, z: tz }); N.at = now(); N.goal = { x: tx, z: tz }; N.still = 0; }
+      while (N.path && N.path.length > 1 && Math.hypot(N.path[0].x - o.x, N.path[0].z - o.z) < .3) N.path.shift();
+      if (N.path?.length) { wx = N.path[0].x; wz = N.path[0].z; }
+    } else N.path = null;
+    const dx = wx - o.x, dz = wz - o.z, d = Math.hypot(dx, dz) || 1, st = Math.min(d, sp * dt), inside = solidAt(Z, o.x, o.z, .05);
+    const nx = o.x + dx / d * st, nz = o.z + dz / d * st;
+    if (inside || !solidAt(Z, nx, nz, .2)) { o.x = nx; o.z = nz; } else if (!solidAt(Z, nx, o.z, .2)) o.x = nx; else if (!solidAt(Z, o.x, nz, .2)) o.z = nz;
+    else if (!solidAt(Z, nx, nz, .03)) { o.x = nx; o.z = nz; }   // hemmed in by a chair or a table edge: squeeze past it
+    const mv = Math.hypot(o.x - N.last.x, o.z - N.last.z); N.still = st > .001 && mv < st * .25 ? N.still + dt : 0; N.last.x = o.x; N.last.z = o.z;
+    n.walking = true; G.turn(n, wx, wz, dt, 5); return { x: wx, z: wz };
+  }
   const los = (Z, a, b) => { for (let i = 1; i < 10; i++) { const x = a.x + (b.x - a.x) * i / 10, z = a.z + (b.z - a.z) * i / 10; if (solidAt(Z, x, z, 0)) return false; } return true; };
   function hidingSpot(Z, from, near_ = [7, 15]) {
     const b = Z.bounds; let best = null, bs = -1e9;
@@ -1935,8 +2005,59 @@ export function createSociety(G) {
       h.state = 'follow'; h.followAt = now() + 9 + Math.random() * 18; h.followZone = name;
     }
   }
-  function stepH(m, tx, tz, sp, dt) { const Z = zoneOf(m.hunt.where), n = npcOf(m.k), o = n.object.position, dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz) || 1, st = sp * dt; let nx = o.x + dx / d * st, nz = o.z + dz / d * st, moved = false; if (!solidAt(Z, nx, o.z, .25)) { o.x = nx; moved = true; } if (!solidAt(Z, o.x, nz, .25)) { o.z = nz; moved = true; } if (!moved) { const sx = o.x - dz / d * st, sz = o.z + dx / d * st; if (!solidAt(Z, sx, sz, .25)) { o.x = sx; o.z = sz; } } n.walking = true; G.turn(n, tx, tz, dt, 5); }
+  function stepH(m, tx, tz, sp, dt) { navStep(npcOf(m.k), tx, tz, sp, dt, m.hunt.where); }
+  // ---- v36: some of them do not need his back. The violent, the envious, and anyone whose errand was a
+  // trap stop pretending once he has seen them: they walk at him, and the last steps are fast.
+  function bold(m) { if (m.bold == null) m.bold = !!(m.trap || m.kind === 'envy' || (SOCIAL[m.k]?.violence ?? 0) >= .6 || (S.rel[m.k]?.grievance ?? 0) >= 4.5); return m.bold; }
+  const WEAPON_LINE = { knife: 'the knife held low, against the leg', cleaver: 'the cleaver hanging from the fist', burin: 'the burin turned in the fingers', cord: 'the rosary wound twice round the knuckles', belt: 'the belt doubled in both hands', cloth: 'the white cloth stretched between both hands', hands: 'both hands open', cushion: 'a cushion held flat against the chest' };
+  function arm(m, n) { const tool = TOOL[m.k]?.[0]; if (m.kind === 'wrench') G.peril.wield(n, 'wrench'); else if (tool === 'knife' || tool === 'cleaver' || m.kind === 'envy') G.peril.wield(n, 'knife'); return tool; }
+  function frontal(m, n, d, p, dt) {
+    const h = m.hunt;
+    if (!h.open) {
+      h.open = true; h.raised = false; const tool = arm(m, n);
+      n.forceEmo = { anger: 1, contempt: .3 }; n.stareUntil = G.elapsed() + 20;
+      G.line(pick([`(${nm(m.k)} stops pretending. ${HeP(m.k)} comes straight at you, ${WEAPON_LINE[tool] || 'empty-handed'}.)`, `(${nm(m.k)} has seen you see ${FEM.has(m.k) ? 'her' : 'him'}. It makes no difference. ${HeP(m.k)} keeps coming.)`]));
+      G.peril.shock(.55); G.audio()?.mechanicalTone?.(52, 44, 1.6, 'sawtooth', .05, 0); tense(.25);
+      G.mark?.(`${nm(m.k).toUpperCase()} IS COMING FOR YOU`, 'Face to face. Get out of the way, or get something between you.', 'trap');
+    }
+    n.lookAt = G.camera.getWorldPosition(new THREE.Vector3());
+    stepH(m, p.x, p.z, d > 2.7 ? 1.0 : 2.4, dt);
+    if (d < 2.7 && !h.raised) { h.raised = true; G.audio()?.mechanicalNoise?.(.3, 1400, 1, .07, 0); if (n.wielding) G.peril.pose(n, 'knifeHold', 'knifeRaise', 1); }
+    if (d < 1.25 && h.cd <= 0 && !S.ui) { h.cd = 9; h.open = false; strikeH(m); return true; }
+    return false;
+  }
+  // ---- v36: the nosebleed. While the tissue is over his face he sees nothing, and anyone who has decided
+  // and is near takes that moment, from in front as well as from behind. The tissue comes down and they
+  // are already there.
+  function wipeAmbush(dt) {
+    if (B.wipe <= 0 || R.scene || S.ui) { if (R.ambush && R.ambush.n) R.ambush.n.walking = false; R.ambush = null; return false; }
+    const p = playerPos();
+    if (!R.ambush) {
+      if (R.ambushTried === B.wipeStart) return false;
+      R.ambushTried = B.wipeStart;
+      const c = Object.values(R.motives).filter(m => m.alive && !R.dead.has(m.k) && alive(m.k) && !['cup', 'pit', 'van'].includes(m.kind) && !(m.cool > now()))
+        .map(m => ({ m, n: npcOf(m.k) })).filter(x => x.n && sameZone(x.n) && x.n.object.visible)
+        .map(x => ({ ...x, d: Math.hypot(x.n.object.position.x - p.x, x.n.object.position.z - p.z) })).filter(x => x.d < 7.5).sort((a, b) => a.d - b.d)[0];
+      if (!c) return false;
+      const wit = G.zone() === 'home' ? present().filter(x => x.key !== c.m.k && x.key !== 'primo' && !live(x.key) && dist2(x) < 4).length : 0;
+      if (wit > 1 && !c.m.trap && !c.m.high) return false;
+      R.ambush = { m: c.m, n: c.n, t: 0 }; keepHome(c.n); c.n.seated = false; c.n.posed = false; R.moves = R.moves.filter(mv => mv.k !== c.m.k); arm(c.m, c.n);
+      G.audio()?.mechanicalNoise?.(.25, 500, 1.2, .09, (Math.random() - .5)); setTimeout(() => G.audio()?.footstep?.('wood', true, 1), 250);
+    }
+    const A = R.ambush, o = A.n.object.position, d = Math.hypot(o.x - p.x, o.z - p.z); A.t += dt;
+    navStep(A.n, p.x, p.z, 3.1, dt); A.n.lookAt = G.camera.getWorldPosition(new THREE.Vector3());
+    if (d < 1.25) {
+      // the tissue comes down: he is right there, already moving
+      B.wipe = 0; endWipe(); R.ambush = null;
+      const n = A.n, m = A.m; G.turn(n, p.x, p.z, 1, 99); G.peril.shock(.8); G.glitch?.(.6);
+      G.mark?.(`${nm(m.k).toUpperCase()} — WHILE YOU COULDN’T SEE`, 'You put the tissue to your face with them in the room.', 'trap');
+      if (m.kind === 'wrench') vio().strike(m, 'wrench'); else if (m.kind === 'knife') vio().strike(m, 'knife'); else strikeH(m);
+      return true;
+    }
+    return true;
+  }
   function updateStalkers(dt) {
+    if (wipeAmbush(dt)) return;
     for (const m of Object.values(R.motives)) {
       if (!m.alive || R.dead.has(m.k) || m.hunt) continue;
       if (['knife', 'wrench', 'cup', 'pit'].includes(m.kind)) continue;          // v29 plans act in person, not by stalking
@@ -1957,12 +2078,14 @@ export function createSociety(G) {
       for (const q of stalkers()) { if (q === m || q.hunt.where !== h.where) continue; const qo = npcOf(q.k)?.object.position; if (!qo) continue; const sx = o.x - qo.x, sz = o.z - qo.z, sd = Math.hypot(sx, sz); if (sd < 1.3) { const push = (1.3 - sd) * Math.min(1, dt * 4) / (sd || .01), Z = zoneOf(h.where); const nx = o.x + (sd ? sx : (Math.random() - .5)) * push, nz = o.z + (sd ? sz : (Math.random() - .5)) * push; if (!solidAt(Z, nx, nz, .25)) { o.x = nx; o.z = nz; } } }
       const others = G.zone() === 'home' ? present().filter(x => x.key !== m.k && !live(x.key) && dist2(x) < 6.5).length : 0;
       if (h.state === 'withdraw') { const away = { x: o.x + (o.x - p.x), z: o.z + (o.z - p.z) }; stepH(m, away.x, away.z, .9, dt); if (d > 9 || (!seen && d > 6)) reHideH(m); continue; }
+      if (seen && bold(m) && h.state === 'hide' && d < 9) h.state = 'stalk';
+      if (seen && bold(m) && (h.state === 'stalk' || h.state === 'faced') && !(others > 2 && !m.trap && m.kind !== 'envy')) { if (frontal(m, n, d, p, dt)) return; continue; }
       if (seen && m.kind === 'envy' && G.difficulty() >= 2 && (h.state === 'stalk' || h.state === 'faced') && d > 1.2) { stepH(m, p.x, p.z, DIFF([0, 0, .35, .55]), dt); G.turn(n, p.x, p.z, dt, 3); if (d < 1.15 && h.cd <= 0 && !S.ui) { strikeH(m); return; } continue; }
       if (seen) { h.seenT += dt; n.walking = false; G.turn(n, p.x, p.z, dt, 2); if (h.state === 'stalk' && d < 3.2 && !h.faced && !S.ui) faceH(m, false); if (h.seenT > 6 && d > 5) { h.state = 'withdraw'; h.seenT = 0; } continue; }
       h.seenT = 0; if (d < 9) tense(dt * .012);
       if (h.state === 'hide' && (d < 5.5 || (h.t > 25 && Math.random() < dt * .05))) h.state = 'stalk';
       if (h.state === 'stalk' || h.state === 'faced') {
-        if (others) { n.walking = false; continue; }
+        if (others && !m.trap) { n.walking = false; continue; }
         const sp = (1.05 + Math.min(.6, S.rel[m.k].grievance * .05)) * (B.wipe > 0 ? 2.2 : 1) * (now() < (h.boldUntil || 0) ? 1.5 : 1) * (m.kind === 'envy' ? (m.envySpeed || 1) * DIFF([.8, 1, 1.15, 1.3]) : 1);
         { const peers = stalkers().filter(q => q.hunt.where === h.where), idx = peers.indexOf(m), side = peers.length > 1 && d > 2.6 ? (idx % 2 ? 1 : -1) * (1 + Math.floor(idx / 2)) * 1.4 : 0, ux = (p.x - o.x) / (d || 1), uz = (p.z - o.z) / (d || 1); stepH(m, p.x - uz * side, p.z + ux * side, sp, dt); }
         if (d < 2.7) { h.cueT = (h.cueT || 0) - dt; if (h.cueT <= 0) { h.cueT = 2.2; G.audio()?.footstep?.('wood', false, Math.random() < .5 ? -1 : 1); if (Math.random() < .4) G.audio()?.mechanicalNoise(.8, 380, .7, .03, 0); } }
@@ -2329,6 +2452,6 @@ export function createSociety(G) {
     offerExt: (title, line, opts, o) => offer(title, line, opts, o), affectExt: (k, fx, cause) => affect(k, fx, cause), clickExt: (k, why) => { if (alive(k)) click(k, why); },
     get seated() { return S.seated; }, get busy() { return B.wipe > 0; }, tenseExt: (v) => tense(v), violence: () => vio(), get distort() { return B.distort; },
     // test hooks
-    introScene, _leave: (k, then) => leaveHouse(k, then), _plot: () => plotScene(), _click: (k, w) => click(k, w || 'test'), _errand: () => { R.errandT = 0; }, _req: R, _gatherEnded: () => gatherEnded(), _beckon: (id) => beckon(id), _motive: (k, kind, why, hidden) => motive(k, kind, why, hidden), _set: set, _canAct: () => G.canAct(), _gesture: gesture, _ask: ask, _startBleed: startBleed, _gather: gatherStart, _affect: affect, _giveSkull: () => giveSkull(), onInspect, _errand: errand, _snap: snapErrand, _spring: springTrap, _assign: assignErrands, _directAsk: () => { R.askedAt = -1e9; directAsk(); }, attention: () => attention(), _circle: CIRCLE, _veglia: () => veglia(), _vegliaWhy: () => Object.entries({ done: !S.veglia, stage: attention().stage >= 4, home: G.zone() === 'home', act: G.canAct(), welcomed: G.welcomed(), intro: S.introDone, ui: !S.ui, scene: !R.scene, active: !R.active, beckon: !R.beckon, huddle: !R.huddle, gather: !S.gather.active, lines: !G.linesBusy(), kiss: !R.kissing, people: present().filter(p => p.key !== 'primo').length >= 5, primo: !!who('primo') }).filter(([k, v]) => !v).map(([k]) => k), _vegliaVoices: () => vegliaVoices(), _huddle: (r) => huddleFor(r), _intruder: () => R.intruder, _reqGate: (n) => requestGate(n), _startTalk: (id) => startTalk(id)
+    introScene, _leave: (k, then) => leaveHouse(k, then), _plot: () => plotScene(), _click: (k, w) => click(k, w || 'test'), _errand: () => { R.errandT = 0; }, _req: R, _gatherEnded: () => gatherEnded(), _beckon: (id) => beckon(id), _motive: (k, kind, why, hidden) => motive(k, kind, why, hidden), _set: set, _canAct: () => G.canAct(), _gesture: gesture, _ask: ask, _startBleed: startBleed, _gather: gatherStart, _affect: affect, _giveSkull: () => giveSkull(), _hunt: (k) => { const m = R.motives[k], n = npcOf(k); if (!m || !n) return false; keepHome(n); m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 2 }; placeH(m, G.zone(), n.object.position.x, n.object.position.z, n.object.rotation.y); m.hunt.state = 'stalk'; return true; }, _bold: (k) => bold(R.motives[k]), _wipe: (k) => wipe(k), onInspect, _errand: errand, _snap: snapErrand, _spring: springTrap, _assign: assignErrands, _directAsk: () => { R.askedAt = -1e9; directAsk(); }, attention: () => attention(), _circle: CIRCLE, _veglia: () => veglia(), _vegliaWhy: () => Object.entries({ done: !S.veglia, stage: attention().stage >= 4, home: G.zone() === 'home', act: G.canAct(), welcomed: G.welcomed(), intro: S.introDone, ui: !S.ui, scene: !R.scene, active: !R.active, beckon: !R.beckon, huddle: !R.huddle, gather: !S.gather.active, lines: !G.linesBusy(), kiss: !R.kissing, people: present().filter(p => p.key !== 'primo').length >= 5, primo: !!who('primo') }).filter(([k, v]) => !v).map(([k]) => k), _vegliaVoices: () => vegliaVoices(), _huddle: (r) => huddleFor(r), _intruder: () => R.intruder, _reqGate: (n) => requestGate(n), _startTalk: (id) => startTalk(id)
   };
 }

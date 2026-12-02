@@ -202,9 +202,12 @@ img[data-logo]{opacity:0;transition:opacity .4s}img[data-logo].ready{opacity:1}
 #gas{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;transition:opacity 1.2s;background:radial-gradient(ellipse 60% 55% at 50% 50%,rgba(236,233,224,.35),rgba(236,233,224,.92) 75%)}
 
 /* v35 — the errands Tobia was given at the table, and the marks his choices leave */
-#errands{margin-top:12px;display:flex;flex-direction:column;gap:4px}
+#errands{margin-top:0;display:flex;flex-direction:column;gap:3px;max-height:0;overflow:hidden;opacity:0;transition:opacity .45s,max-height .45s,margin-top .45s}
+#errands.show{opacity:1;max-height:220px;margin-top:12px}
 #errands:empty{display:none}
-#errands .head{font-size:8px;letter-spacing:.26em;color:var(--gold);margin-bottom:2px}
+#errands .head{font-size:8px;letter-spacing:.26em;color:var(--gold);margin-bottom:3px;padding-top:9px;border-top:1px solid rgba(193,154,90,.22)}
+#errands .head em{font-style:normal;color:rgba(221,216,205,.38);margin-left:6px;letter-spacing:.1em}
+#errands .errand.new{color:#f0e6cf}#errands .errand.new b::before{content:'› ';color:var(--gold)}
 #errands .errand{font-size:8.5px;line-height:1.3;color:rgba(221,216,205,.72);display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
 #errands .errand span{overflow:hidden;text-overflow:ellipsis}
 #errands .errand b{font-weight:500;color:#d8d0bf;letter-spacing:.08em}
@@ -220,3 +223,8 @@ img[data-logo]{opacity:0;transition:opacity .4s}img[data-logo].ready{opacity:1}
 #blood-lens{position:fixed;inset:0;width:100vw;height:100vh;z-index:6;pointer-events:none}
 @media (max-height:760px){#errands .errand.done{display:none}#errands .errand{line-height:1.15}}
 @media (max-height:560px){#errands .errand:not(.trap):not(.watched){display:none}}
+
+/* v36 — a trap closing */
+#trap-pulse{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0}
+#trap-pulse.on{animation:trapPulse 2.6s ease-out forwards}
+@keyframes trapPulse{0%{opacity:1;background:#000}6%{opacity:1;background:#000}10%{opacity:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 30%,rgba(150,6,4,.85) 100%)}40%{opacity:.85;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 38%,rgba(120,4,2,.7) 100%)}100%{opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(90,0,0,.4) 100%)}}
