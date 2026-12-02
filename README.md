@@ -44,6 +44,25 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 36 — traps you see close, faces that keep coming, the nosebleed, the way round the table
+
+**A trap is seen to spring.** When an errand that turned into a trap closes:
+- the screen goes black for a frame, then red at the edges; the sound drops out under a low tone, and a flash image cuts in;
+- Tobia's eyes are pulled to the person. They put down what they were holding and take up their weapon (the knife, the cleaver, the rosary, the belt), and everyone else at the table looks at their plate;
+- if that person hunts on foot, they start hunting there and then, in the same room, and come at him face to face; people around them no longer hold them back.
+
+Elsewhere in the house, a chair goes over or a door bangs. The corner mark says "X HAS DECIDED — coming for you now".
+
+**Some of them don't need his back.** Some hunters now keep coming when Tobia looks at them: the violent ones (Dario, Walter, Franco, Gabri), the envious, anyone who holds a deep grudge, and anyone whose errand was a trap. They walk at him and cover the last metres fast, often with the weapon raised, and strike from in front. The others still wait for his back, freeze when seen, and withdraw.
+
+**The nosebleed is the most dangerous moment.** While the tissue is over his face he sees nothing. Anyone who has decided and is within a few metres takes that moment, from in front as well as behind: a chair scrapes, footsteps, they run. If they reach him, the tissue comes down with them already there, the attack starts, and the mark reads "— WHILE YOU COULDN'T SEE". With other people close by, only someone with a sprung trap or a reckless one will try it.
+
+**They find the way.** Hunters and people coming at him now find a path round tables, chairs, counters and the van, using a grid over the room's furniture. The path is pulled straight wherever the line is clear. Anyone who stalls looks for another way, and anyone standing inside furniture steps out first. They no longer press into the table or walk through it.
+
+**The errand list is out of the way.** It is no longer on screen during play. It appears beneath the objective for a few seconds when the errands are given and whenever one changes, with the changed one marked. Pressing Q shows it too. Only errands still open are listed, each with a single word (PROMISED, ASKING, WATCHED, TRAP).
+
+Also fixed: lines added in v34–v35 called Ines, Anna, Marta and Livia "he".
+
 ## Version 35 — errands from the first night, tests and traps, the van, blood
 
 **Every errand is given at the table.** When the names have gone round at the first dinner, Il Primo says that everyone will ask Tobia for something: "That is how we say welcome here." One by one, in front of the others, they ask, in words that sound ordinary:
@@ -57,7 +76,7 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 - Gabri taps the chair beside him.
 - Livia slides him a blank napkin.
 
-"You don't have to do any of it. We will all know which." From then on the errands are listed under the objective. Going to the person starts the real conversation, where he learns what they actually want. Anyone he leaves waiting comes to ask him directly.
+"You don't have to do any of it. We will all know which." From then on the errands are kept under the objective (since v36 they appear only when one changes, or on Q). Going to the person starts the real conversation, where he learns what they actually want. Anyone he leaves waiting comes to ask him directly.
 
 **Every choice moves the whole table.** An answer to an errand reaches the people who heard it, and then everyone the story is retold to. The requester's circle warms or cools, rival circles go the other way, and the carers become afraid when the errand is a dark one. When someone's opinion of Tobia moves, a short mark appears in the corner: who, which way (against you / on your side / afraid of you), and why. For example: "INES WILL REMEMBER THIS", or "DARIO, WALTER — AGAINST YOU: Seen: you took the bread knife off the kitchen table."
 
@@ -68,9 +87,9 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 
 When an errand turns, it shows in the room (a stare that isn't hidden, a smile that doesn't reach the eyes, a drawer shut carefully somewhere in the house), in a mark ("INES IS TESTING YOU", "DARIO — THE ERRAND IS A TRAP"), and in the errand list ("WATCHED", a red "TRAP"). Livia and Ottavio never set traps.
 
-**The van.** When its lights come on, a split-second cut: from the cab, behind the wheel, Tobia small in the beams; then from his feet, the grille already too close. Then it is his eyes again. The van keeps coming while the cut plays, and its wind-up is shorter than before, so the cut costs him that moment rather than giving him one. The reflex window is unchanged.
+**The van.** When its lights come on, a split-second cut of the machine: the tyre against the headlight's glare, then the grille and both lamps filling the screen from bumper height. Then it is his eyes again. The van keeps coming while the cut plays, and its wind-up is shorter than before, so the cut costs him that moment rather than giving him one. The reflex window is unchanged.
 
-**Blood.** A blow to the body throws blood across one side of the lens. It runs down and fades, with a red edge that pulses and goes. A cut throws less, and a death more.
+**Blood.** A wound throws blood across one side of the lens (a clean dodge does not). It runs down and fades, with a red edge that pulses and goes. A cut throws less, and a death more.
 
 ## Version 34 — the head, the house's attention, the veglia, the room below
 

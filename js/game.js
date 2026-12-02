@@ -3015,6 +3015,7 @@ window.addEventListener('keydown', (e) => {
   if (gameStarted && !gameEnded && society && !e.repeat && !dialogueOpen && !journalOpen && !settingsOpen && !bench && society.onKey(e.code)) { e.preventDefault(); return; }
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && !dialogueOpen && !society?.S?.ui && performance.now() < LINES.until) { LINES.until = 0; clearTimeout(LINES.timer); pumpLines(); }
   if (e.code === 'KeyF' && !e.repeat && playerInputEnabled()) toggleFlashlight();
+  if (e.code === 'KeyQ' && !e.repeat && gameStarted && !gameEnded) { ERR.until = performance.now() + 6000; renderErrands(); }
   if (e.code === 'KeyM' && !e.repeat) audio.toggle();
   if (e.code === 'KeyP' && !e.repeat) { settingsOpen ? closeSettings() : openSettings(); }
   if (e.code === 'Space' && !e.repeat && storyScene && storyScene.skippable !== false && storyScene.type !== 'hold') { e.preventDefault(); skipStoryScene(); }
@@ -4569,7 +4570,7 @@ function loop() {
   { const fa = society?.distort || 0; fleshPass.uniforms.amount.value = fa; fleshPass.uniforms.time.value = t * .001; fleshPass.enabled = fa > .004; }
   bloom.strength = .24 + dread * .15; bloom.threshold = .78 - dread * .12;
   storyTick(dt, t);
-  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt);
+  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis();
   lightBudget(dt); shadowTick();
   perilCamPre(t); composer.render(); perilCamPost();
 }
@@ -8183,6 +8184,13 @@ function updateSplat(dt) {
   }
   SPLAT.drops = SPLAT.drops.filter(d => d.age < d.life);
 }
+// a trap closing: the room goes black for a frame, then red at the edges, and the sound drops out
+function trapPulse() {
+  let el = $('trap-pulse'); if (!el) { el = document.createElement('div'); el.id = 'trap-pulse'; document.body.appendChild(el); }
+  el.className = ''; void el.offsetWidth; el.className = 'on';
+  glitchPulse = Math.max(glitchPulse, 1.4); shake(.7); shock(.95);
+  if (audio?.ctx) { audio.mechanicalTone(38, 26, 2.8, 'sine', .22, 0); audio.mechanicalTone(1900, 2400, 1.6, 'sine', .02, 0); audio.mechanicalNoise(.18, 120, .7, .3, 0); audio.setMuffle(true, .05); setTimeout(() => audio?.setMuffle(false, 2.2), 1300); }
+}
 // a mark: somebody's view of Tobia moved, and the player is told who, which way, and what for
 const MARKS = { q: [], seen: new Map() };
 function markConsequence(title, why = '', tone = 'cold') {
@@ -8194,12 +8202,29 @@ function markConsequence(title, why = '', tone = 'cold') {
   while (box.children.length > 5) box.firstChild.remove();
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 450); }, tone === 'trap' ? 7000 : 5200);
 }
+// v36: the errands are not on screen while Tobia plays. They come up for a few seconds when one of them
+// changes (the changed one marked), or when he presses Q; only the ones still open are listed.
+const ERR = { rows: [], prev: null, hi: new Set(), until: 0 };
+const ERR_CLOSED = /^(DONE|BROKEN|REFUSED|IGNORED|GONE|SILENT|INSULTED|LIED|REDIRECTED)/;
 function setErrands(rows) {
-  const el = $('errands'); if (!el) return;
-  el.innerHTML = rows.length ? '<div class="head">ERRANDS</div>' + rows.map(r => `<div class="errand ${r.tone || ''}"><span><b>${r.who}</b> ${r.text}</span><i>${r.tag || ''}</i></div>`).join('') : '';
+  const keyOf = (r) => r.who + '|' + r.text, now = performance.now();
+  if (ERR.prev) { const changed = rows.filter(r => ERR.prev[keyOf(r)] !== r.tag); if (changed.length) { ERR.hi = new Set(changed.map(keyOf)); ERR.until = now + 6500; } }
+  else if (rows.length) ERR.until = now + 9000;
+  ERR.prev = Object.fromEntries(rows.map(r => [keyOf(r), r.tag])); ERR.rows = rows; renderErrands();
 }
-// The van: a split second from the other side — the driver's hands, Tobia small in the lights — and
-// back. The van keeps coming while it plays; the cut costs Tobia that moment, it does not give him one.
+function renderErrands() {
+  const el = $('errands'); if (!el) return;
+  const keyOf = (r) => r.who + '|' + r.text, open = ERR.rows.filter(r => !ERR_CLOSED.test(r.tag || '') || ERR.hi.has(keyOf(r)));
+  const tagOf = (r) => /TRAP|DECIDED/.test(r.tag) ? r.tag : /WATCHED/.test(r.tag) ? 'WATCHED' : /ASKING/.test(r.tag) ? 'ASKING' : /PROMISED/.test(r.tag) ? 'PROMISED' : ERR_CLOSED.test(r.tag || '') ? r.tag.split(' ')[0] : '';
+  el.innerHTML = open.length ? `<div class="head">ERRANDS <em>Q</em></div>` + open.map(r => `<div class="errand ${r.tone || ''} ${ERR.hi.has(keyOf(r)) ? 'new' : ''}"><span><b>${r.who}</b> ${r.text}</span><i>${tagOf(r)}</i></div>`).join('') : '';
+}
+function updateErrandsVis() {
+  const el = $('errands'); if (!el) return;
+  const show = performance.now() < ERR.until && !storyScene && !dialogueOpen && !journalOpen && !gameEnded;
+  if (show !== el.classList.contains('show')) { el.classList.toggle('show', show); if (!show) ERR.hi.clear(); }
+}
+// The van: a split second of the machine — the lamp coming on beside the turning wheel, then the grille
+// and both lamps filling everything — and back. The van keeps coming while it plays; the cut costs Tobia that moment, it does not give him one.
 function vanCut(v, onEnd) {
   if (storyScene) { onEnd?.(); return; }
   keys.clear();
@@ -8208,12 +8233,12 @@ function vanCut(v, onEnd) {
   glitchPulse = Math.max(glitchPulse, 1.2); audio?.mechanicalNoise(.35, 1800, .8, .22, 0); audio?.mechanicalTone(48, 140, .5, 'sawtooth', .08, 0);
   storyScene = { type: 'v8', t: 0, dur: .55, i: 0, lines: [], skippable: false, skipped: true, update(s, dt) {   // skipped: never held open for a subtitle
     const o = v.position;
-    if (s.t < .3) { // in the cab, behind the wheel: through the glass, him, in the lights
-      const at = o.clone().addScaledVector(head, .35).setY(1.5); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
-      aimCamera(me.clone().setY(1.45), 1); setFov(30);
-    } else { // at his feet: the grille and both lamps, very close, already too close
-      const dir = o.clone().sub(me).setY(0).normalize(), at = me.clone().addScaledVector(dir, .7).setY(.32); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
-      aimCamera(o.clone().addScaledVector(head, 2.1).setY(.85), 1); setFov(58); if (!s.c2) { s.c2 = true; glitchPulse = Math.max(glitchPulse, 1); }
+    if (s.t < .28) { // beside the front wheel: the lamp coming on, the tyre already turning toward him
+      const side = new THREE.Vector3(head.z, 0, -head.x), at = o.clone().addScaledVector(head, 1.15).addScaledVector(side, 1.7).setY(.66); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
+      aimCamera(o.clone().addScaledVector(head, 1.75).addScaledVector(side, .55).setY(.7), 1); setFov(42);
+    } else { // down at the bumper: the grille and both lamps filling everything, the engine coming up
+      const at = o.clone().addScaledVector(head, 3.1).setY(.42); playerAnchor.position.set(at.x, 0, at.z); camera.position.set(0, at.y, 0);
+      aimCamera(o.clone().addScaledVector(head, 2.0).setY(.78), 1); setFov(64); if (!s.c2) { s.c2 = true; glitchPulse = Math.max(glitchPulse, 1); }
     }
     if (s.t >= s.dur) { storyScene = null; playerAnchor.position.copy(save.pos); camera.position.set(0, 1.63, 0); camera.rotation.set(save.rx, save.ry, 0); setFov(save.fov); onEnd?.(); }
   } };
@@ -8369,7 +8394,7 @@ society = createSociety({ THREE, camera, playerAnchor, look, mark: markConsequen
   inspects: () => inspectCount,
   clues: () => collected.size,
   progress: () => Math.min(1, collected.size / 8 * .7 + ['altar-lit', 'darkroom-cleared', 'church-collapsed', 'escaped-forest'].filter(f => storyFlags.has(f)).length * .075),
-  peril: { PERIL, splat: bloodSplat, vanCut, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
+  peril: { PERIL, splat: bloodSplat, vanCut, trapPulse, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
 if (TEST_MODE) window.__epi = { bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
