@@ -1484,8 +1484,8 @@ function buildHome() {
   const franco=addCultist(z,0,0,'Franco',0x383b39,1,'Butcher. Thirty years cutting meat and never once for a reason. And Anna makes the coffee wrong — write that down.',['Do you believe in The White?','What does he want from you?'],['I believe in the edge. The rest is a room built around it.','“Become who you are,” he says. For a butcher that is a short sentence.']);
   seatNPC(franco, T.west[1][0], T.west[1][1], Math.PI / 2);
   // Ines's thermos on the table, and Anna's soup over the trowel.
-  const thermos=buildThermos(z.group,T.top[0],T.topY,T.top[1]-.6);thermos.scale.setScalar(.55);
-  addLook(z.group,T.top[0],T.topY+.3,T.top[1]-.6,'Ines’s thermos','A red enamel thermos, worn smooth at the handle. Scratched into the base: GABRI / PASSENGER SEAT. The cup smells faintly of bitter tea.',1.8);
+  const thermos=buildThermos(z.group,T.top[0],T.topY,T.top[1]-.6);thermos.scale.setScalar(.55);storyRef.homeThermos=thermos;
+  storyRef.thermosLook=addLook(z.group,T.top[0],T.topY+.3,T.top[1]-.6,'Ines’s thermos','A red enamel thermos, worn smooth at the handle. Scratched into the base: GABRI / PASSENGER SEAT. The cup smells faintly of bitter tea.',1.8);
   const trowel=buildTrowel(z.group,T.west[2][0]+.42,T.topY+.012,T.west[2][1]+.28);trowel.rotation.set(-Math.PI/2,0,.4);trowel.scale.setScalar(.42);
   addLook(z.group,T.west[2][0]+.5,T.topY+.1,T.west[2][1]+.15,'Anna’s place','Her soup, and beside the spoon a mason’s trowel with mortar still drying on the blade. Nobody at the table mentions it.',1.8);
   // The wall Tobia listens through: a crack, a water stain, a glass left on the dresser.
@@ -2324,9 +2324,43 @@ function convoHeld() { return dialogueOpen || !!society?.S?.ui || !!bench; }
 // a few minutes, by anyone. Nothing the player needs is ever held up by talk in the next room.
 let LAST_E = -1e9; const RECENT_LINES = new Map();
 const lineKey = (t) => String(t || '').toLowerCase().replace(/^[^:]{1,30}:\s*/, '').replace(/\([^)]*\)/g, '').replace(/[^a-zà-ù ]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+// v37 — who gets to speak. 4: scripted scenes (never cut, never talked over); 3: whatever Tobia started
+// with E (an interaction "session": a new E ends the old one at once, queued lines and all); 2: the
+// game's own events; 1: background talk, which waits for silence, is rationed, and is dropped
+// whenever something more important is happening.
+const ES = { id: 0, open: false, target: null, at: -1e9 };
+let AMBIENT_AT = -1e9;
+function scriptedNow() { return !!storyScene && storyScene.type !== 'hold'; }
+function cutCurrentLine() { if (LINES.curPrio >= 4 && performance.now() < LINES.until) return; LINES.until = 0; clearTimeout(LINES.timer); LINES.timer = null; LINES.curPrio = 0; LINES.curSess = 0; if (!dialogueOpen && !scriptedNow()) $('subtitle-wrap').classList.remove('visible'); }
+function beginInteraction(item) {
+  const now = performance.now();
+  // the same thing again, while it is still talking: move it on a line, do not start it over
+  if (ES.open && ES.target === item && item?.type === 'npc' && now - ES.at < 60000) {
+    if (LINES.curSess === ES.id && now < LINES.until) { cutCurrentLine(); pumpLines(); return 'advance'; }
+    if (LINES.queue.some(q => q.sess === ES.id) || society?.S?.ui) return 'busy';
+  }
+  const old = ES.id, hadOld = ES.open;
+  LINES.queue = LINES.queue.filter(q => q.prio >= 4 || (q.prio === 2 && !q.sess) || (hadOld ? false : q.prio > 1));
+  if (hadOld) LINES.queue = LINES.queue.filter(q => q.sess !== old);
+  if ((LINES.curSess === old && hadOld) || LINES.curPrio === 1) cutCurrentLine();
+  if (hadOld) society?.cancelInteraction?.(item);
+  ES.id++; ES.open = true; ES.target = item; ES.at = now;
+  if (!LINES.timer && LINES.queue.length && now >= LINES.until) LINES.timer = setTimeout(pumpLines, 60);
+  return 'new';
+}
+function updateSession() {
+  if (!ES.open) return;
+  if (!LINES.queue.some(q => q.sess === ES.id) && performance.now() > LINES.until && !society?.S?.ui && !dialogueOpen && !society?.inTalk?.()) ES.open = false;
+}
 function presentLine(render, text, action = null, prio = null) {
   const now = performance.now();
   if (prio == null) prio = !action && now - LAST_E < 600 ? 3 : 2;
+  if (scriptedNow() && prio !== 1) prio = 4;
+  let sess = 0; if (prio < 4 && prio > 1 && ES.open) { sess = ES.id; prio = Math.max(prio, 3); }
+  if (prio === 1) {   // background talk: only into silence, rarely, and never over anything Tobia started
+    if (ES.open || scriptedNow() || dialogueOpen || society?.S?.ui || (now < LINES.until && LINES.curPrio > 1) || LINES.queue.some(q => q.prio > 1) || now - AMBIENT_AT < 16000) return;
+    AMBIENT_AT = now;
+  }
   const key = action ? null : lineKey(text);
   if (key && prio < 3) {
     const last = RECENT_LINES.get(key); if (last && now - last < (prio === 1 ? 300000 : 45000)) return;
@@ -2335,14 +2369,14 @@ function presentLine(render, text, action = null, prio = null) {
   if (prio === 1 && LINES.queue.filter(q => q.prio === 1).length >= 2) return;
   if (key) RECENT_LINES.set(key, now);
   if (prio === 3) { LINES.queue = LINES.queue.filter(q => q.prio !== 1); if (LINES.curPrio === 1 && !convoHeld()) LINES.until = 0; }
-  const item = { render, text, at: now, action, prio, key };
+  const item = { render, text, at: now, action, prio, key, sess };
   if (now < LINES.until || convoHeld() || LINES.queue.length) {
     let i = LINES.queue.findIndex(q => q.prio < prio); if (i < 0) i = LINES.queue.length; LINES.queue.splice(i, 0, item);
     if (!LINES.timer || now >= LINES.until) { clearTimeout(LINES.timer); LINES.timer = setTimeout(pumpLines, Math.max(prio === 3 ? 60 : 250, LINES.until - now)); }
     return;
   }
-  if (action) { action(); LINES.until = now + 450; LINES.curPrio = 2; clearTimeout(LINES.timer); LINES.timer = setTimeout(pumpLines, 450); return; }
-  render(); LINES.until = now + readMs(text); LINES.curPrio = prio;
+  if (action) { action(); LINES.until = now + 450; LINES.curPrio = 2; LINES.curSess = sess; clearTimeout(LINES.timer); LINES.timer = setTimeout(pumpLines, 450); return; }
+  render(); LINES.until = now + readMs(text); LINES.curPrio = prio; LINES.curSess = sess;
   clearTimeout(LINES.timer); LINES.timer = setTimeout(pumpLines, readMs(text));
 }
 function pumpLines() {
@@ -2351,7 +2385,7 @@ function pumpLines() {
   LINES.until = 0;
   const tnow = performance.now(); LINES.queue = LINES.queue.filter(q => q.action || tnow - q.at < (q.prio === 1 ? 20000 : 90000));
   const next = LINES.queue.shift();
-  if (next) { LINES.curPrio = next.prio || 2; if (next.action) { next.action(); LINES.until = performance.now() + 450; LINES.timer = setTimeout(pumpLines, 450); } else { next.render(); LINES.until = performance.now() + readMs(next.text); LINES.timer = setTimeout(pumpLines, readMs(next.text)); } }
+  if (next) { LINES.curPrio = next.prio || 2; LINES.curSess = next.sess || 0; if (next.action) { next.action(); LINES.until = performance.now() + 450; LINES.timer = setTimeout(pumpLines, 450); } else { next.render(); LINES.until = performance.now() + readMs(next.text); LINES.timer = setTimeout(pumpLines, readMs(next.text)); } }
   else if (!dialogueOpen && (!storyScene || storyScene.type === 'hold')) $('subtitle-wrap').classList.remove('visible');
 }
 function queueAction(fn) { presentLine(null, '', fn); }
@@ -2610,11 +2644,12 @@ function renderJournal() {
 }
 let inspectCount = 0;   // v31: how much Tobia examines things (the house notices)
 function inspectTarget(item) {
+  if (beginInteraction(item) === 'advance') return;
   LAST_E = performance.now();
   if (item.type !== 'npc' && item.type !== 'door') inspectCount++;
   if(item.requiresFlag&&!storyFlags.has(item.requiresFlag)){showToast(item.blockedHint||'The way is not open yet.');audio?.stinger(.22);return;}
   if(item.requiresFlags&&!item.requiresFlags.every(flag=>storyFlags.has(flag))){showToast(item.blockedHint||'The way is not open yet.');audio?.stinger(.22);return;}
-  try { society?.onInspect?.(item); } catch (err) { console.error(err); }
+  setTimeout(() => { try { society?.onInspect?.(item); } catch (err) { console.error(err); } }, 0);   // v37: the room reacts after what he did, not before
   if (item.type === 'clue') { collectClue(item); return; }
   if (item.type === 'event') { if(item.used)return;item.used=true;const ix=zone.interactables.indexOf(item);if(ix>=0)zone.interactables.splice(ix,1);item.run?.();return; }
   if (item.type === 'npc') { openDialogue(item); return; }
@@ -4570,7 +4605,7 @@ function loop() {
   { const fa = society?.distort || 0; fleshPass.uniforms.amount.value = fa; fleshPass.uniforms.time.value = t * .001; fleshPass.enabled = fa > .004; }
   bloom.strength = .24 + dread * .15; bloom.threshold = .78 - dread * .12;
   storyTick(dt, t);
-  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis();
+  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt);
   lightBudget(dt); shadowTick();
   perilCamPre(t); composer.render(); perilCamPost();
 }
@@ -8184,6 +8219,36 @@ function updateSplat(dt) {
   }
   SPLAT.drops = SPLAT.drops.filter(d => d.age < d.life);
 }
+// v37 — ATTENTION. Tobia notices things: a face, a pair of hands, a bowl. The view is drawn toward it, gently,
+// and closes in a little, and then lets go. It never takes the controls: any real movement of the mouse
+// lets go at once, and it is used sparingly. attend(target | () => target, { dur, strength, fov, hold }).
+const ATT = { cur: null, mouseAt: -1e9, cool: -1e9 };
+document.addEventListener('mousemove', (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 7) ATT.mouseAt = performance.now(); });
+function attend(target, o = {}) {
+  if (scriptedNow() || !gameStarted || gameEnded) return false;
+  if (!o.force && ATT.cur && ATT.cur.pri > (o.pri || 1)) return false;
+  ATT.cur = { get: typeof target === 'function' ? target : () => target, t: 0, dur: o.dur ?? 2.2, strength: o.strength ?? .5, fov: o.fov ?? null, fov0: camera.fov, pri: o.pri || 1, hold: o.hold ?? .35 };
+  if (TEST_MODE) (window.__attn = window.__attn || []).push([o.tag || '', +elapsed.toFixed(1)]);
+  return true;
+}
+function updateAttention(dt) {
+  const A = ATT.cur; if (!A) return;
+  if (scriptedNow() || dialogueOpen) { ATT.cur = null; setFov(A.fov0); return; }
+  A.t += dt; const tgt = A.get();
+  if (performance.now() - ATT.mouseAt < 200 && A.t > .15) A.t = Math.max(A.t, A.dur - .35);   // he looks where he wants
+  if (!tgt || A.t >= A.dur) { ATT.cur = null; setFov(A.fov0); return; }
+  const u = A.t / A.dur, env = u < A.hold ? Math.sin(Math.min(1, u / A.hold) * Math.PI / 2) : u > .8 ? Math.cos((u - .8) / .2 * Math.PI / 2) : 1;
+  aimCamera(tgt, Math.min(1, dt * 4) * A.strength * env);
+  if (A.fov) setFov(A.fov0 + (A.fov - A.fov0) * env);
+}
+// Holding something: the actual object, in Tobia's hands at the bottom of the view; then set down somewhere
+// in the world, where it stays. (The head from the grave has its own version of this.)
+function holdInView(obj, { x = .16, y = -.24, z = -.5, ry = .4, rx = -.2 } = {}) {
+  obj.userData.home0 = obj.userData.home0 || { parent: obj.parent, pos: obj.position.clone(), rot: obj.rotation.clone(), scale: obj.scale.clone() };
+  obj.parent?.remove(obj); camera.add(obj); obj.position.set(x, y, z); obj.rotation.set(rx, ry, 0);
+  obj.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } }); obj.visible = true;
+}
+function placeObject(obj, parent, x, y, z, ry = 0) { obj.parent?.remove(obj); parent.add(obj); obj.position.set(x, y, z); obj.rotation.set(0, ry, 0); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); obj.visible = true; }
 // a trap closing: the room goes black for a frame, then red at the edges, and the sound drops out
 function trapPulse() {
   let el = $('trap-pulse'); if (!el) { el = document.createElement('div'); el.id = 'trap-pulse'; document.body.appendChild(el); }
@@ -8385,7 +8450,7 @@ function impact(kind) {
   else if (kind === 'stone') { audio.mechanicalNoise(1.6, 220, .6, .2, 0); audio.mechanicalTone(55, 48, 1.6, 'sawtooth', .04, 0); }
   else if (kind === 'kettle') { audio.mechanicalTone(1800, 2300, 2.4, 'sine', .018, 0); }
 }
-society = createSociety({ THREE, camera, playerAnchor, look, mark: markConsequence, errands: setErrands, skull: { state: skullState, lift: liftSkull, rebury: reburySkull, kiss: skullKiss, at: skullWorld, place: placeSkull, grave: () => grave }, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
+society = createSociety({ THREE, camera, playerAnchor, look, attend, beginInteraction, hold: holdInView, place: placeObject, thermos: () => storyRef.homeThermos, thermosLook: () => storyRef.thermosLook, interaction: () => ES, mark: markConsequence, errands: setErrands, skull: { state: skullState, lift: liftSkull, rebury: reburySkull, kiss: skullKiss, at: skullWorld, place: placeSkull, grave: () => grave }, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
   line: storyLine, lineNow: storyLine, say: storyLine, ambient: ambientLine, queueAction, linesBusy: () => linesPending(), clearLines,
   scene: (def) => { keys.clear(); storyScene = Object.assign({ type: 'v8', t: 0, dur: 99999, i: 0, lines: [], skippable: false }, def); setCinema(true); $('skip-hint').classList.remove('visible'); }, endScene: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); }, aim: aimCamera, fov: setFov, fade: (on, sec = .6) => { const d = $('intro-dark'); d.style.transition = `opacity ${sec}s linear`; d.style.opacity = on ? '1' : '0'; }, firstNpc: () => welcome.first, resetLook, talk: (n) => openDialogue(n), enter: (name, sp) => enterZone(name, sp), voice: speakVoice, audio: () => audio, flags: storyFlags, journal: (e) => { journal.push(e); updateJournalCount(); }, canAct: () => playerInputEnabled(), blood,
   fear: () => fear, difficulty: () => SETTINGS.difficulty, walk: walkNPC, turn: turnNPC, earplugs: setEarplugs, mat: v7mat, photoTex: socialPhotoTexture, el: (id) => $(id), welcomed: () => welcome.done, parkedVan: () => storyRef.van?.visible ? storyRef.van : null, zones: () => zones, flashlight: () => flashlightOn, buildVan: (g) => buildVan(g), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); },
@@ -8395,7 +8460,7 @@ society = createSociety({ THREE, camera, playerAnchor, look, mark: markConsequen
   clues: () => collected.size,
   progress: () => Math.min(1, collected.size / 8 * .7 + ['altar-lit', 'darkroom-cleared', 'church-collapsed', 'escaped-forest'].filter(f => storyFlags.has(f)).length * .075),
   peril: { PERIL, splat: bloodSplat, vanCut, trapPulse, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
-if (TEST_MODE) window.__epi = { bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);
