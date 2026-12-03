@@ -228,3 +228,7 @@ img[data-logo]{opacity:0;transition:opacity .4s}img[data-logo].ready{opacity:1}
 #trap-pulse{position:fixed;inset:0;z-index:8;pointer-events:none;opacity:0}
 #trap-pulse.on{animation:trapPulse 2.6s ease-out forwards}
 @keyframes trapPulse{0%{opacity:1;background:#000}6%{opacity:1;background:#000}10%{opacity:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 30%,rgba(150,6,4,.85) 100%)}40%{opacity:.85;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 38%,rgba(120,4,2,.7) 100%)}100%{opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(90,0,0,.4) 100%)}}
+
+/* v38 — the objective steps back when nothing has changed */
+.objective{transition:opacity 1.2s}
+.objective.quiet{opacity:0}
