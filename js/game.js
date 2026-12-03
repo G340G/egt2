@@ -2370,13 +2370,18 @@ function presentLine(render, text, action = null, prio = null) {
   if (key) RECENT_LINES.set(key, now);
   if (prio === 3) { LINES.queue = LINES.queue.filter(q => q.prio !== 1); if (LINES.curPrio === 1 && !convoHeld()) LINES.until = 0; }
   const item = { render, text, at: now, action, prio, key, sess };
-  if (now < LINES.until || convoHeld() || LINES.queue.length) {
+  // a scripted line does not wait behind anything lower: it takes the screen, and what it interrupted goes back in line after it
+  if (prio === 4 && !action && now < LINES.until && LINES.curPrio < 4 && !convoHeld()) {
+    if (LINES.curItem && !LINES.curItem.action) LINES.queue.unshift(LINES.curItem);
+    clearTimeout(LINES.timer); LINES.timer = null; LINES.until = 0;
+  }
+  if (now < LINES.until || convoHeld() || (LINES.queue.length && !(prio === 4 && !LINES.queue.some(q => q.prio >= 4)))) {
     let i = LINES.queue.findIndex(q => q.prio < prio); if (i < 0) i = LINES.queue.length; LINES.queue.splice(i, 0, item);
     if (!LINES.timer || now >= LINES.until) { clearTimeout(LINES.timer); LINES.timer = setTimeout(pumpLines, Math.max(prio === 3 ? 60 : 250, LINES.until - now)); }
     return;
   }
   if (action) { action(); LINES.until = now + 450; LINES.curPrio = 2; LINES.curSess = sess; clearTimeout(LINES.timer); LINES.timer = setTimeout(pumpLines, 450); return; }
-  render(); LINES.until = now + readMs(text); LINES.curPrio = prio; LINES.curSess = sess;
+  render(); LINES.until = now + readMs(text); LINES.curPrio = prio; LINES.curSess = sess; LINES.curItem = item;
   clearTimeout(LINES.timer); LINES.timer = setTimeout(pumpLines, readMs(text));
 }
 function pumpLines() {
@@ -2385,7 +2390,7 @@ function pumpLines() {
   LINES.until = 0;
   const tnow = performance.now(); LINES.queue = LINES.queue.filter(q => q.action || tnow - q.at < (q.prio === 1 ? 20000 : 90000));
   const next = LINES.queue.shift();
-  if (next) { LINES.curPrio = next.prio || 2; LINES.curSess = next.sess || 0; if (next.action) { next.action(); LINES.until = performance.now() + 450; LINES.timer = setTimeout(pumpLines, 450); } else { next.render(); LINES.until = performance.now() + readMs(next.text); LINES.timer = setTimeout(pumpLines, readMs(next.text)); } }
+  if (next) { LINES.curPrio = next.prio || 2; LINES.curSess = next.sess || 0; LINES.curItem = next; if (next.action) { next.action(); LINES.until = performance.now() + 450; LINES.timer = setTimeout(pumpLines, 450); } else { next.render(); LINES.until = performance.now() + readMs(next.text); LINES.timer = setTimeout(pumpLines, readMs(next.text)); } }
   else if (!dialogueOpen && (!storyScene || storyScene.type === 'hold')) $('subtitle-wrap').classList.remove('visible');
 }
 function queueAction(fn) { presentLine(null, '', fn); }
