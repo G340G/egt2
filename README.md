@@ -44,6 +44,50 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 37 — what you started, what you hold, what you notice, what they do to each other
+
+**Who gets to speak.** Lines have four ranks:
+- scripted scenes: never cut, never talked over;
+- whatever Tobia started with E;
+- the game's own events;
+- background talk, which only falls into silence. It is rationed to one remark every sixteen seconds, and dropped whenever Tobia is in a conversation he started or a scene is playing.
+
+Pressing E starts an interaction. Pressing E on something or someone else ends it immediately: its queued lines are dropped, any half-finished line leaves the screen, and any choice still on screen closes without counting as an answer. A request cut off this way goes back to waiting, with no flags set and nobody left frozen mid-sentence; talking to that person again starts it from the beginning. Pressing E again on the same person moves the conversation on a line.
+
+**Errands you do with your hands.**
+- *Ines's thermos.* The real red enamel thermos from the dining table. She doesn't put it in his hands. She sets it down in front of him and goes back to the stove.
+  - Looking at it closely is how he learns what's in it: camomile, honey, something from a pharmacy. At the stove, Ines stops stirring.
+  - Picking it up is how he says yes. He carries it, in view, across the kitchen. E on Gabri hands it over, with no menu: it goes into Gabri's hands, and later it sits on top of the fridge.
+  - He can also pour it into the basin, or give it back to Ines. Leaving it on the table is an answer too: Gabri takes it himself.
+- *Franco's private word.* Franco won't talk at the table. "Not here. The larder." He walks there and waits, looking at the door, then at Tobia, then at his hands. If Tobia comes, the conversation happens there, and the view closes in on Franco's face, then on his hands. If someone is close enough to hear (from the larder corner, Gabri at the fridge is), they hear it: it travels as a rumour and can turn the errand. If Tobia never comes, Franco gives up, comes back to his place and doesn't look at him again that night.
+- *The husband's bowl.* It's never quite as it was on the last visit: the spoon laid across it, or left inside it facing the empty chair, a saucer over it, the bowl pushed towards Anna's place. For the first few visits the eye goes to it on coming in. Anna watches hands that come near it. Eating from it is done a spoonful at a time with E, in front of whoever is there. Anna's hands go flat on the table, and the view goes to them. Eating half and walking away is something he did too.
+
+**Attention.** Tobia notices things, and the view is drawn gently towards them, closes in a little, then lets go:
+- a face at the start of a request;
+- the thermos as it's set down, and close when he looks at it;
+- Gabri's hands taking it;
+- Franco's hands in the larder;
+- the one who overheard;
+- Anna's hands by the bowl;
+- the place where someone used to sit.
+
+It never takes the controls: any real movement of the mouse lets go at once, and it doesn't play during scenes.
+
+**They do it to each other.** Quarrels Tobia set going become feuds once they repeat: a name he gave, someone he sent to ask, a secret he passed on. A feud shows first at the table: nobody passes the one at risk the bread, and the other watches them eat. Then they go out to the wall in the yard.
+- From the yard Tobia sees two figures arguing, then hears a sound like a sack put down too hard. His head turns: one is on top of the other.
+- If he runs and gets there in time, he can pull them apart. The one he pulled away will remember it; the one he saved doesn't thank him.
+- If not, the body stays where it fell while he is out there. The other one straightens his cuffs and walks back to the house, and nods to him as he passes.
+- From the table he only hears a shout, cut short, and nobody looks up. Anywhere else he misses it.
+
+What is left afterwards:
+- the dead one's place at the table, with their things where they always were;
+- a little later, those things by the killer's plate;
+- the pressed grass by the wall;
+- the journal, which traces it back to whatever Tobia said, if it started there;
+- three versions, depending on whom he stands next to: "Sergio went to the station", "Leave it. Eat.", "Funny how Dario's cuffs are wet."
+
+Those close to the dead one now hold it against the killer, and that can start the next feud. Dario taking Sergio to the canal after Tobia gave Dario the wrong name now plays out this way, by the wall, instead of offstage.
+
 ## Version 36 — traps you see close, faces that keep coming, the nosebleed, the way round the table
 
 **A trap is seen to spring.** When an errand that turned into a trap closes:
