@@ -44,6 +44,39 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 38 — one thing at a time, and less said
+
+**Errands come one at a time, in places.** Nobody announces anything at the first dinner any more: Il Primo tears the bread and passes Tobia the larger half, and that is all. Afterwards, at intervals, somebody is found somewhere, doing something, and looks up when Tobia comes into view. That look is the errand.
+- Ines, at the stove.
+- Pino, under the van's bonnet in the yard.
+- Marta, at the foot of the cellar stairs, looking up at the beam.
+- Walter, measuring the church.
+- Franco, at the kitchen board.
+- Anna, standing over the bowl.
+- Dario, in the hall by the window.
+- Then Gabri and Livia, at their places.
+
+Going over to them is how it begins. If he never goes, they stop waiting, and that is remembered. The next errand comes only after the last one is over and a while has passed, and the people outside the house are only there when he goes there.
+
+**Less said.** The requests are now fragments with a gesture. Ines looks at the fridge, where Gabri sits, and back at Tobia: "From you he would take it." Pino doesn't come out from under the bonnet, and Walter lets his tape measure snap back into its case. Franco runs his thumb along the edge of the board, and Dario touches his own upper lip, where Tobia's nose bleeds.
+
+Background talk comes at most once every forty seconds, and only into silence. Social events now leave room for each other, at least forty to sixty seconds between them: gossip at the stove, private warnings, people asking Tobia straight out, and the plots at the table.
+
+**Faces, not captions.**
+- When someone's opinion of Tobia moves, it shows on them: a stare and a set mouth when it cools, a softer face when it warms, a look away when they are afraid. The view drifts briefly to whoever just cooled.
+- A request answered shows on the face of the person who made it.
+- An errand that turns into a test shows as a stare.
+- Only the irreversible is still written, in a few words: a trap closing, a death.
+- The objective appears when it changes and then fades out of the picture. Q brings it back, with the errands.
+
+**Fixes.**
+- **Franco and Anna.** People now leave the table and come back to it through the aisle behind the chairs, and sit down from behind their own chair. Franco no longer walks through Anna or onto the table.
+- **Stutter.** Four causes fixed:
+  - Switching the torch on and off (and the cinematics that dim it) changed the number of lights, which made every material recompile; the torch is now dimmed instead of removed.
+  - A room's shaders are now compiled on entering it, behind the door transition, instead of the first time each thing comes into view.
+  - Every noise-based sound used to build its own buffer of random samples; one buffer is now built once and reused.
+  - The list of people at the table was rebuilt dozens of times per frame; it is now built once per frame.
+
 ## Version 37 — what you started, what you hold, what you notice, what they do to each other
 
 **Who gets to speak.** Lines have four ranks:

@@ -1844,6 +1844,7 @@ const EVIDENCE_SAVE_KEY = 'epistassi-evidence-v1';
 clearSavedEvidence();
 
 function enterZone(name, spawn) {
+  setTimeout(() => { try { renderer.compile(scene, camera); } catch (e) {} }, 0);   // v38: shaders for the new room now, behind the door transition
   footstepDistance = 0;
   Object.values(zones).forEach(v => { v.group.visible = false; });
   zone = zones[name]; currentZone = name; zone.group.visible = true;
@@ -2124,12 +2125,11 @@ class AmbientSound {
   voidBloom(){if(!this.ctx||!this.ready||muted)return;this.mechanicalNoise(5.8,180,.48,.19,0);this.mechanicalTone(38,14,6.2,'sine',.12,0);this.whisper(4.6,-.18);}
   mechanicalNoise(duration=.7, frequency=700, q=1.2, volume=.14, pan=0) {
     if(!this.ctx||!this.ready||muted)return;const t=this.ctx.currentTime;
-    const length=Math.ceil(this.ctx.sampleRate*duration);const buffer=this.ctx.createBuffer(1,length,this.ctx.sampleRate);const data=buffer.getChannelData(0);let last=0;
-    for(let i=0;i<length;i++){const white=Math.random()*2-1;last=(last+.07*white)/1.07;data[i]=last*4.2;}
-    const src=this.ctx.createBufferSource();src.buffer=buffer;const filter=this.ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=q;
+    if(!this._noiseBuf){const L=Math.ceil(this.ctx.sampleRate*6);this._noiseBuf=this.ctx.createBuffer(1,L,this.ctx.sampleRate);const data=this._noiseBuf.getChannelData(0);let last=0;for(let i=0;i<L;i++){const white=Math.random()*2-1;last=(last+.07*white)/1.07;data[i]=last*4.2;}}   // v38: built once, not per sound
+    const src=this.ctx.createBufferSource();src.buffer=this._noiseBuf;src.loop=duration>5.5;const _off=Math.random()*Math.max(0,5.9-duration);const filter=this.ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=q;
     const gain=this.ctx.createGain();gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(volume,t+Math.min(.035,duration*.28));gain.gain.setTargetAtTime(volume*.55,t+Math.min(.08,duration*.5),Math.max(.025,duration*.18));gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
     const stereo=this.ctx.createStereoPanner?this.ctx.createStereoPanner():this.ctx.createGain();if(stereo.pan)stereo.pan.value=pan;
-    src.connect(filter);filter.connect(gain);gain.connect(stereo);stereo.connect(this.master);src.start(t);src.stop(t+duration+.04);
+    src.connect(filter);filter.connect(gain);gain.connect(stereo);stereo.connect(this.master);src.start(t,src.loop?0:_off);src.stop(t+duration+.04);
   }
   makeImpulse(seconds = 2, decay = 2.5) {
     const rate = this.ctx.sampleRate, len = Math.floor(rate * seconds), buf = this.ctx.createBuffer(2, len, rate);
@@ -2358,7 +2358,7 @@ function presentLine(render, text, action = null, prio = null) {
   if (scriptedNow() && prio !== 1) prio = 4;
   let sess = 0; if (prio < 4 && prio > 1 && ES.open) { sess = ES.id; prio = Math.max(prio, 3); }
   if (prio === 1) {   // background talk: only into silence, rarely, and never over anything Tobia started
-    if (ES.open || scriptedNow() || dialogueOpen || society?.S?.ui || (now < LINES.until && LINES.curPrio > 1) || LINES.queue.some(q => q.prio > 1) || now - AMBIENT_AT < 16000) return;
+    if (ES.open || scriptedNow() || dialogueOpen || society?.S?.ui || (now < LINES.until && LINES.curPrio > 1) || LINES.queue.some(q => q.prio > 1) || now - AMBIENT_AT < 40000) return;
     AMBIENT_AT = now;
   }
   const key = action ? null : lineKey(text);
@@ -2864,7 +2864,8 @@ const flashlight = new THREE.SpotLight(0xe4e3d6, 15, 26, Math.PI / 7.2, .5, 1.3)
 flashlight.position.set(0, 0, 0); flashlight.target.position.set(0, 0, -8); flashlight.castShadow = true; flashlight.shadow.mapSize.set(1024, 1024); flashlight.shadow.bias = -.0008; flashlight.shadow.normalBias = .03; flashlight.shadow.camera.near = .2;
 camera.add(flashlight); camera.add(flashlight.target);
 const fillFlash = new THREE.PointLight(0xe3e2d9, .55, 4.5); fillFlash.position.set(0, -.2, -.3); camera.add(fillFlash);
-function toggleFlashlight() { flashlightOn = !flashlightOn; flashlight.visible = flashlightOn; fillFlash.visible = flashlightOn; $('torch-state').textContent = flashlightOn ? 'ON' : 'OFF'; audio.stinger(.18); }
+function torchPower(on) { flashlight.intensity = on ? 15 : 0; fillFlash.intensity = on ? .55 : 0; }   // v38: dimmed, never hidden (no shader recompiles)
+function toggleFlashlight() { flashlightOn = !flashlightOn; torchPower(flashlightOn); $('torch-state').textContent = flashlightOn ? 'ON' : 'OFF'; audio.stinger(.18); }
 // Target selection. Everything inside its radius and the view cone is a candidate; the one
 // closest to the centre of the view wins, distance breaking ties. Two corrections keep the
 // E key honest when people move about:
@@ -3055,7 +3056,7 @@ window.addEventListener('keydown', (e) => {
   if (gameStarted && !gameEnded && society && !e.repeat && !dialogueOpen && !journalOpen && !settingsOpen && !bench && society.onKey(e.code)) { e.preventDefault(); return; }
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && !dialogueOpen && !society?.S?.ui && performance.now() < LINES.until) { LINES.until = 0; clearTimeout(LINES.timer); pumpLines(); }
   if (e.code === 'KeyF' && !e.repeat && playerInputEnabled()) toggleFlashlight();
-  if (e.code === 'KeyQ' && !e.repeat && gameStarted && !gameEnded) { ERR.until = performance.now() + 6000; renderErrands(); }
+  if (e.code === 'KeyQ' && !e.repeat && gameStarted && !gameEnded) { ERR.until = performance.now() + 6000; OBJ.until = performance.now() + 6000; renderErrands(); }
   if (e.code === 'KeyM' && !e.repeat) audio.toggle();
   if (e.code === 'KeyP' && !e.repeat) { settingsOpen ? closeSettings() : openSettings(); }
   if (e.code === 'Space' && !e.repeat && storyScene && storyScene.skippable !== false && storyScene.type !== 'hold') { e.preventDefault(); skipStoryScene(); }
@@ -7111,7 +7112,7 @@ function skullKiss(n, { onEnd } = {}) {
   h.parent?.remove(h); par.add(h); par.worldToLocal(h.position.copy(start)); h.traverse(m => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
   skullMaterials(h);
   // Tobia's torch goes off for the length of it: the room's own light, nothing pointed at him
-  const torch = flashlight.visible; flashlight.visible = false; fillFlash.visible = false;
+  const torch = flashlight.intensity > 0; torchPower(false);
   skullCarry.state = 'dario';
   n.posed = true; n.forceEmo = { serene: .35, sad: .25 }; n.lookAt = null;
   const W = new THREE.Vector3(), mid = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), headW = new THREE.Vector3(), mouth = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -7161,7 +7162,7 @@ function skullKiss(n, { onEnd } = {}) {
     storyScene = null; setCinema(false); setFov(save.fov); $('subtitle-wrap').classList.remove('visible');
     playerAnchor.position.copy(save.pos); camera.position.set(0, 1.63, 0); camera.rotation.set(save.rx, save.ry, 0); resetLook();
     setAttackPose(n, null, null); n.rig.eyesShut = 0; n.posed = false; n.forceEmo = null; n.lookAt = null;
-    flashlight.visible = torch && flashlightOn; fillFlash.visible = torch && flashlightOn;
+    torchPower(torch && flashlightOn);
     // he keeps it: set down in front of him, the face toward the room
     const g = n.object.getWorldPosition(new THREE.Vector3()), ts = currentZone === 'home' ? storyRef.tableSeats : null, T = ts ? { x: ts.top[0], z: ts.top[1], hw: .525, hd: 2.3, y: ts.topY } : null;
     if (T && Math.abs(g.x - T.x) < T.hw + .9 && Math.abs(g.z - T.z) < T.hd + .9) { const px = THREE.MathUtils.clamp(g.x, T.x - T.hw + .15, T.x + T.hw - .15), pz = THREE.MathUtils.clamp(g.z, T.z - T.hd + .15, T.z + T.hd - .15); placeSkull(par, ...par.worldToLocal(new THREE.Vector3(px, T.y + .075, pz)).toArray(), yaw + Math.PI); }
@@ -8154,8 +8155,10 @@ function buildFloorPostersV18() {
 
 buildV8World(); buildPostersV12(); buildPlacesV17(); buildTableDetailsV18(); buildFloorPostersV18();
 // ---- v21: the room ------------------------------------------------------------------
+let _spFrame = -1, _spCache = [];
 function socialPeople() {
-  const out = [], z = zones.home; if (!z) return out;
+  const fr = elapsed; if (fr === _spFrame) return _spCache;
+  _spFrame = fr; const out = (_spCache = []), z = zones.home; if (!z) return out;
   for (const n of z.interactables) { if (n.type !== 'npc' || n.hunting || n.borrowed || !n.object?.visible || !n.object.parent || (n.fate && n.fate !== 'present')) continue; const k = personaKey(n); if (!SOCIAL[k]) continue; n.socialKey = k; out.push({ key: k, npc: n }); }
   const f = welcome.first; if (f?.object?.visible && z.interactables.includes(f)) { f.socialKey = 'primo'; out.push({ key: 'primo', npc: f }); }
   return out;
@@ -8264,6 +8267,7 @@ function trapPulse() {
 // a mark: somebody's view of Tobia moved, and the player is told who, which way, and what for
 const MARKS = { q: [], seen: new Map() };
 function markConsequence(title, why = '', tone = 'cold') {
+  if (tone !== 'trap') return; why = '';   // v38: what people feel is on their faces; only the irreversible is written
   const key = title + '|' + tone; if (performance.now() - (MARKS.seen.get(key) || -1e9) < 6000) return; MARKS.seen.set(key, performance.now());
   const box = $('marks'); if (!box) return;
   const el = document.createElement('div'); el.className = 'mark ' + tone; el.textContent = title; if (why) { const s = document.createElement('small'); s.textContent = why; el.appendChild(s); }
@@ -8288,9 +8292,13 @@ function renderErrands() {
   const tagOf = (r) => /TRAP|DECIDED/.test(r.tag) ? r.tag : /WATCHED/.test(r.tag) ? 'WATCHED' : /ASKING/.test(r.tag) ? 'ASKING' : /PROMISED/.test(r.tag) ? 'PROMISED' : ERR_CLOSED.test(r.tag || '') ? r.tag.split(' ')[0] : '';
   el.innerHTML = open.length ? `<div class="head">ERRANDS <em>Q</em></div>` + open.map(r => `<div class="errand ${r.tone || ''} ${ERR.hi.has(keyOf(r)) ? 'new' : ''}"><span><b>${r.who}</b> ${r.text}</span><i>${tagOf(r)}</i></div>`).join('') : '';
 }
+const OBJ = { text: '', until: 0 };
 function updateErrandsVis() {
   const el = $('errands'); if (!el) return;
   const show = performance.now() < ERR.until && !storyScene && !dialogueOpen && !journalOpen && !gameEnded;
+  // v38: the objective is there when it changes (or on Q), and otherwise leaves the picture alone
+  const ot = $('objective-text')?.textContent || ''; if (ot !== OBJ.text) { OBJ.text = ot; OBJ.until = performance.now() + 9000; }
+  $('objective')?.classList.toggle('quiet', !(show || performance.now() < OBJ.until));
   if (show !== el.classList.contains('show')) { el.classList.toggle('show', show); if (!show) ERR.hi.clear(); }
 }
 // The van: a split second of the machine — the lamp coming on beside the turning wheel, then the grille
