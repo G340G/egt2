@@ -1007,12 +1007,13 @@ export function createSociety(G) {
     const k = npc.socialKey; if (!k) return false;
     if (R.beckon && R.beckon.k === k) { startTalk(R.beckon.id); return true; }
     if (R.active) return true;
+    // v37: what is in his hands comes first: handing something over is not a conversation
+    if (k === 'gabri' && R.carry.has('thermos')) { giveThermos(); return true; }
+    if (k === 'ines' && R.carry.has('thermos')) { R.carry.delete('thermos'); set('thermos-returned'); const th = G.thermos?.(); if (th) G.place(th, G.home().group, -7.85, .9, -6.15, .4); me('I couldn’t.'); say('ines', '(She takes it back without a word, and sets it down by the stove, and wipes her hands.)'); affect('ines', { t: -.4 }); return true; }
     { const gid = Object.keys(ERRAND).find(id => ERRAND[id].k === k && R.reqs[id]?.given && R.reqs[id].state === 'given');
       if (gid) { if (ERRAND[gid].gate && !ERRAND[gid].gate()) { G.line(ERRAND[gid].wait); return true; } startTalk(gid); return true; } }
     const opts = [];
     if (k === 'gabri' && has('gabri-asleep') && !has('gabri-woken')) { gabriAsleep(); return true; }
-    if (k === 'gabri' && R.carry.has('thermos')) { giveThermos(); return true; }
-    if (k === 'ines' && R.carry.has('thermos')) { R.carry.delete('thermos'); set('thermos-returned'); const th = G.thermos?.(); if (th) G.place(th, G.home().group, -7.85, .9, -6.15, .4); me('I couldn’t.'); say('ines', '(She takes it back without a word, and sets it down by the stove, and wipes her hands.)'); affect('ines', { t: -.4 }); return true; }
     if (k === 'dario' && G.skull.state() === 'held' && !has('skull-given')) opts.push(['Give him the head.', () => giveSkull()]);
     if (k === 'gabri' && (R.reqs.thermos && !has('warned-gabri') && !has('thermos-given'))) opts.push(['“Don’t drink anything Ines gives you.”', () => warnGabri()]);
     if (k === 'ines' && R.carry.has('thermos')) opts.push(['Give her the thermos back.', () => { R.carry.delete('thermos'); set('thermos-returned'); me('I couldn’t.'); say('ines', '(She takes it without a word. That evening she carries it to the fridge herself. Gabri won’t take it from her, as always.)'); affect('ines', { t: -.4 }); }]);
@@ -1109,6 +1110,7 @@ export function createSociety(G) {
     const V = R.priv; if (!V) return; V.t += dt; const n = npcOf(V.k);
     if (!n || !alive(V.k)) { R.priv = null; if (R.active === V.id) R.active = null; return; }
     const d = Math.hypot(n.object.position.x - playerPos().x, n.object.position.z - playerPos().z);
+    if (V.phase === 'talk' && !V.handsDone && (V.t > 3.4 || S.ui)) { V.handsDone = true; G.attend?.(() => handK(V.k), { dur: 2.8, fov: 46, tag: 'private-hands', pri: 2, force: true }); }
     if (V.phase === 'lead') { if (d > 6 && Math.random() < dt * .6) { n.stareUntil = G.elapsed() + 1.2; } if (V.t > 45) V.phase = 'wait'; return; }
     if (V.phase === 'wait') {
       // he waits: looks at the door, then at Tobia, then at his hands
@@ -1125,7 +1127,7 @@ export function createSociety(G) {
     n.lookAt = G.camera.getWorldPosition(new THREE.Vector3()); n.stareUntil = G.elapsed() + 20;
     // close, and closer: his face, then what his hands are doing while he talks
     G.attend?.(() => headK(V.k), { dur: 3.2, fov: 54, tag: 'private-face', force: true });
-    later(3.4, () => { if (R.priv === V && V.phase === 'talk') G.attend?.(() => handK(V.k), { dur: 2.8, fov: 46, tag: 'private-hands' }); });
+    V.t = 0; V.handsDone = false;
     if (heard.length) {
       V.overheard = heard; const w = heard[0];
       later(.6, () => G.line(`(${nm(V.k)} looks past you. ${nm(w)} is near enough to hear.)`));
