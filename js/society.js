@@ -800,7 +800,7 @@ export function createSociety(G) {
     R.motives[k] = { k, kind, why, hidden, alive: true, born: now(), placed: false, v: prev?.v && prev.v.stage === 'after' ? { stage: 'carry', t: 0 } : undefined, retries: prev?.retries || 0 };
     S.truths.push(`${nm(k)} decided you had to disappear. ${why}`); note(k, why);
     onDecided(k, R.motives[k]);
-    S.plotAt = Math.min(S.plotAt || 1e9, now() + 45);
+    S.plotAt = Math.min(S.plotAt || 1e9, now() + 240);   // v39: the whisper and the knife come first; the table plot only much later
     if (R.napkins && alive('livia')) later(30, () => napkin(k, kind));
   }
   function defuse(k, how) { const m = R.motives[k]; if (!m || !m.alive) return; m.alive = false; m.defused = how; S.truths.push(how); note(k, how); const n = npcOf(k); if (n) { n.hunting = false; if (m.hunt) offH(m); if (m.placed || m.hunt) returnHome(n); } }
@@ -1915,7 +1915,7 @@ export function createSociety(G) {
     });
   }
   // the board, afterwards: the knife's place is empty, and you can see whose plate it is under
-  function boardTick() { const K = S.belong.knife; if (!K || K.state !== 'gone' || R.boardSeen || G.zone() !== 'home') return; const o = K.origin, p = playerPos(); if (Math.hypot(o.x - p.x, o.z - p.z) < 2.2) { R.boardSeen = true; G.attend?.(o.clone(), { dur: 2.2, strength: .45, fov: G.camera.fov - 10, tag: 'empty-board' }); const t = S.knifeTakenBy; if (t && who(t)) later(2.3, () => G.attend?.(() => handK(t) || headK(t), { dur: 2, strength: .4, tag: 'under-the-table' })); } }
+  function boardTick() { const K = S.belong.knife; if (!K || K.state !== 'gone' || R.boardSeen || G.zone() !== 'home') return; const o = K.origin, p = playerPos(); if (Math.hypot(o.x - p.x, o.z - p.z) < 2.2) { if (!G.attend?.(o.clone(), { dur: 2.2, strength: .45, fov: G.camera.fov - 10, tag: 'empty-board' })) return; R.boardSeen = true; const t = S.knifeTakenBy; if (t && who(t)) later(2.3, () => G.attend?.(() => handK(t) || headK(t), { dur: 2, strength: .4, tag: 'under-the-table' })); } }
   function knifeTrace() { const K = S.belong.knife; if (!K || K.state !== 'gone' || !S.knifeTakenBy) return null; return `(The bread board. The knife is not on it. ${alive(S.knifeTakenBy) && who(S.knifeTakenBy) ? `${nm(S.knifeTakenBy)} has both hands under the table.` : ''})`; }
   // ---- notes ----------------------------------------------------------------------------
   const NOTE_WARN = [['be careful'], ['not the cellar tonight'], ['don’t eat what you didn’t see poured'], ['don’t sit with your back to the kitchen'], ['they have decided', 'don’t go out alone']];

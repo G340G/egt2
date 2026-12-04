@@ -55,7 +55,7 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 - At the wall, that person is waiting, looking at the lit window. They tell him one thing (a name, and where to sleep) and the one who decided holds off. Sometimes, later, the two of them talk somewhere he cannot hear, and it is over.
 - Someone of the plotter's own circle who has turned against Tobia may pass him the same note: meet me outside. But it is in the plotter's handwriting. At the wall nobody is there, then there is a step behind him.
 
-Everyone writes in their own hand (ink, slant, lettering): Ines's loose blue cursive, Livia's small capitals, Walter's typewriter-like print, Dario's dark-red italic. The handwriting is the only signature. Notes are rare (one at a time, minutes apart), and each is kept in the journal.
+Everyone writes in their own hand (ink, slant, lettering): Ines's loose blue cursive, Livia's small capitals, Walter's typewriter-like print, Dario's dark-red italic. The handwriting is the only signature. Notes are rare (one at a time, minutes apart), and each is kept in the journal. A veglia waits until any pending whisper or note has happened, and the old "table plot" scene now comes only well after a decision (four minutes, not forty-five seconds), so the signs don't pile up on each other.
 
 **The lens.** A fish-eye distortion with a dark, slightly smeared rim, so the room bends in at the edges. It follows how thick things have become: how many people have decided, how many of them are in the room, a feud in progress, a veglia. It pulses briefly when Tobia sees heads together, a knife taken, or nobody at the wall. When someone turns cold, the view drifts to their face and closes in a little.
 

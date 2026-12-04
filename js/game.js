@@ -2529,7 +2529,7 @@ const HANDS = {
 function passNote(id, { hand = 'unknown', lines = [], sign = '' } = {}) {
   const H = HANDS[hand] || HANDS.unknown, esc = (t) => String(t).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
   const body = lines.map(l => `<div class="nt-l">${esc(H.caps ? l.toUpperCase() : l)}</div>`).join('') + (sign ? `<div class="nt-s">${esc(sign)}</div>` : '');
-  DOCS[id] = { cls: 'note', html: `<div class="nt-folds"></div><div class="nt-ink" style="font-family:${H.font};font-size:${H.size}px;color:${H.color};transform:rotate(${H.rot}deg);font-style:${H.italic ? 'italic' : 'normal'}">${body}</div>` };
+  DOCS[id] = { cls: 'note', html: `<div class="nt-folds"></div><div class="nt-ink" style="font-family:${H.font.replace(/"/g, "'")};font-size:${H.size}px;color:${H.color};transform:rotate(${H.rot}deg);font-style:${H.italic ? 'italic' : 'normal'}">${body}</div>` };
   return id;
 }
 function openDocument(id) {
