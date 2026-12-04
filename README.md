@@ -44,6 +44,21 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 39 — heads together, the knife leaving the board, a note in your hand
+
+**Deciding is something you can see.** When someone decides against Tobia, nothing is announced:
+- **The whisper.** They lean in to the one they tell things to (their confidant, or someone of their own circle): a mouth at an ear, a whisper on the soundtrack. Then both of them look at Tobia and away; the one who was told looks afraid, and then looks down at the plotter's hands. If Tobia can see it, the view drifts to the two heads and closes in, and the lens tightens.
+- **The knife.** If their weapon is a kitchen one, a little later they get up, walk round the chairs to the kitchen board, take the bread knife, and go back to the table with it held low. The eye goes to their hand. Afterwards the board is empty, and the first time Tobia passes it the eye goes to the empty place, then to whoever has both hands under the table.
+
+**Notes passed by hand.** Whoever was told now knows, and what they do with it depends on what Tobia has become to them:
+- Someone who has come to care for him walks past and presses a note into his hand. It unfolds on screen like the paper clues: *be careful*; *not the cellar tonight*; *don't eat what you didn't see poured*; *don't sit with your back to the kitchen*. Or: *meet me outside, by the wall in the yard. now.*
+- At the wall, that person is waiting, looking at the lit window. They tell him one thing (a name, and where to sleep) and the one who decided holds off. Sometimes, later, the two of them talk somewhere he cannot hear, and it is over.
+- Someone of the plotter's own circle who has turned against Tobia may pass him the same note: meet me outside. But it is in the plotter's handwriting. At the wall nobody is there, then there is a step behind him.
+
+Everyone writes in their own hand (ink, slant, lettering): Ines's loose blue cursive, Livia's small capitals, Walter's typewriter-like print, Dario's dark-red italic. The handwriting is the only signature. Notes are rare (one at a time, minutes apart), and each is kept in the journal.
+
+**The lens.** A fish-eye distortion with a dark, slightly smeared rim, so the room bends in at the edges. It follows how thick things have become: how many people have decided, how many of them are in the room, a feud in progress, a veglia. It pulses briefly when Tobia sees heads together, a knife taken, or nobody at the wall. When someone turns cold, the view drifts to their face and closes in a little.
+
 ## Version 38 — one thing at a time, and less said
 
 **Errands come one at a time, in places.** Nobody announces anything at the first dinner any more: Il Primo tears the bread and passes Tobia the larger half, and that is all. Afterwards, at intervals, somebody is found somewhere, doing something, and looks up when Tobia comes into view. That look is the errand.

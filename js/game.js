@@ -265,6 +265,27 @@ composer.addPass(glitchPass);
 const baconPass = new ShaderPass(BaconShader);
 composer.addPass(baconPass);
 const fleshPass = new ShaderPass(FleshShader); fleshPass.enabled = false; composer.addPass(fleshPass);
+// v39 — the lens closes in when the plot thickens: a barrel (fish-eye) distortion with a dark, slightly
+// smeared rim, set by how much the house is plotting around Tobia, with short pulses when he sees
+// something he should not have (heads together, a knife leaving the board).
+const FishShader = {
+  uniforms: { tDiffuse: { value: null }, k: { value: 0 }, rim: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float k; uniform float rim; varying vec2 vUv;
+    void main(){ vec2 c = vUv - 0.5; float r2 = dot(c, c); vec2 uv = 0.5 + c * (1.0 - k * 0.9 + k * 2.2 * r2) / (1.0 + k * 0.35);
+      vec3 col = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb;
+      vec3 smear = texture2D(tDiffuse, clamp(0.5 + (uv - 0.5) * 0.985, 0.0, 1.0)).rgb; col = mix(col, smear, clamp(r2 * 2.6 * rim, 0.0, 0.6));
+      col *= 1.0 - clamp(r2 * 2.4 * rim, 0.0, 0.85); gl_FragColor = vec4(col, 1.0); }`
+};
+const fishPass = new ShaderPass(FishShader); fishPass.enabled = false; composer.addPass(fishPass);
+const FISH = { v: 0, pulse: 0, pulseT: 0 };
+function fishPulse(a = .35, sec = 3) { FISH.pulse = Math.max(FISH.pulse, a); FISH.pulseT = Math.max(FISH.pulseT, sec); }
+function updateFish(dt) {
+  FISH.pulseT = Math.max(0, FISH.pulseT - dt); if (!FISH.pulseT) FISH.pulse = Math.max(0, FISH.pulse - dt * .25);
+  const base = (society?.dread?.() || 0) * .2, target = Math.min(.5, base + FISH.pulse);
+  FISH.v += (target - FISH.v) * Math.min(1, dt * (target > FISH.v ? 1.2 : .5));
+  fishPass.uniforms.k.value = FISH.v; fishPass.uniforms.rim.value = Math.min(1, FISH.v * 3); fishPass.enabled = FISH.v > .004;
+}
 
 // -----------------------------------------------------------------------------
 // Procedural materials and geometry
@@ -2495,6 +2516,22 @@ const DOCS = {
     <tr><td></td><td class="dk-handcell" style="color:#24324a">—</td><td class="dk-handcell" style="color:#24324a">da pesare</td><td></td><td class="dk-handcell" style="color:#24324a">03:17</td></tr></table>
     <div class="dk-hand" style="position:static;margin-top:1em">the scale reads one person heavier when the door is closed. nobody is standing on it.</div>` }
 };
+// v39 — notes passed by hand. Each of them writes in their own hand (the same person always looks the
+// same on paper, so a note can be compared with an earlier one); the paper unfolds when it opens.
+const HANDS = {
+  ines: { font: '"Reenie Beanie",cursive', size: 34, color: '#2a3550', rot: -2.5 }, anna: { font: '"IM Fell English",serif', size: 26, color: '#3b2a1c', rot: 1, italic: true },
+  livia: { font: '"IBM Plex Mono",monospace', size: 17, color: '#222', rot: -.5, caps: true }, sergio: { font: '"Reenie Beanie",cursive', size: 30, color: '#1d1d1d', rot: 4 },
+  pino: { font: '"Reenie Beanie",cursive', size: 38, color: '#4a3020', rot: -5 }, gabri: { font: '"Reenie Beanie",cursive', size: 28, color: '#3a3a8a', rot: 6 },
+  marta: { font: '"IM Fell English",serif', size: 22, color: '#2b2b2b', rot: -1, caps: true }, walter: { font: '"IBM Plex Mono",monospace', size: 16, color: '#1a1a1a', rot: 0 },
+  franco: { font: '"Pirata One",serif', size: 30, color: '#3a1810', rot: 2 }, dario: { font: '"IM Fell English",serif', size: 28, color: '#5a1410', rot: -3, italic: true },
+  ottavio: { font: '"IM Fell English",serif', size: 24, color: '#333', rot: 1 }, unknown: { font: '"IBM Plex Mono",monospace', size: 18, color: '#3a1810', rot: 3, caps: true }
+};
+function passNote(id, { hand = 'unknown', lines = [], sign = '' } = {}) {
+  const H = HANDS[hand] || HANDS.unknown, esc = (t) => String(t).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
+  const body = lines.map(l => `<div class="nt-l">${esc(H.caps ? l.toUpperCase() : l)}</div>`).join('') + (sign ? `<div class="nt-s">${esc(sign)}</div>` : '');
+  DOCS[id] = { cls: 'note', html: `<div class="nt-folds"></div><div class="nt-ink" style="font-family:${H.font};font-size:${H.size}px;color:${H.color};transform:rotate(${H.rot}deg);font-style:${H.italic ? 'italic' : 'normal'}">${body}</div>` };
+  return id;
+}
 function openDocument(id) {
   const D = DOCS[id]; if (!D) return false;
   let el = $('doc-reader'); if (!el) {
@@ -2535,6 +2572,10 @@ function openDocument(id) {
 #doc-reader .dk-photo{display:flex;gap:4%;flex-wrap:wrap;align-items:center;justify-content:center}
 #doc-reader .dk-photo canvas{width:46%;min-width:260px;box-shadow:0 6px 20px #000}
 #doc-reader .dk-photo-back{width:46%;min-width:260px;padding:5% 4%;background:linear-gradient(#e9e2cf,#d9ceb2);color:#2a3550;position:relative;box-shadow:0 6px 20px #000}
+#doc-reader .note{max-width:380px;min-height:220px;padding:9% 10%;background:linear-gradient(170deg,#ece3cc,#dccfae 60%,#cdbd98);clip-path:polygon(0 2%,8% 0,30% 3%,55% 0,80% 2%,100% 0,98% 30%,100% 62%,97% 100%,70% 97%,40% 100%,12% 97%,0 100%,2% 60%);transform-origin:50% 0;animation:ntUnfold 1.1s cubic-bezier(.2,.7,.2,1)}
+#doc-reader .note .nt-folds{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 32%,rgba(0,0,0,.12) 33%,rgba(255,255,255,.25) 34%,transparent 36%,transparent 65%,rgba(0,0,0,.12) 66%,rgba(255,255,255,.22) 67%,transparent 69%),linear-gradient(90deg,transparent 49%,rgba(0,0,0,.08) 50%,transparent 51%)}
+#doc-reader .note .nt-l{line-height:1.15;margin:.15em 0}#doc-reader .note .nt-s{margin-top:.7em;text-align:right;opacity:.85}
+@keyframes ntUnfold{0%{transform:perspective(900px) rotateX(-88deg) scale(.6);opacity:0}45%{transform:perspective(900px) rotateX(-30deg) scale(.85);opacity:1}100%{transform:perspective(900px) rotateX(0) rotate(-.6deg) scale(1)}}
 #doc-reader .dk-hint{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);font:500 11px "IBM Plex Mono",monospace;letter-spacing:.3em;color:rgba(230,220,200,.55)}`;
     document.head.appendChild(st);
     el.addEventListener('click', () => closeDocument());
@@ -4611,7 +4652,7 @@ function loop() {
   { const fa = society?.distort || 0; fleshPass.uniforms.amount.value = fa; fleshPass.uniforms.time.value = t * .001; fleshPass.enabled = fa > .004; }
   bloom.strength = .24 + dread * .15; bloom.threshold = .78 - dread * .12;
   storyTick(dt, t);
-  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt);
+  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt); updateFish(dt);
   lightBudget(dt); shadowTick();
   perilCamPre(t); composer.render(); perilCamPost();
 }
@@ -8463,7 +8504,7 @@ function impact(kind) {
   else if (kind === 'stone') { audio.mechanicalNoise(1.6, 220, .6, .2, 0); audio.mechanicalTone(55, 48, 1.6, 'sawtooth', .04, 0); }
   else if (kind === 'kettle') { audio.mechanicalTone(1800, 2300, 2.4, 'sine', .018, 0); }
 }
-society = createSociety({ THREE, camera, playerAnchor, look, attend, beginInteraction, hold: holdInView, place: placeObject, thermos: () => storyRef.homeThermos, thermosLook: () => storyRef.thermosLook, interaction: () => ES, mark: markConsequence, errands: setErrands, skull: { state: skullState, lift: liftSkull, rebury: reburySkull, kiss: skullKiss, at: skullWorld, place: placeSkull, grave: () => grave }, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
+society = createSociety({ THREE, camera, playerAnchor, look, attend, beginInteraction, fishPulse, passNote, openDoc: (id) => openDocument(id), paper: (o) => paperSound(o), hold: holdInView, place: placeObject, thermos: () => storyRef.homeThermos, thermosLook: () => storyRef.thermosLook, interaction: () => ES, mark: markConsequence, errands: setErrands, skull: { state: skullState, lift: liftSkull, rebury: reburySkull, kiss: skullKiss, at: skullWorld, place: placeSkull, grave: () => grave }, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
   line: storyLine, lineNow: storyLine, say: storyLine, ambient: ambientLine, queueAction, linesBusy: () => linesPending(), clearLines,
   scene: (def) => { keys.clear(); storyScene = Object.assign({ type: 'v8', t: 0, dur: 99999, i: 0, lines: [], skippable: false }, def); setCinema(true); $('skip-hint').classList.remove('visible'); }, endScene: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); }, aim: aimCamera, fov: setFov, fade: (on, sec = .6) => { const d = $('intro-dark'); d.style.transition = `opacity ${sec}s linear`; d.style.opacity = on ? '1' : '0'; }, firstNpc: () => welcome.first, resetLook, talk: (n) => openDialogue(n), enter: (name, sp) => enterZone(name, sp), voice: speakVoice, audio: () => audio, flags: storyFlags, journal: (e) => { journal.push(e); updateJournalCount(); }, canAct: () => playerInputEnabled(), blood,
   fear: () => fear, difficulty: () => SETTINGS.difficulty, walk: walkNPC, turn: turnNPC, earplugs: setEarplugs, mat: v7mat, photoTex: socialPhotoTexture, el: (id) => $(id), welcomed: () => welcome.done, parkedVan: () => storyRef.van?.visible ? storyRef.van : null, zones: () => zones, flashlight: () => flashlightOn, buildVan: (g) => buildVan(g), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); },
@@ -8473,7 +8514,7 @@ society = createSociety({ THREE, camera, playerAnchor, look, attend, beginIntera
   clues: () => collected.size,
   progress: () => Math.min(1, collected.size / 8 * .7 + ['altar-lit', 'darkroom-cleared', 'church-collapsed', 'escaped-forest'].filter(f => storyFlags.has(f)).length * .075),
   peril: { PERIL, splat: bloodSplat, vanCut, trapPulse, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
-if (TEST_MODE) window.__epi = { ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { FISH, fishPass, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);

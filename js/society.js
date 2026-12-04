@@ -799,6 +799,7 @@ export function createSociety(G) {
     const prev = R.motives[k];
     R.motives[k] = { k, kind, why, hidden, alive: true, born: now(), placed: false, v: prev?.v && prev.v.stage === 'after' ? { stage: 'carry', t: 0 } : undefined, retries: prev?.retries || 0 };
     S.truths.push(`${nm(k)} decided you had to disappear. ${why}`); note(k, why);
+    onDecided(k, R.motives[k]);
     S.plotAt = Math.min(S.plotAt || 1e9, now() + 45);
     if (R.napkins && alive('livia')) later(30, () => napkin(k, kind));
   }
@@ -1673,7 +1674,7 @@ export function createSociety(G) {
     const by = {}; for (const m of Q) { (by[m.tone] = by[m.tone] || { names: [], why: m.why }); if (!by[m.tone].names.includes(m.k)) by[m.tone].names.push(m.k); }
     const words = { cold: 'against you', warm: 'on your side', fear: 'afraid of you' };
     for (const [tone, v] of Object.entries(by)) v.names.forEach(k => faceReact(k, tone));
-    const cold = by.cold?.names.find(k => { const n = npcOf(k); return n && sameZone(n); }); if (cold) G.attend?.(() => headK(cold), { dur: 1.6, strength: .28, tag: 'cold-look' });   // v38: you see it on them
+    const cold = by.cold?.names.find(k => { const n = npcOf(k); return n && sameZone(n); }); if (cold) G.attend?.(() => headK(cold), { dur: 2.0, strength: .35, fov: G.camera.fov - 8, tag: 'cold-look' });   // v38: you see it on them
   }
 
   // ===================================================================================
@@ -1863,6 +1864,134 @@ export function createSociety(G) {
     later(6, () => { if (n.forceEmo && !live(k)) n.forceEmo = null; });
   }
   // ===================================================================================
+  // v39 — HOW A DECISION TRAVELS. When someone decides against Tobia it is not announced. He may see
+  // it: two heads close together, a mouth near an ear, both of them looking at him, and away. Later
+  // one of them goes to the kitchen and comes back with the knife held low. Whoever was told now knows,
+  // and what they do with it depends on what Tobia has become to them: a folded note under his plate
+  // ("be careful", "not the cellar tonight"), or "meet me outside" — which, from the wrong hand, is
+  // where it happens. Nothing explains which. The handwriting is the only signature.
+  // ===================================================================================
+  const KNIFE_TOOLS = ['knife', 'cleaver'];
+  function ally(k) { const c = SOCIAL[k]?.confidant; if (c && alive(c) && who(c) && !live(c)) return c; return present().map(p => p.key).find(x => x !== k && x !== 'primo' && CIRCLE[x] === CIRCLE[k] && !live(x)) || null; }
+  function onDecided(k, m) {
+    if (!m || m.whispered) return; m.whispered = true;
+    const a = ally(k); if (a) (S.plotKnown = S.plotKnown || {})[a] = { k, kind: m.kind, at: now(), noted: false };
+    R.plotQ = (R.plotQ || []).concat({ k, a, m, at: now() + 3 + Math.random() * 6 });
+  }
+  function canSee(n, r = 12) { if (!n || !sameZone(n)) return false; const o = n.object.position, p = playerPos(), d = Math.hypot(o.x - p.x, o.z - p.z); if (d > r) return false; G.camera.getWorldDirection(tmp2); return (tmp2.x * (o.x - p.x) + tmp2.z * (o.z - p.z)) / (Math.hypot(tmp2.x, tmp2.z) * (d || 1)) > .35; }
+  function plotTick(dt) {
+    const Q = R.plotQ; if (!Q?.length) return; const P = Q[0];
+    if (now() < P.at || G.zone() !== 'home' || R.scene || S.ui || !G.canAct()) return;
+    Q.shift();
+    const n = npcOf(P.k), an = P.a && npcOf(P.a); if (!n || !alive(P.k) || !who(P.k)) return;
+    // the whisper: heads together, a mouth at an ear, then both of them look at him
+    if (an && who(P.a)) {
+      const hk = () => headK(P.k), ha = () => headK(P.a);
+      n.lookAt = ha(); an.lookAt = hk(); n.object.rotation.x = .08; an.object.rotation.x = .06;
+      for (let i = 0; i < 6; i++) later(i * .5, () => { n.talkT = Math.max(n.talkT || 0, .35); });
+      G.audio()?.whisper?.(2.2, (Math.random() - .5) * .8);
+      if (canSee(n) || canSee(an)) { G.attend?.(() => hk()?.clone().lerp(ha() || hk(), .5), { dur: 3.4, strength: .4, fov: G.camera.fov - 10, tag: 'whisper' }); G.fishPulse?.(.22, 3); }
+      later(3.2, () => { n.lookAt = null; an.lookAt = null; n.object.rotation.x = 0; an.object.rotation.x = 0; n.stareUntil = G.elapsed() + 2.2; an.stareUntil = G.elapsed() + 2.8; an.forceEmo = { fear: .3, contempt: .2 }; later(2.8, () => { an.stareUntil = 0; an.lookAt = n.object.position.clone().setY(.6); later(3, () => { an.lookAt = null; }); }); });
+      S.truths.push(`${nm(P.k)} said something into ${nm(P.a)}'s ear and they both looked at you.`);
+    }
+    // and then the weapon, fetched in plain sight, if it is a kitchen thing
+    const tool = TOOL[P.k]?.[0], K = S.belong.knife;
+    if (KNIFE_TOOLS.includes(tool) && P.m.kind !== 'knife' && K && K.state === 'here' && K.where !== 'tobia') later(6, () => fetchKnife(P.k, K));
+    else if (P.m.kind !== 'knife') later(5, () => { if (canSee(n, 8)) { G.attend?.(() => handK(P.k) || hk2(P.k), { dur: 2.2, fov: G.camera.fov - 12, strength: .4, tag: 'hands-tool' }); } });
+    tense(.2);
+  }
+  const hk2 = (k) => headK(k);
+  function fetchKnife(k, K) {
+    const n = npcOf(k); if (!n || !alive(k) || !who(k) || live(k)?.hunt?.where) return;
+    keepHome(n); const board = { x: K.mesh.position.x + .55, z: K.mesh.position.z + .25 };
+    walkTo(k, pathFromSeat(n, board), () => {
+      if (K.state !== 'here') { walkBackHome(k); return; }
+      K.mesh.visible = false; K.state = 'gone'; setEntry(K, false); S.knifeTakenBy = k;
+      G.peril.wield(n, 'knife'); G.peril.pose(n, 'knifeHold', 'knifeHold', 1);
+      G.audio()?.mechanicalNoise?.(.12, 3800, 3, .04, 0);
+      if (canSee(n, 10)) { G.attend?.(() => handK(k), { dur: 2.6, strength: .5, fov: G.camera.fov - 14, tag: 'knife-taken', pri: 2 }); G.fishPulse?.(.3, 3.5); }
+      later(1.5, () => walkBackHome(k));
+      S.truths.push(`${nm(k)} took the bread knife from the board and went back to the table with it.`);
+    });
+  }
+  // the board, afterwards: the knife's place is empty, and you can see whose plate it is under
+  function boardTick() { const K = S.belong.knife; if (!K || K.state !== 'gone' || R.boardSeen || G.zone() !== 'home') return; const o = K.origin, p = playerPos(); if (Math.hypot(o.x - p.x, o.z - p.z) < 2.2) { R.boardSeen = true; G.attend?.(o.clone(), { dur: 2.2, strength: .45, fov: G.camera.fov - 10, tag: 'empty-board' }); const t = S.knifeTakenBy; if (t && who(t)) later(2.3, () => G.attend?.(() => handK(t) || headK(t), { dur: 2, strength: .4, tag: 'under-the-table' })); } }
+  function knifeTrace() { const K = S.belong.knife; if (!K || K.state !== 'gone' || !S.knifeTakenBy) return null; return `(The bread board. The knife is not on it. ${alive(S.knifeTakenBy) && who(S.knifeTakenBy) ? `${nm(S.knifeTakenBy)} has both hands under the table.` : ''})`; }
+  // ---- notes ----------------------------------------------------------------------------
+  const NOTE_WARN = [['be careful'], ['not the cellar tonight'], ['don’t eat what you didn’t see poured'], ['don’t sit with your back to the kitchen'], ['they have decided', 'don’t go out alone']];
+  function noteTick(dt) {
+    if (G.zone() !== 'home' || !G.canAct() || S.ui || R.scene || R.notePending || now() - (R.noteAt || -1e9) < 200 || !beatOK(45)) return;
+    const K = S.plotKnown || {};
+    for (const [w, info] of Object.entries(K)) {
+      if (info.noted || !alive(w) || !who(w) || live(w) || !alive(info.k) || !live(info.k)) continue;
+      const st = standing(w), sameSide = CIRCLE[w] === CIRCLE[info.k];
+      let kind = null;
+      if (st >= .6) kind = Math.random() < .5 ? 'warn' : 'meet';
+      else if (st <= -.8 && sameSide && ['stalk', 'envy'].includes(R.motives[info.k]?.kind)) kind = 'lure';
+      if (!kind) continue;
+      info.noted = true; deliverNote(w, info, kind); return;
+    }
+  }
+  function deliverNote(w, info, kind) {
+    const n = npcOf(w); if (!n) return; R.noteAt = now(); beat();
+    const p = playerPos(), to = { x: p.x + .7, z: p.z + .5 };
+    R.notePending = { w, info, kind };
+    keepHome(n);
+    walkTo(w, pathFromSeat(n, to), () => {
+      // he does not stop: something is pressed into Tobia's hand in passing, and he walks on
+      G.paper?.(true); n.lookAt = null; n.stareUntil = 0;
+      const id = 'note-' + w + '-' + Math.round(now());
+      const hand = kind === 'lure' ? info.k : w;   // the lure is in the hand of the one who means it
+      const lines = kind === 'warn' ? pick(NOTE_WARN) : ['meet me outside', 'by the wall in the yard. now'];
+      const sign = kind === 'lure' ? '' : (Math.random() < .5 ? nm(w)[0] + '.' : '');
+      G.passNote?.(id, { hand, lines, sign });
+      R.notePending.id = id;
+      G.attend?.(() => handK(w) || headK(w), { dur: 1.4, strength: .35, tag: 'note-passed' });
+      later(1.6, () => readNote(id));   // a moment later it is in his hand, and he unfolds it
+      later(1, () => walkBackHome(w));
+      if (kind !== 'warn') R.meet = { w, k: info.k, honest: kind === 'meet', until: now() + 240, met: false };
+    });
+  }
+  function readNote(id) {
+    const P = R.notePending;
+    G.openDoc?.(id); R.notePending = null;
+    G.journal({ id, title: 'A folded note', description: 'Pressed into my hand by someone walking past. ' + (P?.kind === 'warn' ? 'A warning.' : 'Meet me outside, by the wall in the yard.') + ' I know whose hand it was. I do not know whose hand wrote it.', kind: 'recovered document', zone: 'home' });
+  }
+  // ---- the meeting outside ---------------------------------------------------------------
+  function meetTick(dt) {
+    const M = R.meet; if (!M || M.done) return;
+    if (now() > M.until) { M.done = true; if (M.honest && alive(M.w)) affect(M.w, { t: -.4 }, `${nm(M.w)} waited for you by the wall and you did not come.`); return; }
+    if (G.zone() !== 'road') return;
+    const Z = zoneOf('road'), f = navFree(Z, -6.2, 1.8), g = navGrid(Z), spot = f ? { x: g.b.minX + f[0] * g.c, z: g.b.minZ + f[1] * g.c } : { x: -6.2, z: 1.8 };
+    if (!M.placed) {
+      M.placed = true;
+      if (M.honest && alive(M.w)) { sendTo(M.w, 'road', spot.x, spot.z, Math.PI); const n = npcOf(M.w); if (n) { n.hunting = true; n.lookAt = new THREE.Vector3(0, 2.2, -7.4); } }
+      else if (!M.honest && alive(M.k)) { const m = R.motives[M.k]; if (m && m.alive) { m.trap = true; m.bold = true; keepHome(npcOf(M.k)); m.hunt = { state: 'hide', where: null, t: 0, seenT: 0, cd: 1.5 }; const h = hidingSpot(Z, spot, [3, 6]) || spot; placeH(m, 'road', h.x, h.z, 0); m.hunt.state = 'hide'; } }
+      return;
+    }
+    const p = playerPos(), d = Math.hypot(spot.x - p.x, spot.z - p.z);
+    if (d < 3 && !M.met) {
+      M.met = true; M.done = true;
+      if (M.honest) {
+        const n = npcOf(M.w), plot = R.motives[M.k];
+        G.attend?.(() => headK(M.w), { dur: 2.6, fov: 52, tag: 'meet-face', force: true });
+        say(M.w, pick([`(${HeP(M.w)} looks at the lit window, not at you.) ${nm(M.k)}. Sleep in the chair by the door.`, `(${HeP(M.w)} turns a cigarette round and round without lighting it.) ${nm(M.k)}. Don't be alone with ${FEM.has(M.k) ? 'her' : 'him'}.`]));
+        if (plot) plot.cool = now() + 160; conflict(M.w, M.k, 'the wall'); affect(M.w, { t: .6 });
+        if (Math.random() < .35) later(120, () => { if (R.motives[M.k]?.alive && alive(M.w)) { defuse(M.k, `${nm(M.w)} talked to ${nm(M.k)} about you, somewhere you could not hear.`); S.truths.push(`${nm(M.w)} and ${nm(M.k)} talked, somewhere you could not hear. Afterwards ${nm(M.k)} would not look at you, or at ${nm(M.w)}.`); } });
+        later(6, () => { if (n) { n.hunting = false; walkTo(M.w, [[0, -6.8]], () => returnHome(n)); } });
+      } else {
+        // nobody is there. Then somebody is.
+        G.fishPulse?.(.45, 4); G.audio()?.mechanicalNoise?.(.3, 260, .8, .08, (Math.random() - .5));
+        G.line('(Nobody by the wall. The grass is wet and flattened. Behind you, a step.)');
+      }
+    }
+  }
+  // how thick it is: what the lens follows
+  function dread() {
+    const decided = Object.values(R.motives).filter(m => m.alive && !R.dead.has(m.k)), here = decided.filter(m => { const n = npcOf(m.k); return n && sameZone(n); });
+    return Math.min(1, (attention().stage >= 3 ? .25 : 0) + decided.length * .12 + here.length * .25 + (R.feud ? .3 : 0) + (S.gather.active && S.placeDenied ? .2 : 0) + (S.veglia && R.veglia ? .4 : 0));
+  }
+  // ===================================================================================
   // v34 — COLLECTIVE ATTENTION. Not a meter and never on screen: a reading of what the house holds
   // about Tobia right now, made from what is already there (each person's trust, grievance and fear,
   // the stories going round, the questions put to him, decisions taken). Because it is read from the
@@ -1985,7 +2114,7 @@ export function createSociety(G) {
   // what they were told, what they will not say. Il Primo says very little. There is no verdict; what
   // follows depends on who said what, and on what Tobia did at the table.
   // ===================================================================================
-  function vegliaReady() { return !S.veglia && !R.ambush && !R.feud && !stalkers().some(m => m.hunt?.where === G.zone()) && attention().stage >= 4 && G.zone() === 'home' && G.canAct() && G.welcomed() && S.introDone && !S.ui && !R.scene && !R.active && !R.beckon && !R.huddle && !S.gather.active && !G.linesBusy() && !R.kissing && present().filter(p => p.key !== 'primo').length >= 5 && !!who('primo'); }
+  function vegliaReady() { return !S.veglia && !R.ambush && !R.feud && !R.plotQ?.length && !R.notePending && !stalkers().some(m => m.hunt?.where === G.zone()) && attention().stage >= 4 && G.zone() === 'home' && G.canAct() && G.welcomed() && S.introDone && !S.ui && !R.scene && !R.active && !R.beckon && !R.huddle && !S.gather.active && !G.linesBusy() && !R.kissing && present().filter(p => p.key !== 'primo').length >= 5 && !!who('primo'); }
   const CONFESS = {
     ines: 'INES: I have sat with every one of them at the end. I would sit with him too. That’s all I’m going to say.',
     anna: 'ANNA: I set a place for him the first night. I would do it again. I don’t know any more if that is a kindness.',
@@ -2602,7 +2731,7 @@ export function createSociety(G) {
     if (R.van && !R.vanGone && !R.van.visible && G.flags.has('visited-home')) yardVanOn();
     dedusOnce(dt);
     graveHeadEntry(); skullSeen();
-    dripTick(dt); privTick(dt); bowlTick(dt); feudTick(dt); aftermathTick(); errandsTick(dt); flushMarks(); coolTick(dt); attention(); huddleTick(dt); chairsTick(); warningTick(); intruderTick(dt);
+    plotTick(dt); noteTick(dt); meetTick(dt); boardTick(); dripTick(dt); privTick(dt); bowlTick(dt); feudTick(dt); aftermathTick(); errandsTick(dt); flushMarks(); coolTick(dt); attention(); huddleTick(dt); chairsTick(); warningTick(); intruderTick(dt);
     if (vegliaReady()) veglia();
     updateMotives(dt); updatePressure(dt); updateStalkers(dt); updateErrands(dt); vio().update(dt);
     if (has('dario-no') && S.rel.dario?.marked && !R.darioClick) { R.darioClick = true; later(60, () => click('dario', 'You bleed, and you would not watch him. He has decided Il Bianco must finish in you instead.')); }
@@ -2765,7 +2894,7 @@ export function createSociety(G) {
   }
 
   return {
-    S, update, onKey, onEnterZone, onInspect, cancelInteraction, inTalk, doorGate, gazeFor, barkFor, dialogueGate, onDialogueChoice, primoAside, computeEnding, standing, tense,
+    S, update, onKey, onEnterZone, onInspect, cancelInteraction, inTalk, dread: () => dread(), doorGate, gazeFor, barkFor, dialogueGate, onDialogueChoice, primoAside, computeEnding, standing, tense,
     // v26: what the tragedy director needs to read and to touch
     meta: () => ({ gathers: S.gather.n, plots: S.plotN || 0 }),
     idle: () => !S.ui && !R.scene && !R.active && !R.beckon && !S.gather.active,
@@ -2773,6 +2902,6 @@ export function createSociety(G) {
     offerExt: (title, line, opts, o) => offer(title, line, opts, o), affectExt: (k, fx, cause) => affect(k, fx, cause), clickExt: (k, why) => { if (alive(k)) click(k, why); },
     get seated() { return S.seated; }, get busy() { return B.wipe > 0; }, tenseExt: (v) => tense(v), violence: () => vio(), get distort() { return B.distort; },
     // test hooks
-    introScene, _leave: (k, then) => leaveHouse(k, then), _plot: () => plotScene(), _click: (k, w) => click(k, w || 'test'), _errand: () => { R.errandT = 0; }, _req: R, _gatherEnded: () => gatherEnded(), _beckon: (id) => beckon(id), _motive: (k, kind, why, hidden) => motive(k, kind, why, hidden), _set: set, _canAct: () => G.canAct(), _gesture: gesture, _ask: ask, _startBleed: startBleed, _gather: gatherStart, _affect: affect, _giveSkull: () => giveSkull(), _drip: () => R.drip, _dripNow: () => { R.dripAt = 0; S.beatAt = -1e9; }, _feud: (a, b, why) => stageFeud(a, b, why || 'a test'), _feudState: () => R.feud, _aftermath: () => R.aftermath, _priv: () => R.priv, _hunt: (k) => { const m = R.motives[k], n = npcOf(k); if (!m || !n) return false; keepHome(n); m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 2 }; placeH(m, G.zone(), n.object.position.x, n.object.position.z, n.object.rotation.y); m.hunt.state = 'stalk'; return true; }, _bold: (k) => bold(R.motives[k]), _wipe: (k) => wipe(k), onInspect, _errand: errand, _snap: snapErrand, _spring: springTrap, _assign: assignErrands, _directAsk: () => { R.askedAt = -1e9; directAsk(); }, attention: () => attention(), _circle: CIRCLE, _veglia: () => veglia(), _vegliaWhy: () => Object.entries({ done: !S.veglia, stage: attention().stage >= 4, home: G.zone() === 'home', act: G.canAct(), welcomed: G.welcomed(), intro: S.introDone, ui: !S.ui, scene: !R.scene, active: !R.active, beckon: !R.beckon, huddle: !R.huddle, gather: !S.gather.active, lines: !G.linesBusy(), kiss: !R.kissing, people: present().filter(p => p.key !== 'primo').length >= 5, primo: !!who('primo') }).filter(([k, v]) => !v).map(([k]) => k), _vegliaVoices: () => vegliaVoices(), _huddle: (r) => huddleFor(r), _intruder: () => R.intruder, _reqGate: (n) => requestGate(n), _startTalk: (id) => startTalk(id)
+    introScene, _leave: (k, then) => leaveHouse(k, then), _plot: () => plotScene(), _click: (k, w) => click(k, w || 'test'), _errand: () => { R.errandT = 0; }, _req: R, _gatherEnded: () => gatherEnded(), _beckon: (id) => beckon(id), _motive: (k, kind, why, hidden) => motive(k, kind, why, hidden), _set: set, _canAct: () => G.canAct(), _gesture: gesture, _ask: ask, _startBleed: startBleed, _gather: gatherStart, _affect: affect, _giveSkull: () => giveSkull(), _drip: () => R.drip, _plotQ: () => R.plotQ, _note: () => R.notePending, _meet: () => R.meet, _deliver: (w, k, kind) => deliverNote(w, { k, kind: 'stalk', at: now(), noted: true }, kind), _knife: (k) => fetchKnife(k, S.belong.knife), _dripNow: () => { R.dripAt = 0; S.beatAt = -1e9; }, _feud: (a, b, why) => stageFeud(a, b, why || 'a test'), _feudState: () => R.feud, _aftermath: () => R.aftermath, _priv: () => R.priv, _hunt: (k) => { const m = R.motives[k], n = npcOf(k); if (!m || !n) return false; keepHome(n); m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 2 }; placeH(m, G.zone(), n.object.position.x, n.object.position.z, n.object.rotation.y); m.hunt.state = 'stalk'; return true; }, _bold: (k) => bold(R.motives[k]), _wipe: (k) => wipe(k), onInspect, _errand: errand, _snap: snapErrand, _spring: springTrap, _assign: assignErrands, _directAsk: () => { R.askedAt = -1e9; directAsk(); }, attention: () => attention(), _circle: CIRCLE, _veglia: () => veglia(), _vegliaWhy: () => Object.entries({ done: !S.veglia, stage: attention().stage >= 4, home: G.zone() === 'home', act: G.canAct(), welcomed: G.welcomed(), intro: S.introDone, ui: !S.ui, scene: !R.scene, active: !R.active, beckon: !R.beckon, huddle: !R.huddle, gather: !S.gather.active, lines: !G.linesBusy(), kiss: !R.kissing, people: present().filter(p => p.key !== 'primo').length >= 5, primo: !!who('primo') }).filter(([k, v]) => !v).map(([k]) => k), _vegliaVoices: () => vegliaVoices(), _huddle: (r) => huddleFor(r), _intruder: () => R.intruder, _reqGate: (n) => requestGate(n), _startTalk: (id) => startTalk(id)
   };
 }
