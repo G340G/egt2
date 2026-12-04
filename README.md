@@ -44,6 +44,35 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 40 — every weapon in a hand, the room below, keeping to yourself, dying
+
+**Every weapon is seen.** After the whisper, each person takes out their own weapon and keeps it in their lap: Dario's rosary wound twice round his knuckles with the crucifix hanging below the fist, Sergio's belt doubled in his hand with the buckle swinging, Marta's burin, Ines's white cloth twisted into a rope, Livia's cushion, Franco's cleaver. Knives are fetched from the board as before. The view goes to the hands. Each of them holds the same thing when they come for Tobia.
+
+**The room under the cellar kills.** If whoever comes down with the lantern finds Tobia, there is no conversation now. They put the lantern on the floor, take out what they carry, and come. It ends in his death.
+
+**Doing nothing wrong is not enough.** A guest who keeps to himself is read by the house:
+- *What he does:* speaking to nobody for minutes on end, being out of the house more than in it, looking into everything without asking, not coming to the table.
+- *How each circle reads it:* the faithful as Il Bianco talking to him instead of to them; the carers as something wrong with him; the doubters as a man who will talk to the carabinieri.
+- *What it does:* it builds up slowly in each person's grievance, faster for anyone who already holds something against him, and faster among the faithful. Through that it raises the house's attention, until envy and decisions follow, without a theft or a lie.
+- *What brings it down:* talking to people, coming to the table, staying in.
+
+The old readings for sitting idle and avoiding everyone can again tip someone into envy, once the house has already weighed him.
+
+**Dying.** An unanswered attack is now shown through Tobia's eyes, with the weapon in frame, and then his eyes follow his body down:
+- **Knife.** The attacker steps in close and cocks the blade. One thrust goes into the front left of the chest. He looks down at the hand and the blade, and the frame narrows. His knees go, and he looks up at the face over him, tilting.
+- **Hands, rosary, belt, cloth.** The face comes closer and closer. The struggle shakes the view while it tunnels and the frame narrows, for about eight seconds. Then the legs give way: to his knees, and onto his side.
+- **Blunt (the wrench).** The wind-up is visible, the hit drops him at once with a white flash, and he is on the floor in half a second.
+- **The van and the cup** go down the same way, in the same frame.
+
+Then he lies on the floor, on his side, eyes open, looking along the boards at the attacker's feet. Two small jerks, the heartbeat slowing, the sound going under water. The attacker stays a moment, then turns away, and the light closes to black. Only then does the ending appear.
+
+The timings follow the forensic and clinical literature:
+- **The stab.** In homicidal sharp-force deaths a single stab to the front left of the chest is the commonest pattern (Danish and Swedish national series; an Australian study of single stab deaths; [Springer 2018](https://link.springer.com/article/10.1007/s12024-018-9982-x), [PubMed 29713941](https://pubmed.ncbi.nlm.nih.gov/29713941/), [Lund 2023](https://lup.lub.lu.se/search/files/166794666/1-s2.0-S0379073823003602-main.pdf)).
+- **Strangling.** Compression of the neck leads to loss of consciousness after roughly 5–15 seconds ([Idaho State Police, physiological timeline](https://isp.idaho.gov/./wp-content/uploads/Forensics/SANE/Strangulation/Physiological-Consequences-of-Strangulation-Seconds-to-Minute-Timeline.pdf), [California POST](https://post.ca.gov/portals/0/post_docs/publications/child_abuse/Physiological_Consequences_Strangulation.pdf), [Wikipedia: Strangling](https://en.wikipedia.org/wiki/Strangling)).
+- **The fall.** Fainting people collapse as the legs give way, mostly with the eyes open, and most show a few involuntary jerks ([Lempert et al., videometric analysis of 56 syncopes, PubMed 8053660](https://pubmed.ncbi.nlm.nih.gov/8053660/); [NINDS](https://www.ninds.nih.gov/health-information/disorders/syncope)).
+
+**Low strain mode** (title screen, under "Sound & controls"; off by default, kept in this browser). It turns off shadows, bloom, depth of field and the lens distortion, uses fewer lights, renders at a lower resolution, and caps the game at 30 frames a second, for machines that run hot. Clicking it again turns it off.
+
 ## Version 39 — heads together, the knife leaving the board, a note in your hand
 
 **Deciding is something you can see.** When someone decides against Tobia, nothing is announced:
