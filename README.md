@@ -44,6 +44,46 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 43 — saying what he saw, his hands on the wheel, a hand flat on the cloth
+
+These close three gaps left open in v41 and v42. Everything is in `js/emptying.js`.
+
+**Saying what he saw at the canal.** If Tobia saw the canal killing, the next time he sits at the table (after Il Primo's smile) the house waits for him. Nothing else starts at the house, the hospital collapse included, until he has answered. What he can say depends on where he stood.
+- **If he saw it close:**
+  - **Tell the table** “I saw Walter put Ottavio in the canal.” Nobody stops eating. The killer puts his spoon down and picks it up again. Il Primo says only that the water is not deep there. The killer takes a heavy grievance, and the existing violence system gives him a reason to come for Tobia: in the test, Walter immediately planned a way to make him disappear. People in the killer's circle resent the telling, and the others trust Tobia a little more and are a little more afraid.
+  - **Tell Il Primo, later, alone.** "Then you were there too." It counts as taking part. Forty seconds later the killer stops behind Tobia's chair: Il Primo has told him.
+  - **Say nothing.** It counts as taking part. If the killer saw Tobia watching, he fills Tobia's glass without being asked.
+- **If he only saw two shapes in the fog,** he can say "Somebody went into the canal tonight." Somebody says it is the fog. Or he can say nothing.
+- **Every answer is kept** in the house's record of what Tobia did. Walking away from the table, or waiting, counts as saying nothing.
+
+**His hands on the wheel.**
+- **His body:** during the hospital drive Tobia's own body sits in the driver's seat. From his eyes his head is hidden, so the view looks down past his chest to his arms and hands at ten to two on the wheel.
+- **The arms:** each arm searches its shoulder and elbow angles toward a point on the rim every frame, so the hands stay on the rim and go round with it when he steers. The worst wrist error in the test was 7–9 mm.
+- **The wheel:** it was 85 cm in front of the driver's eyes, out of reach of any arm, and is moved to where a driver's hands are.
+- **The light:** the torch is off in the car, and a warm dashboard light lights his hands and the wheel.
+- **The held shots** now alternate between the passenger's face and his hands on the wheel, with his face at the edge of the frame. A shot that is late, for example after Space skips to the end, is not taken.
+
+**A hand flat on the cloth.** In the finger game the shoulder angle is now searched every frame until the wrist sits on the tablecloth, for every player and for Tobia, whatever the chair or the body. In the test the error was under a millimetre for Franco and for Tobia. Before, it was a fixed pose, and with some seats the hand floated a few centimetres up.
+
+**Tested in the running game** (Playwright with software rendering, scripts in the session scratchpad). These all passed with no page errors:
+- **The canal, all three answers when he saw it close:**
+  - Telling the table: kept as a truth; Walter's grievance went from 0 to 1.6 and he formed a plan against Tobia.
+  - Saying nothing: kept.
+  - The hospital did not start while the question was open.
+- **The canal, from far off:** only "somebody went into the canal" or silence are offered, and the first is kept.
+- **The wheel:**
+  - Hands on the rim to within 9 mm.
+  - Holding A turned the wheel 0.6 rad, and the hands stayed on it (9 mm).
+  - The held hands shot shows all of him.
+- **The finger game:** Franco's hand and Tobia's hand on the cloth to within a millimetre.
+
+The screenshots looked at during development: the windscreen view with both hands on the wheel in the dash light, the same while turning, the hands shot, Tobia's and Franco's hands on the cloth, and the canal question at the table.
+
+**Still not built, or not tried:**
+- The drive and these scenes have only been played by a script; feel at real frame rates needs a person at a keyboard.
+- Telling Il Primo has no scene of its own (it is told in one line).
+- The finger-game fix only moves the shoulder, so the hand can still be a little forward or back of the gap between plates.
+
 ## Version 42 — the hospital journey, the earplugs, and people out of the camera's way
 
 Two more set-pieces from **[ART_DIRECTION.md](ART_DIRECTION.md)** are now built and playable, in `js/emptying.js`. In third person, people now fade out when they block the camera.
@@ -102,7 +142,7 @@ Fixed along the way:
 
 **Not built yet.**
 - Third person still does not cover the drive, the bench or cinematics; those stay first person by design.
-- Tobia's own hands are not on the wheel in the close-ups; the windscreen view shows the car's wheel only.
+- Tobia's own hands were not on the wheel (done in v43).
 - The driving has only been played by a script here. How it feels with a real keyboard and frame rate has not been tried.
 - Game time in the software renderer runs at roughly 5 to 30 % of real time, so a few test waits were shortened by setting the scene clock forward (marked in the script). The game code has no test-only branches.
 

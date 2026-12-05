@@ -158,7 +158,9 @@ export function createEmptying(G) {
     const jump = TP.lx === null ? 0 : Math.hypot(p.x - TP.lx, p.z - TP.lz); TP.lx = p.x; TP.lz = p.z;
     const moved = jump > 1.2 ? 0 : jump, s = soc()?.seated;
     cam.getWorldDirection(F); const eyeYaw = Math.atan2(F.x, F.z);
-    if (s) { Pb.root.position.set(s.x + s.face[0] * .06, 0, s.z + s.face[1] * .06); Pb.root.rotation.y = Math.atan2(s.face[0], s.face[1]); Pb.pose = 'sit'; TP.idleT = 0; }
+    const drv = RITE.hospital?.phase === 'drive' ? G.car?.()?.car : null;
+    if (drv) { drv.updateMatrixWorld(true); Pb.root.position.copy(V(-.42, .02, .62).applyMatrix4(drv.matrixWorld)); Pb.root.rotation.set(0, drv.rotation.y + Math.PI, 0); Pb.pose = 'sit'; TP.idleT = 0; }
+    else if (s) { Pb.root.position.set(s.x + s.face[0] * .06, 0, s.z + s.face[1] * .06); Pb.root.rotation.y = Math.atan2(s.face[0], s.face[1]); Pb.pose = 'sit'; TP.idleT = 0; }
     else {
       Pb.root.position.set(p.x, 0, p.z);
       let dy = eyeYaw - Pb.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -168,10 +170,11 @@ export function createEmptying(G) {
       // the sceptic stands with his arms folded; once he has taken part, his arms hang
       Pb.pose = now() < (TP.reachUntil || 0) ? 'reach' : TP.idleT > 1.6 && BODY.implicated < 1 && !BODY.hand ? 'fold' : 'stand';
     }
-    Pb.extWalk = { on: !s && moved / Math.max(dt, 1e-3) > .3, dist: s ? 0 : moved };
+    Pb.extWalk = { on: !s && !drv && moved / Math.max(dt, 1e-3) > .3, dist: s || drv ? 0 : moved };
     Pb.tremble = BODY.hand ? .5 : (BODY.sick > 0 ? 1 : 0);
     updatePerson(Pb, dt, now(), cam.getWorldPosition(V()));
     if (RITE.game?.tobiaArms) RITE.game.tobiaArms(Pb, dt);
+    if (drv) driveArms(Pb, drv);
     if (BODY.sickT > 0) { const k = Math.sin(Math.min(1, (6 - BODY.sickT) / 1.2) * Math.PI / 2) * (BODY.sickT < 1 ? BODY.sickT : 1); Pb.spine.rotation.x += .95 * k; Pb.head.rotation.x = Pb.head.rotation.x * (1 - k) + .35 * k; }
     // the body remembers
     const nStain = Math.round(Math.min(1, BODY.stain) * stains.length); stains.forEach((m, i) => { m.visible = i < nStain; });
@@ -183,7 +186,7 @@ export function createEmptying(G) {
     if (mode !== TP.mode) { TP.last = TP.mode; TP.mode = mode; TP.snap = true; if (mode === 'table') TP.tableT = 0; }
     if (mode === 'table') { const sp = tableSpeaker(); if (sp && sp !== TP.speaker && now() > TP.speakerUntil - 1.2) { TP.speaker = sp; TP.speakerUntil = now() + 3.2; } }
     if (TP.witness && now() > TP.witness.until) TP.witness = null;
-    biancoTick(dt); bodyTick(dt); gameTick(dt); canalTick(dt); smirkTick(); hospitalTick(dt); plugsTick(dt);
+    biancoTick(dt); bodyTick(dt); gameTick(dt); canalTick(dt); smirkTick(); canalReportTick(); hospitalTick(dt); plugsTick(dt);
   }
 
   // render-time only: the eye (the game's camera) stays where it is for every system; only the
@@ -193,10 +196,13 @@ export function createEmptying(G) {
     TP.saved = null;
     if (mode === 'fp') {
       Pb.root.visible = false;
-      const Hd = RITE.hospital; if (Hd?.phase === 'drive' && Hd.shot) {   // the passenger's face: long lens, nothing of his in the frame, no torch in her eyes
+      const Hd = RITE.hospital;
+      if (Hd?.phase === 'drive') {   // his own body at the wheel: from his eyes, no head; in the held shots, all of him
+        Pb.root.visible = true; Pb.head.visible = !!Hd.shot;
         const L = G.camKids(); TP.saved = { fovOnly: cam.fov, kids: cam.children.map(c => [c, c.visible]) };
-        for (const c of cam.children) if (c !== L.fill) c.visible = false;
-        cam.fov = 30; cam.updateProjectionMatrix(); return;
+        for (const c of cam.children) if (c !== L.fill && (Hd.shot || L.hide.includes(c) || c === L.torch || c === L.torch?.target)) c.visible = false;   // no torch in the car: the dashboard lights his hands
+        if (Hd.shot) { cam.fov = Hd.shot.kind === 'hands' ? 44 : 30; cam.updateProjectionMatrix(); }
+        return;
       }
       if (BODY.hand > 0 || BODY.sick > 0) { // a hand that will not keep still is felt in the eye too
         TP.saved = { tremor: true, rx: cam.rotation.x, rz: cam.rotation.z };
@@ -452,7 +458,17 @@ export function createEmptying(G) {
   function layArm(Pr, i, f, a, e, sup, w = 0) { const q = armAngles(i, f, a, 0, e, sup, w), A = Pr.arms[i]; A.sh.rotation.set(q.shX, q.shY, q.shZ); A.el.rotation.x = q.elX; A.wr.rotation.x = q.wrX; A.wr.rotation.y = q.wrY; }
   function override(n, fn) { const R = n.rig; if (!R || R._prevIdle !== undefined) return; R._prevIdle = R.idle; R.idle = (P, t, dt) => { R._prevIdle?.(P, t, dt); fn(P, t, dt); }; }
   function release(n) { const R = n?.rig; if (!R || R._prevIdle === undefined) return; R.idle = R._prevIdle; delete R._prevIdle; }
-  function handOnCloth(P) { layArm(P, 1, 58, 6, 32, -1.0, -6); poseHand(P.arms[1].H, 'spread', 1, 1, 1); layArm(P, 0, 46, 4, 58, -.4, 10); }
+  // the left hand flat on the cloth, whatever the chair and the body: the shoulder is searched until the wrist sits on the table
+  function handOnCloth(P) {
+    const T = G.seats(), want = (T?.topY ?? .76) + .028, A = P.arms[1];
+    const yAt = (f) => { layArm(P, 1, f, 6, 32, -1.0, -6); A.wr.updateWorldMatrix(true, false); return A.wr.getWorldPosition(V()).y; };
+    let lo = 25, hi = 95; const ylo = yAt(lo), yhi = yAt(hi), up = yhi > ylo;
+    if ((up ? ylo : yhi) >= want) yAt(up ? lo : hi);
+    else if ((up ? yhi : ylo) <= want) yAt(up ? hi : lo);
+    else { for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2, y = yAt(m); if ((y < want) === up) lo = m; else hi = m; } yAt((lo + hi) / 2); }
+    P._clothErr = A.wr.getWorldPosition(V()).y - want;
+    poseHand(A.H, 'spread', 1, 1, 1); layArm(P, 0, 46, 4, 58, -.4, 10);
+  }
   function gaps(P) {   // the four spaces between the fingers of the left hand, on the cloth
     const T = G.seats(), w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V());
     const fwd = w.clone().sub(el).setY(0).normalize(), lat = V(-fwd.z, 0, fwd.x), y = T.topY + .006;
@@ -702,6 +718,7 @@ export function createEmptying(G) {
   function finishCanal(C, A, B, here, d) {
     C.phase = 'after'; C.t = 0; RITE.canalDone = true; RITE.canalAt = now(); release(A);
     const nm = X().nm, seen = here && d < 25 ? 'all' : here && d < 70 ? 'some' : 'none';
+    RITE.canalSeen = seen; RITE.canalNoticed = !!C.noticed;
     const how = seen === 'all' ? `I saw it from the road. They stood very close. ${nm(C.a)} had his hand on the back of ${nm(C.b)}'s neck, and then ${nm(C.b)} was in the water. ${nm(C.a)} looked up at me.` : seen === 'some' ? `From the road, in the fog: two shapes on the bank, very close, then one. Then nothing.` : `I was not there. Somebody was on the bank of the canal, and then nobody.`;
     const text = `${nm(C.a)} and ${nm(C.b)} went down to the canal. ${nm(C.a)} came back.` + ' ' + how;
     X().killed({ a: C.a, b: C.b, why: 'the canal', witnessed: seen !== 'none', heard: false, spot: { x: SPOT.x - .8, z: SPOT.z }, text, quietMark: true,
@@ -716,10 +733,57 @@ export function createEmptying(G) {
   function smirkTick() {
     if (RITE.smirk !== 'due' || G.zoneName() !== 'home' || !soc()?.seated || !G.canAct()) return;
     const f = G.first?.(); if (!f?.rig || !f.object.visible) return;
-    RITE.smirk = 'done';
+    RITE.smirk = 'done'; RITE.smirkAt = now();
     later(2, () => { f.rig.smile = .38; G.attend?.(() => headOf(f), { dur: 3.2, fov: 24, strength: 1, pri: 3, force: true, tag: 'primo-smirk' }); later(3.4, () => { f.rig.smile = 0; }); });
   }
 
+
+  // ---------------------------------------------------------------------------------------------
+  // what he saw at the canal: the next time he sits at the table, after Il Primo's smile, he can say it
+  // ---------------------------------------------------------------------------------------------
+  function canalReportTick() {
+    if (!RITE.canalDone || RITE.canalTold || !RITE.canalSeen || RITE.canalSeen === 'none') return;
+    if (G.zoneName() !== 'home' || !soc()?.seated || !G.canAct() || X()?.busy() || soc()?.S?.ui) return;
+    if (RITE.smirk === 'due' || now() - (RITE.smirkAt ?? -1e9) < 8) return;
+    const C = RITE.canal; if (!C) return;
+    RITE.canalTold = 'asking';
+    const a = C.a, b = C.b, A = X().nm(a), B = X().nm(b), pa = pr3(a), pb = pr3(b), all = RITE.canalSeen === 'all';
+    const present = () => (X().present() || []).map(q => q.key).filter(k => k !== 'primo' && k !== a);
+    const silent = (why) => {
+      RITE.canalTold = 'nothing'; BODY.implicated += .5;
+      X().truths().push(all ? `You saw ${A} put ${B} in the canal, and said nothing.` : `You saw two shapes on the canal bank become one, and said nothing.`);
+      if (RITE.canalNoticed && X().alive(a)) { X().affect(a, { t: .5 }, 'You kept quiet about the canal.'); later(4, () => { if (G.zoneName() === 'home') G.line(`(${A} fills your glass without being asked.)`); }); }
+    };
+    const opts = all ? [
+      [`“I saw ${A} put ${B} in the canal.”`, () => {
+        RITE.canalTold = 'table';
+        X().truths().push(`You told the table you saw ${A} drown ${B} in the canal.`);
+        if (X().alive(a)) { X().affect(a, { g: 1.6, f: .5 }, 'You told the table what you saw at the canal.'); soc()?.clickExt?.(a, 'He told the whole table about the canal.'); }
+        for (const k of present()) X().affect(k, X().circle(k) === X().circle(a) ? { g: .4 } : { t: .3, f: .3 });
+        G.line(`(Nobody stops eating. ${A} puts ${pa.his} spoon down, and picks it up again.)`);
+        later(4, () => G.line('Il Primo: The water is not deep there. It never was.'));
+        raise(.06);
+      }],
+      ['Tell Il Primo, later, when nobody is listening.', () => {
+        RITE.canalTold = 'primo'; BODY.implicated += .5;
+        X().truths().push(`You told Il Primo what you saw at the canal, and nobody else.`);
+        G.line('(Later, by the stove, you tell Il Primo. He listens with his head on one side.) Il Primo: Then you were there too.');
+        later(40, () => { if (!X().alive(a)) return; X().affect(a, { g: .8, f: .2 }, 'Il Primo told him that you saw.'); if (G.zoneName() === 'home') G.line(`(${A} stops behind your chair for a moment, and goes on.)`); });
+      }],
+      ['Say nothing.', () => silent()]
+    ] : [
+      ['“Somebody went into the canal tonight.”', () => {
+        RITE.canalTold = 'vague';
+        X().truths().push('You told the table you saw somebody go into the canal.');
+        for (const k of present()) X().affect(k, { f: .3 });
+        if (X().alive(a)) X().affect(a, { g: .5 }, 'You said something about the canal.');
+        G.line('(Somebody says it is the fog. People see things in it. Nobody asks who.)');
+      }],
+      ['Say nothing.', () => silent()]
+    ];
+    soc()?.offerExt?.('THE CANAL', all ? `(${B}'s place is laid. ${A} is two chairs down from you, eating.)` : `(${B}'s place is laid. Nobody mentions it.)`, opts,
+      { timeout: 25, onTimeout: () => silent(), leave: () => silent() });
+  }
   // ---------------------------------------------------------------------------------------------
   // shared: a veil over the whole picture (black for a cut, white for Il Bianco), and pronouns
   // ---------------------------------------------------------------------------------------------
@@ -753,7 +817,8 @@ export function createEmptying(G) {
   function hospitalTick(dt) {
     const H = RITE.hospital;
     if (!H) {
-      if (!RITE.canalDone || now() - (RITE.canalAt || 0) < 50 || G.zoneName() !== 'home' || !G.canAct() || X()?.busy() || RITE.plugs) return;
+      if (!RITE.canalDone || now() - (RITE.canalAt || 0) < 50 || G.zoneName() !== 'home' || !G.canAct() || X()?.busy() || RITE.plugs || soc()?.S?.ui) return;
+      if (RITE.canalTold === 'asking' || (RITE.canalSeen && RITE.canalSeen !== 'none' && !RITE.canalTold && now() - (RITE.canalAt || 0) < 150)) return;   // what he saw is asked first
       const c = hospitalCandidate(); if (!c) { RITE.hospital = { phase: 'none' }; RITE.hospitalDone = true; RITE.hospitalAt = now(); return; }
       collapse(c[0], c[1]); return;
     }
@@ -793,7 +858,7 @@ export function createEmptying(G) {
     });
     BODY.implicated += .5;
   }
-  const SEAT_D = V(-.4, 1.12, .5), SEAT_P = V(.42, .02, .62), FACE_CAM = V(.22, 1.08, -.26);
+  const SEAT_D = V(-.4, 1.12, .5), SEAT_P = V(.42, .02, .62), FACE_CAM = V(.22, 1.08, -.26), HANDS_CAM = V(.24, 1.32, -.5);
   function beginHospital() {
     const H = RITE.hospital, c = G.car?.(); if (!H || H.phase !== 'down') return;
     if (!c) { leaveThem(false); return; }
@@ -808,15 +873,38 @@ export function createEmptying(G) {
       const fl = G.flags(), dead = fl.has('car-dead'); if (dead) fl.delete('car-dead');
       G.enterZone('road', [0, 0, 12]);
       c.car.position.set(3.6, 0, 14); c.car.rotation.set(0, Math.PI, 0); c.car.updateMatrixWorld(true);
+      const sw = steeringOf(c.car); if (sw) { sw.position.set(-.42, 1.0, .06); sw.rotation.x = .5; sw.material = sw.material.clone(); sw.material.color.set(0x4a4038); sw.material.roughness = .4; }
+      if (!c.car.userData.dashLight) { const dl = new THREE.PointLight(0xd88a2a, 0, 1.8, 2); dl.position.set(-.3, .98, -.28); c.car.add(dl); c.car.userData.dashLight = dl; }   // the wheel where a driver's hands are, not at arm's length and more
       const fog = G.scene.fog, A = G.audio();
-      Object.assign(H, { phase: 'drive', P: Pp, v: 0, x: 0, drift: 0, yaw: 0, dist: 0, nextBreath: 1.5, breaths: 0, dead: null, stillT: 0, shot: null, shots: [9, 24, 41, 58], fog0: fog?.density ?? .017, fov0: cam.fov, eng: null, verge: 0, wraps: 0 });
+      Object.assign(H, { phase: 'drive', P: Pp, v: 0, x: 0, drift: 0, yaw: 0, dist: 0, nextBreath: 1.5, breaths: 0, dead: null, stillT: 0, shot: null, shots: [[9, 'face'], [17, 'hands'], [24, 'face'], [33, 'hands'], [41, 'face'], [58, 'face']], fog0: fog?.density ?? .017, fov0: cam.fov, eng: null, verge: 0, wraps: 0 });
       G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, update: (s, dt) => driveTick(s, dt), skip: () => { H.skip = true; } });
       veilTo('#000', 0, 1.6);
       later(.4, () => { A?.mechanicalNoise(.18, 900, 2, .2, -.3); });
       later(1.1, () => { if (dead) G.line('(Pino puts the rotor arm in your hand. He does not look at you.)'); A?.starter?.(); });
-      later(2.4, () => { if (H.phase !== 'drive') return; H.eng = A?.engineStart?.() || null; c.heads.forEach(h => { h.intensity = 60; h.visible = true; }); c.dashGlow.material.color.set(0xd88a2a); G.toast?.('W DRIVE · S STOP · A / D KEEP IT ON THE ROAD · E LOOK ACROSS'); });
+      later(2.4, () => { if (H.phase !== 'drive') return; H.eng = A?.engineStart?.() || null; c.heads.forEach(h => { h.intensity = 60; h.visible = true; }); c.dashGlow.material.color.set(0xd88a2a); if (c.car.userData.dashLight) c.car.userData.dashLight.intensity = 2.2; G.toast?.('W DRIVE · S STOP · A / D KEEP IT ON THE ROAD · E LOOK ACROSS'); });
       G.block(false);
     });
+  }
+  // his hands on the wheel: each arm searches its own shoulder and elbow toward a point on the rim, and keeps the last answer
+  function steeringOf(car) { return car.userData.steer || (car.userData.steer = car.children.find(o => o.geometry?.type === 'TorusGeometry' && Math.abs((o.geometry.parameters?.radius || 0) - .2) < 1e-3 && Math.abs(o.geometry.parameters?.tube - .016) < 1e-3)); }
+  function rimPoint(wheel, ang) { wheel.updateWorldMatrix(true, false); const r = .2; return V(Math.cos(ang) * r, Math.sin(ang) * r, .012).applyMatrix4(wheel.matrixWorld); }
+  function reach(P, i, target, st) {
+    const A = P.arms[i], cost = () => { layArm(P, i, st.f, st.a, st.e, st.sup, 0); A.wr.updateWorldMatrix(true, false); return A.wr.getWorldPosition(V()).distanceTo(target); };
+    let best = cost();
+    for (let pass = 0; pass < 4; pass++) for (const k of ['f', 'a', 'e', 'sup']) for (const d of (k === 'sup' ? [.15, -.15] : [10, -10, 4, -4, 1.5, -1.5])) {
+      const keep = st[k]; st[k] = k === 'sup' ? Math.max(-1.5, Math.min(1.2, keep + d)) : Math.max(k === 'e' ? 0 : -20, Math.min(k === 'f' ? 140 : 100, keep + d)); const c = cost(); if (c < best - 1e-4) best = c; else st[k] = keep;
+    }
+    layArm(P, i, st.f, st.a, st.e, st.sup, 0); st.err = best;
+    poseHand(A.H, 'grip', 1, 1, 1);
+  }
+  const ARM = [{ f: 70, a: 15, e: 25, sup: -.3 }, { f: 70, a: 15, e: 25, sup: -.3 }];
+  function driveArms(Pb, car) {
+    const w = steeringOf(car), H = RITE.hospital; if (!w) return;
+    w.rotation.z = -(H.wheel || 0);
+    // ten to two; the body's right hand (arm 0) on the driver's right of the rim
+    reach(Pb, 0, rimPoint(w, Math.PI * .2), ARM[0]);   // points on the rim itself: they go round when it turns
+    reach(Pb, 1, rimPoint(w, Math.PI * .8), ARM[1]);
+    H.armErr = Math.max(ARM[0].err, ARM[1].err);
   }
   function driveTick(s, dt) {
     const H = RITE.hospital, c = G.car(), car = c.car, K = G.keys?.() || new Set(), A = G.audio(), t = s.t;
@@ -832,6 +920,7 @@ export function createEmptying(G) {
     H.x += (steer * 1.5 + H.drift * 1.1) * dt * sp;
     H.x = Math.max(-2.3, Math.min(2.3, H.x));
     H.yaw += ((steer * .09 + H.drift * .05) * sp - H.yaw) * Math.min(1, dt * 4);
+    H.wheel = (H.wheel || 0) + ((steer * .8 + H.drift * .35) - (H.wheel || 0)) * Math.min(1, dt * 5);
     const off = Math.abs(H.x) > 1.25;
     if (off && H.v > 1) { H.v -= 6 * dt; H.verge -= dt; if (H.verge <= 0) { H.verge = .35; A?.mechanicalNoise(.3, 160, .8, .1 * sp, H.x > 0 ? -.5 : .5); G.peril?.shake?.(.08); } }
     car.position.x = 3.6 + H.x; car.position.z += H.v * dt; H.dist += H.v * dt;
@@ -861,11 +950,13 @@ export function createEmptying(G) {
       if (H.stillT > 2.4 || t - H.dead > 32) endHospital(s);
     }
     // the picture: his eyes on the road; a few times, her face from the dashboard; and after, the stillness
-    if (!H.shot && H.shots.length && t >= H.shots[0]) { H.shots.shift(); H.shot = { until: t + 2.4, kind: 'face' }; }
+    while (H.shots.length && t - H.shots[0][0] > 3) H.shots.shift();   // a shot that is late (after a skip) is not taken
+    if (!H.shot && H.shots.length && t >= H.shots[0][0]) { const [, kind] = H.shots.shift(); H.shot = { until: t + 2.4, kind }; }
     if (H.shot && t > H.shot.until) H.shot = null;
     car.updateMatrixWorld(true);
     if (H.shot) {
-      const pos = FACE_CAM.clone().applyMatrix4(car.matrixWorld), hd = Pp.head.getWorldPosition(V()).add(V(0, .04, 0));
+      const hands = H.shot.kind === 'hands', w = steeringOf(car);
+      const pos = (hands ? HANDS_CAM : FACE_CAM).clone().applyMatrix4(car.matrixWorld), hd = hands && w ? w.getWorldPosition(V()) : Pp.head.getWorldPosition(V()).add(V(0, .04, 0));
       cam.position.copy(pos); M4.lookAt(pos, hd, UP); cam.quaternion.setFromRotationMatrix(M4);
       mistTo(0);
     } else {
@@ -881,7 +972,7 @@ export function createEmptying(G) {
     veilTo('#000', 1, 1.4); mistTo(0);
     later(1.6, () => {
       const c = G.car(), car = c.car; H.eng?.stop?.(); H.eng = null;
-      c.heads.forEach(h => { h.intensity = 0; h.visible = false; }); c.dashGlow.material.color.set(0x1a1408);
+      c.heads.forEach(h => { h.intensity = 0; h.visible = false; }); c.dashGlow.material.color.set(0x1a1408); if (car.userData.dashLight) car.userData.dashLight.intensity = 0;
       car.position.set(3.6, 0, 9); car.rotation.set(0, 0, 0); c.at = 'porch'; G.carEntry?.();
       if (G.scene.fog) G.scene.fog.density = H.fog0;
       cam.fov = H.fov0; cam.updateProjectionMatrix();
@@ -1076,6 +1167,6 @@ export function createEmptying(G) {
     TP, BODY, BI, RITE, raise, dropOut,
     _start: startGame, _canal: (live = true) => startCanal(live), _play: () => play(), _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
-    _faceCam: FACE_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
+    _now: () => now(), _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
   };
 }
