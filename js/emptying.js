@@ -20,7 +20,7 @@ export function createEmptying(G) {
   // ---------------------------------------------------------------------------------------------
   // state
   // ---------------------------------------------------------------------------------------------
-  let viewThird = false; try { viewThird = localStorage.getItem('epi-view') === 'third'; } catch (e) {}
+  let viewThird = true; try { viewThird = localStorage.getItem('epi-view') !== 'first'; } catch (e) {}   // third person is the default view
   const TP = { on: viewThird, mode: 'fp', last: 'fp', pos: V(), look: V(), fov: 60, cut: null, witness: null, speaker: null, speakerUntil: 0, tableT: 0, saved: null, dt: 1 / 60, lx: null, lz: null, idleT: 0, yaw: 0 };
   // what has happened to Tobia's body; it stays
   const BODY = { stain: 0, hand: 0, drank: 0, sickAt: null, sickT: 0, sick: 0, implicated: 0, vomited: false, wet: 0 };
@@ -282,7 +282,7 @@ export function createEmptying(G) {
     const at = item.object?.parent ? item.object.getWorldPosition(V()) : item.point ? V().copy(item.point) : null; if (!at) return;
     TP.cut = { at, id: item.id || '', until: now() + 2.4 }; TP.reachUntil = now() + 1.6;
   }
-  function setThird(on) { TP.on = !!on; try { localStorage.setItem('epi-view', on ? 'third' : 'first'); } catch (e) {} TP.snap = true; G.toast?.(on ? 'THIRD PERSON (PROTOTYPE) — V TO RETURN' : 'FIRST PERSON — V FOR THIRD'); }
+  function setThird(on) { TP.on = !!on; try { localStorage.setItem('epi-view', on ? 'third' : 'first'); } catch (e) {} TP.snap = true; G.toast?.(on ? 'THIRD PERSON — V FOR FIRST PERSON' : 'FIRST PERSON — V FOR THIRD'); }
 
   // ---------------------------------------------------------------------------------------------
   // Il Bianco: hiss, a fragment from nowhere, and the moments when every sound stops

@@ -1908,12 +1908,14 @@ class AmbientSound {
     this.duck = 1; this.samples = {}; this.samplesRequested = false;
   }
   // Music level = the track's own mix level x master x music slider (x a temporary duck during cutscenes).
-  musicLevel(track) { return Math.min(1, (track?.targetVolume ?? .8) * SETTINGS.master * SETTINGS.music * this.duck); }
+  musicLevel(track) { return this.iso ? 0 : Math.min(1, (track?.targetVolume ?? .8) * SETTINGS.master * SETTINGS.music * this.duck); }
   effectsLevel() { return muted ? 0 : .78 * SETTINGS.master * SETTINGS.sfx; }
   applyVolumes() {
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.effectsLevel(), this.ctx.currentTime, .06);
+    if (this.master && this.ctx) { this.master.gain.setTargetAtTime(this.iso ? 0 : this.effectsLevel(), this.ctx.currentTime, this.iso ? .5 : .06); this.stepBus?.gain.setTargetAtTime(this.effectsLevel(), this.ctx.currentTime, .06); }
     Object.values(this.musicTracks).forEach(track => { if (track.active) this.fadeMusicTrack(track, this.musicLevel(track), .25, false); });
   }
+  // v44: only footsteps. Music, room tone, drones, voices and effects all fall away; footsteps go on through stepBus.
+  isolate(on) { on = !!on; if (this.iso === on) return; this.iso = on; this.applyVolumes(); }
   setDuck(v, seconds = 1.2) { this.duck = v; this.applyVolumesSoon = true; Object.values(this.musicTracks).forEach(track => { if (track.active) this.fadeMusicTrack(track, this.musicLevel(track), seconds, false); }); }
   // A gapless looping music track on the Web Audio clock. It presents the same small interface as an
   // <audio> element (volume, play, pause, paused...), so fades, ducking, muffling and mute all still work.
@@ -2081,6 +2083,8 @@ class AmbientSound {
     // Earplug / muffling filter for the cemetery egg and the 'sound removed' station: every effect passes through it.
     this.muffle = this.ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.Q.value = .4;
     this.master.disconnect(); this.master.connect(this.muffle); this.muffle.connect(low);
+    // Footsteps can be routed around the master gain: when everything else is silenced, they are still heard.
+    this.stepBus = this.ctx.createGain(); this.stepBus.gain.value = this.effectsLevel(); this.stepBus.connect(this.muffle);
     this.loadSamples();
     // Brown-noise bed with a moving band-pass: wind, room tone, tape hiss.
     const size = this.ctx.sampleRate * 3; const buffer = this.ctx.createBuffer(1, size, this.ctx.sampleRate); const data = buffer.getChannelData(0); let last = 0;
@@ -2192,14 +2196,19 @@ class AmbientSound {
     if (lowpass) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lowpass; node.connect(f); node = f; }
     const g = this.ctx.createGain(); g.gain.value = gain; node.connect(g);
     const p = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : this.ctx.createGain(); if (p.pan) p.pan.value = pan; g.connect(p);
-    p.connect(this.master); if (wet && this.reverbSend) p.connect(this.reverbSend);
+    p.connect(this._route || this.master); if (wet && this.reverbSend && !this.iso) p.connect(this.reverbSend);
     src.start(t); return true;
   }
-  footstep(surface='grass', sprinting=false, side=0) {
+  footstep(surface='grass', sprinting=false, side=0, vol=1, at=null) {
     if (!this.ctx || !this.ready || muted) return;
+    // each step goes through its own little node (loudness and side for somebody else's steps), then to stepBus while isolated
+    const step=this.ctx.createGain(); step.gain.value=vol; const sp=this.ctx.createStereoPanner?this.ctx.createStereoPanner():null; if(sp){sp.pan.value=at??0;step.connect(sp);sp.connect(this.iso&&this.stepBus?this.stepBus:this.master);}else step.connect(this.iso&&this.stepBus?this.stepBus:this.master);
+    this._route=step; try { this._footstep(surface,sprinting,side,step); } finally { this._route=null; }
+  }
+  _footstep(surface, sprinting, side, step) {
     const t=this.ctx.currentTime, pan=side%2===0?-.16:.16, run=sprinting?1.25:1, r=()=>.9+Math.random()*.18;
     // Heel strike: a low body thump gives every surface weight, which the bare recordings lack.
-    const thump=(f0,f1,vol,dur)=>{const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol*run,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(this.master);if(this.reverbSend)g.connect(this.reverbSend);o.start(t);o.stop(t+dur+.02);};
+    const thump=(f0,f1,vol,dur)=>{const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol*run,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(step);if(this.reverbSend&&!this.iso)g.connect(this.reverbSend);o.start(t);o.stop(t+dur+.02);};
     let played=false;
     if(surface==='wood'){played=this.playSample('wood',{gain:1.15*run,rate:r()*.92,pan});thump(120,55,.16,.14);if(Math.random()<.13)this.mechanicalTone(310+Math.random()*120,190,.35,'sawtooth',.012,pan);}
     else if(surface==='debris'){played=this.playSample('wood',{gain:1.0*run,rate:r()*.85,pan});thump(110,50,.14,.14);if(Math.random()<.35)this.playSample('glass',{gain:.22,rate:1.3+Math.random()*.4,pan:-pan,when:.03});if(Math.random()<.3)this.mechanicalNoise(.12,2600,3,.05,pan);}
@@ -2214,7 +2223,7 @@ class AmbientSound {
     for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/length,2.6);
     const src=this.ctx.createBufferSource();src.buffer=buffer;const filter=this.ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=surface==='grass'?1400:900;
     const gain=this.ctx.createGain();gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.32*run,t+.01);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    src.connect(filter);filter.connect(gain);gain.connect(this.master);src.start(t);src.stop(t+duration+.02);
+    src.connect(filter);filter.connect(gain);gain.connect(step);src.start(t);src.stop(t+duration+.02);
   }
   // A church bell built from its real partials (hum, prime, minor-third tierce, quint, nominal...), slightly
   // out of tune with itself so each partial beats. "Ding" and "dong" sit a tritone apart, pitched to A=415.
@@ -3078,7 +3087,7 @@ function closeSettings() { settingsOpen = false; $('settings').classList.remove(
 $('settings-button').addEventListener('click', () => settingsOpen ? closeSettings() : openSettings());
 $('settings-close').addEventListener('click', closeSettings);
 $('start-settings').addEventListener('click', openSettings);
-{ const b = $('view-toggle'); const cur = () => { try { return localStorage.getItem('epi-view') === 'third'; } catch (e) { return false; } }; if (b) { const lab = () => { b.textContent = 'VIEW: ' + (cur() ? 'THIRD PERSON (PROTOTYPE)' : 'FIRST PERSON'); }; lab(); b.addEventListener('click', () => { const on = !cur(); try { localStorage.setItem('epi-view', on ? 'third' : 'first'); } catch (e) {} if (emptying) emptying.TP.on = on; lab(); }); } }
+{ const b = $('view-toggle'); const cur = () => { try { return localStorage.getItem('epi-view') !== 'first'; } catch (e) { return true; } }; if (b) { const lab = () => { b.textContent = 'VIEW: ' + (cur() ? 'THIRD PERSON' : 'FIRST PERSON'); }; lab(); b.addEventListener('click', () => { const on = !cur(); try { localStorage.setItem('epi-view', on ? 'third' : 'first'); } catch (e) {} if (emptying) emptying.TP.on = on; lab(); }); } }
 { const b = $('lowstrain-toggle'); if (b) { b.textContent = 'LOW STRAIN MODE: ' + (LOW_STRAIN ? 'ON' : 'OFF'); b.addEventListener('click', () => { try { localStorage.setItem('epi-lowstrain', LOW_STRAIN ? '0' : '1'); } catch (e) {} location.reload(); }); } }
 $('journal-button').addEventListener('click', openJournal);
 $('journal-close').addEventListener('click', closeJournal);
