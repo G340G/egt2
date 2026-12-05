@@ -1753,24 +1753,24 @@ export function createSociety(G) {
     R.dead.add(F.b); B.fate = 'dead'; B.raiseK = 0; { const L = G.home().interactables, i = L.indexOf(B); if (i >= 0) L.splice(i, 1); }
     const yours = /you/i.test(F.why);
     const how = F.witnessed ? 'I saw it from the yard, too far away to do anything, or not far enough.' : F.heard ? 'I heard it from the table. Nobody looked up, so I did not either.' : 'I was not there.';
-    const text = `${nm(F.a)} took ${nm(F.b)} out to the wall in the yard and came back alone. ${how}${yours ? ` It started with ${F.why}.` : ''}`;
+    const text = F.text || `${nm(F.a)} took ${nm(F.b)} out to the wall in the yard and came back alone. ${how}${yours ? ` It started with ${F.why}.` : ''}`;
     S.truths.push(text); note(F.b, text);
     G.journal({ id: 'dead-' + F.b, title: nm(F.b), description: text, kind: 'the table', zone: 'road' });
     keys.forEach(x => { if (x !== F.b && !R.dead.has(x)) affect(x, { f: .3 }); });
     // those who were close to the dead one will not forget who did it
     keys.filter(x => x !== F.a && x !== F.b && alive(x) && (CIRCLE[x] === CIRCLE[F.b] || SOCIAL[F.b]?.confidant === x)).forEach(x => conflict(x, F.a, `what ${nm(F.a)} did to ${nm(F.b)} by the wall`));
     R.aftermath = { v: F.b, a: F.a, at: now(), spoken: 0, taken: false };
-    buildAftermath(F.b, F.a, F.spot);
-    tense(.4); G.mark?.(`${nm(F.b).toUpperCase()} — GONE`, `${nm(F.a)} came back to the house alone.`, 'trap');
+    buildAftermath(F.b, F.a, F.spot, F.placeMark);
+    tense(.4); if (!F.quietMark) G.mark?.(`${nm(F.b).toUpperCase()} — GONE`, `${nm(F.a)} came back to the house alone.`, 'trap');
   }
   // what is left: the place at the table, the thing they always had with them, the wall
-  function buildAftermath(v, a, spot) {
+  function buildAftermath(v, a, spot, placeMark) {
     const T = G.seats(), n = npcOf(v), h = n?._home || { x: T.top[0], z: T.top[1] }, M = G.mat, g = G.home().group;
     const obj = new THREE.Mesh(new THREE.BoxGeometry(.09, .025, .055), M(0x8a2a1c, .6)); obj.position.set(h.x + (h.x < T.top[0] ? .45 : -.45), T.topY + .012, h.z); g.add(obj);
     const entry = { id: 'keepsake-' + v, type: 'social', object: obj, point: obj.position, radius: 1.7, get prompt() { return '[ E ] ' + (R.aftermath?.taken ? `${nm(v).toUpperCase()}'S THINGS — BY ${nm(a).toUpperCase()}'S PLATE` : `${nm(v).toUpperCase()}'S PLACE`); },
       run: () => { G.attend?.(obj.getWorldPosition(new THREE.Vector3()), { dur: 2.4, fov: 42, tag: 'keepsake' }); G.line(R.aftermath?.taken ? `(${KEEPSAKE[v] || 'Their things'}, by ${nm(a)}'s plate now. Nobody saw them move.)` : `(${nm(v)}'s place. ${KEEPSAKE[v] ? KEEPSAKE[v][0].toUpperCase() + KEEPSAKE[v].slice(1) : 'Their things'}, where they always were. Nobody has moved them.)`); const seen = witnesses(playerPos()); if (seen.includes(a)) later(1.2, () => G.line(`(${nm(a)} goes on eating.)`)); } };
     G.home().interactables.push(entry); R.keepsake = { obj, entry, v, a };
-    const Z = zoneOf('road'); if (Z) { const mk = new THREE.Mesh(new THREE.SphereGeometry(.2, 6, 4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); mk.position.set(spot.x, .4, spot.z); Z.group.add(mk); Z.interactables.push({ id: 'wall-' + v, type: 'social', object: mk, point: mk.position, radius: 2.4, prompt: '[ E ] BY THE WALL', run: () => { G.attend?.(mk.position.clone().setY(.1), { dur: 2.6, fov: 44, tag: 'wall' }); G.line('(Two stones have come off the top of the wall. The grass is pressed flat in a shape, and already lifting.)'); } }); }
+    const Z = zoneOf('road'); if (Z) { const mk = new THREE.Mesh(new THREE.SphereGeometry(.2, 6, 4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); mk.position.set(spot.x, .4, spot.z); Z.group.add(mk); Z.interactables.push({ id: 'wall-' + v, type: 'social', object: mk, point: mk.position, radius: 2.4, prompt: placeMark?.prompt || '[ E ] BY THE WALL', run: () => { G.attend?.(mk.position.clone().setY(.1), { dur: 2.6, fov: 44, tag: 'wall' }); G.line(placeMark?.line || '(Two stones have come off the top of the wall. The grass is pressed flat in a shape, and already lifting.)'); } }); }
   }
   // afterwards: the thing changes hands; the house tells it three ways and none of them is the wall
   function aftermathTick() {
@@ -2916,6 +2916,8 @@ export function createSociety(G) {
     memberGone: (k) => { if (R.dead.has(k)) return; R.dead.add(k); keys.forEach(x => { if (x !== k && !R.dead.has(x)) affect(x, { f: .3 }); }); },
     offerExt: (title, line, opts, o) => offer(title, line, opts, o), affectExt: (k, fx, cause) => affect(k, fx, cause), clickExt: (k, why) => { if (alive(k)) click(k, why); },
     get seated() { return S.seated; }, get busy() { return B.wipe > 0; }, tenseExt: (v) => tense(v), violence: () => vio(), get distort() { return B.distort; },
+    // v41: what the rites of emptying (emptying.js) need from the house
+    ext: { npcOf: (k) => npcOf(k), alive: (k) => alive(k), present: () => present(), nm: (k) => nm(k), note: (k, t) => note(k, t), set: (f) => set(f), has: (f) => has(f), affect: (k, fx, cause) => affect(k, fx, cause), sendTo: (k, z, x, zz, yaw) => sendTo(k, z, x, zz, yaw), walkTo: (k, path, then) => walkTo(k, path, then), returnHome: (n) => returnHome(n), keepHome: (n) => keepHome(n), killed: (F) => feudDone(F, npcOf(F.a), npcOf(F.b)), tense: (v) => tense(v), truths: () => S.truths, circle: (k) => CIRCLE[k], dead: () => R.dead, busy: () => !!(S.ui || R.scene || R.active || R.kissing || S.gather.active || R.feud || R.intruder) },
     // test hooks
     introScene, _leave: (k, then) => leaveHouse(k, then), _plot: () => plotScene(), _click: (k, w) => click(k, w || 'test'), _errand: () => { R.errandT = 0; }, _req: R, _gatherEnded: () => gatherEnded(), _beckon: (id) => beckon(id), _motive: (k, kind, why, hidden) => motive(k, kind, why, hidden), _set: set, _canAct: () => G.canAct(), _gesture: gesture, _ask: ask, _startBleed: startBleed, _gather: gatherStart, _affect: affect, _giveSkull: () => giveSkull(), _drip: () => R.drip, _unsoc: () => { R.unsocT = 0; unsocialTick(0); }, _intruderNow: () => R.intruder, _plotQ: () => R.plotQ, _note: () => R.notePending, _meet: () => R.meet, _deliver: (w, k, kind) => deliverNote(w, { k, kind: 'stalk', at: now(), noted: true }, kind), _knife: (k) => fetchKnife(k, S.belong.knife), _dripNow: () => { R.dripAt = 0; S.beatAt = -1e9; }, _feud: (a, b, why) => stageFeud(a, b, why || 'a test'), _feudState: () => R.feud, _aftermath: () => R.aftermath, _priv: () => R.priv, _hunt: (k) => { const m = R.motives[k], n = npcOf(k); if (!m || !n) return false; keepHome(n); m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 2 }; placeH(m, G.zone(), n.object.position.x, n.object.position.z, n.object.rotation.y); m.hunt.state = 'stalk'; return true; }, _bold: (k) => bold(R.motives[k]), _wipe: (k) => wipe(k), onInspect, _errand: errand, _snap: snapErrand, _spring: springTrap, _assign: assignErrands, _directAsk: () => { R.askedAt = -1e9; directAsk(); }, attention: () => attention(), _circle: CIRCLE, _veglia: () => veglia(), _vegliaWhy: () => Object.entries({ done: !S.veglia, stage: attention().stage >= 4, home: G.zone() === 'home', act: G.canAct(), welcomed: G.welcomed(), intro: S.introDone, ui: !S.ui, scene: !R.scene, active: !R.active, beckon: !R.beckon, huddle: !R.huddle, gather: !S.gather.active, lines: !G.linesBusy(), kiss: !R.kissing, people: present().filter(p => p.key !== 'primo').length >= 5, primo: !!who('primo') }).filter(([k, v]) => !v).map(([k]) => k), _vegliaVoices: () => vegliaVoices(), _huddle: (r) => huddleFor(r), _intruder: () => R.intruder, _reqGate: (n) => requestGate(n), _startTalk: (id) => startTalk(id)
   };

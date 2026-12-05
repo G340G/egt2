@@ -44,6 +44,78 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 41 — rites of emptying, Aurelio at the table, the canal, and a third-person prototype
+
+The artistic reorientation is written up in **[ART_DIRECTION.md](ART_DIRECTION.md)**. It covers the thesis, the audit of what already served it, the sources and how each one was used, and the status of every set-piece. Everything new is in `js/emptying.js`, hooked into `game.js` the same way the society module is.
+
+**Third person (prototype, off by default).** Switch it on with *VIEW* on the title screen, or with **V** in game. Tobia gets the same articulated body as everyone in the house: a worn olive work jacket over a grey sweatshirt, dark jeans and grey trainers. He walks with the rig's own gait. The game's eye does not move. Only the picture is taken from elsewhere, at render time, and everything is put back after the frame, so every existing system (aiming, who sees him, the attention camera, cutscenes) keeps working unchanged. The camera has these modes:
+- **Following:** close behind his right shoulder. It does not go through walls, though tables and chairs above waist height do not block it.
+- **At the table:** a fixed, slightly high composition with Tobia small at his end of the table, closing in slowly. When someone at the table speaks, it cuts over his shoulder onto them.
+- **In conversation:** over his shoulder onto the other face.
+- **Picking something up:** a close shot of the hand and the thing, then back.
+- **Witnessing:** low behind him with a long lens, his shoulder in the foreground and the event far off in the fog.
+- **First person stays** for the body: nosebleeds, documents, cinematics, the death fall, and his own hand under the knife.
+
+The torch moves to his hand. Whatever he carries (the skull) moves into his hand instead of floating where his eyes were.
+
+**His body keeps what happens to it.**
+- Blood from every nosebleed stays on the front of his sweatshirt.
+- A knife wound stays as a tea-towel bandage on his left hand, and the hand trembles; in first person the view trembles slightly too.
+- Drink makes him sick about seventy seconds later. He bends double, and what comes out stays on the floor. Whoever is nearest reads it according to their circle: as an emptying, as something to clean up, or as a joke.
+- His posture follows his implication: while he has taken part in nothing he stands with his arms folded; afterwards they hang.
+
+**Il Bianco.**
+- A tape-hiss bed with wow and flutter, which rises each time something is emptied.
+- Now and then, four notes from no fixed direction and a fifth that is only breath.
+- **Drop-outs**, where every sound in the game, music included, stops for about a second and then returns.
+- Three tape tins on the table, labelled in a stamped hand: *IL BIANCO — prova 3 (A.)*, *IL BIANCO / non c’è*, *TOBIA*. The one with his name is blank: hiss, then a drop-out, and the room's reaction.
+
+**Aurelio.** A kitchen chair is set at the corner of the table. In it sits a skeleton with his jacket over the shoulders and his bowl full and warm. He has no head. After Dario is given the skull from the willow and kisses it, the head is set back on Aurelio, and from then on they eat with him.
+
+**The finger game.** About two and a half minutes after the first night, if Tobia is near the table with at least four people there, Dario puts a tape recorder on the cloth.
+- **Franco** plays first: the knife between his fingers on every beat of the tape, never in the silences.
+- **Gabri** drinks, plays, and deliberately keeps going into a silence. Tobia can walk over and take her wrist (E), or let it happen. If he doesn't, she bleeds on the cloth, smiles, and Marta draws it.
+- **Then the knife is laid at Tobia's place.** Walking away from the table, or waiting, is a refusal, and the faithful hold it against him. Playing means drinking first (sickness follows), then laying his hand flat on the cloth, in first person, and pressing Space or E on each beat.
+  - A press in a silence, or off the tape, puts the knife into his hand. The wound and bandage stay.
+  - Three missed beats means he has faltered.
+  - A clean run gets one slow clap.
+
+The blood on the cloth is never washed. Each outcome feeds the existing relationships, the record of what happened, and a journal entry. The entry begins sceptical ("Grappa, a tape loop, a group that needs proof of belonging") and stops explaining once he is implicated.
+
+**The canal.** Some forty seconds or more after the game, out on the road, two of them are on the bank of the drainage canal. A row of poplars stands along the bank, with reeds.
+- First tenderness: a hand at the back of the neck, the faces close together.
+- Then, inside a drop-out (in silence), one turns the other to the water and puts him down into it. The splash arrives late.
+- The killer looks up toward the road and holds Tobia's eye, if Tobia is close enough to have seen.
+- Il Primo is a dark shape on the bridge, and is gone when you get near.
+
+Who dies follows from the game. If Tobia refused, it is one of those glad he refused. If he stopped Gabri, it is Gabri. If he played, it is Ottavio, who never plays. What Tobia knows depends on where he stood: within 25 m he saw all of it, within 70 m two shapes became one, and if he was indoors he finds the body later.
+
+The aftermath runs through the existing machinery for one member killing another:
+- The keepsake stays at the dead one's place.
+- The house tells it three different ways.
+- The killer goes back to the house by the road, as if from an errand.
+- The body stays face down at the edge of the water.
+
+The next time Tobia sits down, the camera finds Il Primo at the dark end of the table, smiling for three seconds.
+
+**Tested in the running game** (Playwright with software rendering, scripts in the session scratchpad). These all passed with no page errors:
+- First person unchanged when third person is off.
+- Third-person walking: the body sits at the player position with the rig's gait, the camera is 2.25 m behind at shoulder height, and it stays inside the room with his back to the east wall.
+- V switches back to first person.
+- The table: the composition, a cut to the speaker, and the over-the-shoulder conversation.
+- The close-up of the tapes, and the return to following.
+- Following Sergio from the table across the house.
+- Aurelio: headless at first, then whole once the skull is given.
+- The finger game played cleanly by an automated player pressing on the beats: Franco clean, Gabri cut (one stain left on the cloth), the knife offered, Tobia's hand whole, drink and implication recorded, and the journal entry written.
+- The finger game played badly on purpose, with a press inside a silence: the hand is cut and stays bandaged.
+- The canal with Tobia about 20 m away on the road: Walter and Ottavio, Ottavio dead, the journal saying he saw it, the house's retellings starting, and Il Primo's smile the next time Tobia sat down.
+- Sickness: he bends double and the stain stays on the floor.
+- Il Bianco: master gain fell from 0.70 to 0.0001 during a drop-out and came back; the hiss bed exists.
+
+The screenshots looked at during development include the table composition, the cut to the speaker, the follow shot, Aurelio, Franco's hand and the knife, Tobia's hand on the cloth, and the canal through the poplars.
+
+**Not built yet** (designed in ART_DIRECTION.md): the hospital journey, and the earplug sequence where Tobia is the only one without them. Third person does not yet cover driving, the bench, or cinematics (these stay first person). Other characters do not fade when they come between the camera and Tobia. There is no way yet to report what he saw at the canal. The finger game's hand pose uses the shared rig, so with some seat positions the hand rests a few centimetres off the cloth.
+
 ## Version 40 — every weapon in a hand, the room below, keeping to yourself, dying
 
 **Every weapon is seen.** After the whisper, each person takes out their own weapon and keeps it in their lap: Dario's rosary wound twice round his knuckles with the crucifix hanging below the fist, Sergio's belt doubled in his hand with the buckle swinging, Marta's burin, Ines's white cloth twisted into a rope, Livia's cushion, Franco's cleaver. Knives are fetched from the board as before. The view goes to the hands. Each of them holds the same thing when they come for Tobia.
