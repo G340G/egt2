@@ -729,7 +729,7 @@ export function createEmptying(G) {
     const loud = ['sergio', 'pino', 'franco', 'walter'].find(q => others.includes(q)) || others[0];
     const LD = loud ? X().nm(loud).toUpperCase() : 'SOMEBODY';
     const bottles = []; for (let i = 0; i < 6; i++) { const b = beerBottle(); b.position.set(T.top[0] - .25 + (i % 3) * .14, T.topY, T.top[1] + .9 + Math.floor(i / 3) * .14); b.visible = false; Z.add(b); bottles.push(b); }
-    const headOf = () => (n.headPivot || n.object).getWorldPosition(V()).add(V(0, n.headPivot ? .06 : 1.25, 0));
+    const headOf = () => n.object.getWorldPosition(V()).add(V(0, n.seated === false ? 1.6 : 1.15, 0));   // as the table intro frames them
     // seated, his rotation is not his facing: he faces the table. 'side' is where he turns to be sick, off the end of his chair
     const h0 = headOf(), face = V(T.top[0] - h0.x, 0, 0); if (face.lengthSq() < 1e-4) face.set(0, 0, 1); face.normalize();
     const yaw = Math.atan2(face.x, face.z), side = V(0, 0, h0.z > T.top[1] ? 1 : -1), spew = side.clone().multiplyScalar(.8).addScaledVector(face, -.35).normalize();
