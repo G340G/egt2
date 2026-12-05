@@ -46,12 +46,14 @@ Il Bianco is an album that does not exist. The house is organised around getting
 |---|---|
 | **The finger game** (dangerous game at the table, on a tape loop; act on the beat, keep still in the silence) | **Playable.** |
 | **Aurelio at the table** (a seated skeleton, his bowl kept full, the head returned by Dario) | **Built.** |
-| **The canal** (a killing witnessed through fog, Il Primo on the bridge, persistent aftermath) | **Playable.** |
+| **The canal** (a killing witnessed through fog, Il Primo on the bridge, persistent aftermath) | **Playable.** Since v43 what he saw can be told at the table, to Il Primo alone, or not at all, and each answer is kept. |
 | **Il Bianco** (sound bed, drop-outs, blank tapes) | **Built.** |
 | **The hospital journey** (a passenger in his car, the breathing that stops, what he says at the table) | **Playable** (v42). |
 | **The earplugs** (only Tobia without them; a fall into the void) | **Playable** (v42). |
 
 **The hospital journey (built in v42).** Somebody goes down at the house after the canal: Gabri if his cut was allowed to go bad, otherwise someone from the glass. Tobia chooses whether to carry them to his car or let the house put them to bed. The drive uses his own car and the road. The car is his to keep on the road (it wanders on the camber), the fog thickens, and past the end of the lane the road starts again. There is no music; the passenger's breathing is the only sound besides the engine, and it gets longer and then stops inside a drop-out. The camera holds on the passenger's face from the dashboard, on a long lens, a few times and once more at the end. He keeps driving until the player stops the car. The body stays in the passenger seat afterwards. At the table, what he says (the truth, "at the hospital", or nothing) is kept in `S.truths` like the canal.
+
+In v43 his own hands are on the wheel, lit by the dashboard, and the held shots alternate between the passenger's face and his hands.
 
 *Changed from the design:* the passenger's illness comes from the table (the wound, the glass) rather than from `PERIL.poison`, so the hospital follows from the rites. There is no mirror shot, because the car's mirrors are exterior.
 
