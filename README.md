@@ -44,6 +44,10 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 43.1 — Il Primo stops repeating "Come in."
+
+Walking into the farmhouse while Il Primo's "Come in. They have been waiting longer than you have." was still on screen made him say it again after every name at the table. Each scripted line put the line it cut off back in the queue. The table intro sends its next line slightly before the current one ends, so "Come in." was cut off again and re-queued after every name. Now an interrupted line comes back at most once, only if it was barely read, and only in the room where it was said. A remark made on the porch is never replayed indoors.
+
 ## Version 43 — saying what he saw, his hands on the wheel, a hand flat on the cloth
 
 These close three gaps left open in v41 and v42. Everything is in `js/emptying.js`.

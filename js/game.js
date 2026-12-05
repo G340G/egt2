@@ -2395,10 +2395,12 @@ function presentLine(render, text, action = null, prio = null) {
   if (prio === 1 && LINES.queue.filter(q => q.prio === 1).length >= 2) return;
   if (key) RECENT_LINES.set(key, now);
   if (prio === 3) { LINES.queue = LINES.queue.filter(q => q.prio !== 1); if (LINES.curPrio === 1 && !convoHeld()) LINES.until = 0; }
-  const item = { render, text, at: now, action, prio, key, sess };
+  const item = { render, text, at: now, action, prio, key, sess, zone: currentZone };
   // a scripted line does not wait behind anything lower: it takes the screen, and what it interrupted goes back in line after it
   if (prio === 4 && !action && now < LINES.until && LINES.curPrio < 4 && !convoHeld()) {
-    if (LINES.curItem && !LINES.curItem.action) LINES.queue.unshift(LINES.curItem);
+    // ...but only once, and only if it was barely read: otherwise every scripted line in a row would
+    // bring it back after itself (Il Primo's "Come in." returning after each name at the table).
+    const cur = LINES.curItem; if (cur && !cur.action && !cur.requeued && cur.zone === currentZone && now - (LINES.curAt || 0) < readMs(cur.text) * .5) { cur.requeued = true; LINES.queue.unshift(cur); }
     clearTimeout(LINES.timer); LINES.timer = null; LINES.until = 0;
   }
   if (now < LINES.until || convoHeld() || (LINES.queue.length && !(prio === 4 && !LINES.queue.some(q => q.prio >= 4)))) {
@@ -2407,16 +2409,16 @@ function presentLine(render, text, action = null, prio = null) {
     return;
   }
   if (action) { action(); LINES.until = now + 450; LINES.curPrio = 2; LINES.curSess = sess; clearTimeout(LINES.timer); LINES.timer = setTimeout(pumpLines, 450); return; }
-  render(); LINES.until = now + readMs(text); LINES.curPrio = prio; LINES.curSess = sess; LINES.curItem = item;
+  render(); LINES.until = now + readMs(text); LINES.curPrio = prio; LINES.curSess = sess; LINES.curItem = item; LINES.curAt = now;
   clearTimeout(LINES.timer); LINES.timer = setTimeout(pumpLines, readMs(text));
 }
 function pumpLines() {
   LINES.timer = null;
   if (convoHeld()) { LINES.timer = setTimeout(pumpLines, 300); return; }
   LINES.until = 0;
-  const tnow = performance.now(); LINES.queue = LINES.queue.filter(q => q.action || tnow - q.at < (q.prio === 1 ? 20000 : 90000));
+  const tnow = performance.now(); LINES.queue = LINES.queue.filter(q => q.action || (tnow - q.at < (q.prio === 1 ? 20000 : 90000) && (q.prio >= 4 || !q.zone || q.zone === currentZone)));   // a remark made on the porch is not said again at the table
   const next = LINES.queue.shift();
-  if (next) { LINES.curPrio = next.prio || 2; LINES.curSess = next.sess || 0; LINES.curItem = next; if (next.action) { next.action(); LINES.until = performance.now() + 450; LINES.timer = setTimeout(pumpLines, 450); } else { next.render(); LINES.until = performance.now() + readMs(next.text); LINES.timer = setTimeout(pumpLines, readMs(next.text)); } }
+  if (next) { LINES.curPrio = next.prio || 2; LINES.curSess = next.sess || 0; LINES.curItem = next; LINES.curAt = performance.now(); if (next.action) { next.action(); LINES.until = performance.now() + 450; LINES.timer = setTimeout(pumpLines, 450); } else { next.render(); LINES.until = performance.now() + readMs(next.text); LINES.timer = setTimeout(pumpLines, readMs(next.text)); } }
   else if (!dialogueOpen && (!storyScene || storyScene.type === 'hold')) $('subtitle-wrap').classList.remove('visible');
 }
 function queueAction(fn) { presentLine(null, '', fn); }
