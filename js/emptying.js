@@ -732,7 +732,7 @@ export function createEmptying(G) {
     const headOf = () => n.object.getWorldPosition(V()).add(V(0, n.seated === false ? 1.6 : 1.15, 0));   // as the table intro frames them
     // seated, his rotation is not his facing: he faces the table. 'side' is where he turns to be sick, off the end of his chair
     const h0 = headOf(), face = V(T.top[0] - h0.x, 0, 0); if (face.lengthSq() < 1e-4) face.set(0, 0, 1); face.normalize();
-    const yaw = Math.atan2(face.x, face.z), side = V(0, 0, h0.z > T.top[1] ? 1 : -1), spew = side.clone().multiplyScalar(.8).addScaledVector(face, -.35).normalize();
+    const yaw = Math.atan2(face.x, face.z), side = V(0, 0, h0.z > T.top[1] ? 1 : -1), spew = face.clone().multiplyScalar(-.85).addScaledVector(side, .25).normalize();   // away from the table, behind his chair
     const save = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov };
     let drink = null, drops = [], puddle = null;
     const shotAt = (pos, look, fov) => { cam.position.copy(pos).sub(anchor.position); M4.lookAt(pos, look, UP); cam.quaternion.setFromRotationMatrix(M4); if (Math.abs(cam.fov - fov) > .1) { cam.fov = fov; cam.updateProjectionMatrix(); } };
@@ -769,7 +769,7 @@ export function createEmptying(G) {
       if (t < 4) shotAt(hd.clone().addScaledVector(face, .95).add(V(0, .02, 0)), hd, 34);
       else if (t < 11.4) shotAt(V(T.top[0], 1.95, T.top[1] + 3.3), c, 52);
       else if (t < 15.4) shotAt(hd.clone().addScaledVector(face, 1.1).add(V(.25, .12, 0)), hd.clone().add(V(0, -.05, 0)), 38);
-      else if (t < 20.5) { const fl = hd.clone().addScaledVector(spew, .7).setY(.05); shotAt(hd.clone().addScaledVector(spew, 1.5).addScaledVector(face, 1.1).setY(1.25), fl.lerp(hd, .45), 50); }
+      else if (t < 20.5) { const fl = hd.clone().addScaledVector(spew, .7).setY(.05); shotAt(hd.clone().addScaledVector(face, -1.7).addScaledVector(side, 1.2).setY(1.55), fl.lerp(hd, .4), 52); }
       else shotAt(V(T.top[0] - 1.6, 1.7, T.top[1] + 2.2), c, 50);
       if (t > 25) {
         cam.position.copy(save.p); cam.quaternion.copy(save.q); cam.fov = save.fov; cam.updateProjectionMatrix();
