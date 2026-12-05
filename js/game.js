@@ -1793,7 +1793,7 @@ function buildDarkroom(){
   z.ambient.intensity=.13;z.moon.intensity=.07;
   // v45: never quite black. A grey that comes from nowhere in particular (a grating, a crack under the far door)
   // is enough to see the floor, the furniture and the walls; the lantern is still the only real light.
-  [[-6,3.6,-6],[6,3.6,4],[0,3.6,-2]].forEach(([x,y,zz])=>{const l=new THREE.PointLight(0x9aaab4,.9,11,1.6);l.position.set(x,y,zz);z.group.add(l);});
+  [[-6,3.6,-6],[6,3.6,4],[0,3.6,-2]].forEach(([x,y,zz])=>{const l=new THREE.PointLight(0x9aaab4,7,15,1.15);l.position.set(x,y,zz);z.group.add(l);});
   const floorMat=mat(0x171714,.98,{map:TEX.concrete,bumpScale:.16});addBox(z.group,0,-.14,0,20,.28,24,floorMat);
   const wallMat=mat(0x262723,1,{map:TEX.plaster,bumpScale:.17});
   addBox(z.group,-10,2,0,.32,4,24,wallMat);addBox(z.group,10,2,0,.32,4,24,wallMat);

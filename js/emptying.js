@@ -79,6 +79,7 @@ export function createEmptying(G) {
     return best;
   }
   function pickMode() {
+    if (RITE.game?.phase === 'beer') return 'fp';   // the cutscene holds its own camera
     if (RITE.game?.phase === 'play' || RITE.game?.shot) return 'game';
     if (RITE.plugs && ['fall', 'void', 'wake'].includes(RITE.plugs.phase)) return 'fp';   // the fall and the white are lived from inside
     if (!TP.on) return 'fp';
@@ -665,7 +666,7 @@ export function createEmptying(G) {
   function bandageOn(n) {
     const wr = n?.rig?.arms?.[1]?.wr; if (!wr || n._bandage) return;
     const b = new THREE.Group();
-    b.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(.044, .048, .07, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xd8d0bb, roughness: 1, side: THREE.DoubleSide })), { position: V(0, -.06, 0) }));
+    { const wrap = new THREE.Mesh(new THREE.CylinderGeometry(.044, .048, .07, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xd8d0bb, roughness: 1, side: THREE.DoubleSide })); wrap.position.set(0, -.06, 0); b.add(wrap); }
     const seep = new THREE.Mesh(new THREE.SphereGeometry(.026, 8, 6), new THREE.MeshStandardMaterial({ color: 0x5a1009, roughness: .6 })); seep.scale.set(1, .7, .35); seep.position.set(0, -.065, .042); b.add(seep);
     wr.add(b); n._bandage = b;
   }
