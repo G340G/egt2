@@ -1,4 +1,4 @@
-# EPISTASSI — Art direction (v41)
+# EPISTASSI — Art direction (v41–v42)
 
 **The question for every scene: what is being emptied here, and what remains afterwards?**
 
@@ -13,7 +13,7 @@ Il Bianco is an album that does not exist. The house is organised around getting
 | Epistaxis as a perception change (wood toward skin), blood splat, wounds | Keep. It is first-person and subjective, and stays so. | Blood now also **stays on Tobia** (shirt, bandage) and is visible in third person. |
 | Skull from the willow, Dario's kiss (v34) | Keep. | The head now has a body waiting for it: Aurelio, seated at the table. Dario completes him. |
 | `BIANCO` lines in `people.js` (each member's private reading) | Keep, they already contradict each other. | Given a sound and objects: tape hiss, the four-note fragment that stops on a fifth note made of breath, blank tapes with labels in several hands. |
-| Il Primo puts in earplugs (farmhouse, `setEarplugs(first)`) | **Contradicts** the brief (he explains himself with the gesture). | Not shown in the slice. The earplug set-piece is designed below, not yet built. |
+| Il Primo puts in earplugs (farmhouse, `setEarplugs(first)`) | **Contradicts** the brief (he explains himself with the gesture). | Not shown as a gesture. In v42 the earplugs are a set-piece instead: everyone already has them in when Tobia looks (see below). |
 | Random "THE RECORDING IS NOT BEHIND YOUR EYES" over-shoulder pull (`updateCameraDirector`) | **Contradicts**: an arbitrary effect. | Disabled in third person; authored framings replace it. |
 | Stalker / chaser leftovers (`updatePresenceOld`, `makeStalker`) | Already dormant. | Not touched. |
 | First-person death fall (v40) | Keep. Subjective by design. | Stays first person even in third-person mode. |
@@ -42,18 +42,22 @@ Il Bianco is an album that does not exist. The house is organised around getting
 
 ## 4. Signature set-pieces
 
-| Set-piece | Status in v41 |
+| Set-piece | Status |
 |---|---|
 | **The finger game** (dangerous game at the table, on a tape loop; act on the beat, keep still in the silence) | **Playable.** |
 | **Aurelio at the table** (a seated skeleton, his bowl kept full, the head returned by Dario) | **Built.** |
 | **The canal** (a killing witnessed through fog, Il Primo on the bridge, persistent aftermath) | **Playable.** |
 | **Il Bianco** (sound bed, drop-outs, blank tapes) | **Built.** |
-| **The hospital journey** | Designed below, not built. |
-| **The earplugs** (only Tobia without them; a fall into the void) | Designed below, not built. |
+| **The hospital journey** (a passenger in his car, the breathing that stops, what he says at the table) | **Playable** (v42). |
+| **The earplugs** (only Tobia without them; a fall into the void) | **Playable** (v42). |
 
-**The hospital journey.** Built on the existing `startDrive` car rig and the road. Reuses the poisoning state (`PERIL.poison`) as the passenger's illness. The camera holds on the wheel, the dashboard glow and the passenger's mouth in the mirror. The fog density rises with every kilometre. The passenger's breathing is the only sound, and it stops. Tobia keeps driving until the player stops the car. At the house, what he says (or does not say) feeds `S.truths` like the canal does.
+**The hospital journey (built in v42).** Somebody goes down at the house after the canal: Gabri if his cut was allowed to go bad, otherwise someone from the glass. Tobia chooses whether to carry them to his car or let the house put them to bed. The drive uses his own car and the road. The car is his to keep on the road (it wanders on the camber), the fog thickens, and past the end of the lane the road starts again. There is no music; the passenger's breathing is the only sound besides the engine, and it gets longer and then stops inside a drop-out. The camera holds on the passenger's face from the dashboard, on a long lens, a few times and once more at the end. He keeps driving until the player stops the car. The body stays in the passenger seat afterwards. At the table, what he says (the truth, "at the hospital", or nothing) is kept in `S.truths` like the canal.
 
-**The earplugs.** At the vigil, everyone around the table is already wearing earplugs. Tobia notices them one by one, as the attention camera passes over ears. The Il Bianco bed rises and the drop-outs lengthen. He gets up, the cellar hatch is open, and he goes down into the dark room. The fall is the existing hatch transition, slowed and kept in first person, into `darkroom`.
+*Changed from the design:* the passenger's illness comes from the table (the wound, the glass) rather than from `PERIL.poison`, so the hospital follows from the rites. There is no mirror shot, because the car's mirrors are exterior.
+
+**The earplugs (built in v42).** Everyone already has orange foam in their ears when Tobia looks. The attention camera passes over ears, three of them and then Il Primo's. Nobody hears him: speaking to anyone gets the look you give a radio with the sound down. The front door is held from outside. The hiss rises and the drop-outs lengthen to four and a half seconds. They stand and come close on the far side from the cellar hatch, which opens on its own. The fall is first person and slow, into black and silence. It lands not in the dark room but in **white**: no horizon, and a long table of thirteen empty chairs with his place laid, which recedes as he walks to it. He wakes on the cellar floor with a nosebleed and a tone in his ears, and the journal keeps two memories that cannot both be true.
+
+*Changed from the design:* he lands in the white instead of the dark room, because the dark room already has its own events (the intruder, the six records), and Il Bianco is described by the house as white. If he never goes to the hatch, after two minutes he is falling anyway, and remembers it differently.
 
 ## 5. Third person: what was built and why
 
