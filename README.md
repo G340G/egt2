@@ -81,6 +81,8 @@ Two more set-pieces from **[ART_DIRECTION.md](ART_DIRECTION.md)** are now built 
   - The body stayed in the seat, the car's prompt became "[ E ] GABRI", and the journal entry was written.
   - At the table the three answers were offered, and the lie was kept.
 - **Hospital, let sleep:** Gabri was carried upstairs, counted among the dead, and remembered as what Tobia allowed.
+- **Hospital, walked away:** stepping away from the choice counts as leaving him, and is remembered as "You stood there … and said nothing."
+- **v41 regression** (first person, third-person walking, the table, the close-up) still passes.
 - **Earplugs:**
   - The vigil started by itself, with 12 of 12 present wearing plugs.
   - Two ear shots were captured.
