@@ -44,6 +44,68 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 42 — the hospital journey, the earplugs, and people out of the camera's way
+
+Two more set-pieces from **[ART_DIRECTION.md](ART_DIRECTION.md)** are now built and playable, in `js/emptying.js`. In third person, people now fade out when they block the camera.
+
+**People between the camera and Tobia fade.** In third person, anyone standing between the lens and Tobia fades to a ghost, about a fifth of their opacity, over a fraction of a second. They come back when they step out of the line. The person he is talking to, and whoever is speaking at the table, never fade. Their materials are restored after every frame.
+
+**The hospital journey.** About fifty seconds after the canal, at the house, somebody goes down.
+- **Who** follows from the table. If Gabri cut himself in the finger game and Tobia didn't stop him, it is Gabri, whose hand has gone bad. Otherwise it is the first one alive of Ottavio, Pino, Livia and the rest, from the glass.
+- **The choice.** Tobia is asked: carry them out to the car, or do what the house says and let them sleep.
+- **Let them sleep:** Walter and Franco carry them upstairs and they are not seen again. The bowl is filled the next day anyway. The house remembers what Tobia allowed.
+- **Carry them out:** a cut to black, and Tobia is in his own car on the road with the passenger slumped in the seat beside him, head on the glass. If the rotor arm was taken earlier, Pino puts it back in his hand without looking at him.
+- **The drive.** W drives, S brakes and stops, and A/D keep the car on the road. E looks across at the passenger. The car wanders on the camber, so the driver has to correct it; leaving the asphalt rumbles and slows the car. The fog thickens with distance. Past the end of the lane the road is the start of the lane again, with a short drop-out at each loop. There is no music, only the engine and the passenger's breathing.
+- **The death.** The breaths come further apart. Four times the picture cuts to a held shot of the passenger's face from the dashboard, on a long lens. Around seventy seconds in, the breathing stops inside a long drop-out, and the camera holds on the face as the head drops. Space skips to this point.
+- **After.** He keeps driving, and it ends only when the player stops the car. The car is left by the farmhouse with the body still in the passenger seat; the car's prompt becomes the passenger's name, and Tobia will not get in. The journal entry begins "There is no hospital on this road".
+- **At the table** the next time he comes in, nobody asks. Tobia can say they died in his car, say they are at the hospital (a lie that someone goes out to the car to check), or say nothing. Each answer is kept among the house's record of what Tobia said and did, and changes how people feel about him.
+
+**The earplugs.** About a minute after the hospital, at the house, with at least four people there, every person in the house has orange foam in their ears, Il Primo included. It has already happened when Tobia looks.
+- **The ears.** The camera finds the ears one at a time: three of the nearest, then Il Primo's.
+- **Nobody hears him.** Speaking to anyone gets "(… watches your mouth move. He does not hear you. There is orange foam in his ear.)". The front door gives a centimetre and stops, because somebody is leaning on it from outside.
+- **The silences.** The hiss gets louder and the drop-outs get longer, up to four and a half seconds.
+- **The hatch.** They get up and come close, standing on the far side of him from the cellar hatch, and the hatch swings open on its own, whether or not he has found the clues.
+- **The fall.** Going to the hatch drops him through it in first person, slowly, into black and silence. If he doesn't go, after two minutes he is simply falling, and his memory of it is different.
+- **The white.** He lands somewhere white with no horizon. A long white table with thirteen chairs stands in the distance, his place pulled out with a plate and two orange earplugs on it. Walking toward it does not bring it closer. The four notes play, and the fifth is breath.
+- **Waking.** He wakes on the cellar floor with a nosebleed and a high tone in his ears, and gets up slowly. The earplugs are gone from everyone. The journal records two memories that cannot both be true: "I went down the hatch on my own. I remember choosing it. I also remember a hand, flat, between my shoulder blades."
+
+**Tested in the running game** (Playwright with software rendering, scripts in the session scratchpad). These all passed with no page errors:
+- **Occlusion:** Ines placed between the camera and Tobia faded to 0.18 opacity, and came back fully (opacity 1) after moving aside.
+- **Hospital, carried out:**
+  - Gabri goes down, and the two choices are offered.
+  - Tobia and Gabri are in the car on the road.
+  - Holding W reached 7.9 m/s. Left alone the car drifted off the lane line, and D brought it back.
+  - The dashboard close-up was taken with a 30° lens.
+  - The breathing stopped, and he was still driving afterwards.
+  - Holding S stopped the car and ended the journey.
+  - The body stayed in the seat, the car's prompt became "[ E ] GABRI", and the journal entry was written.
+  - At the table the three answers were offered, and the lie was kept.
+- **Hospital, let sleep:** Gabri was carried upstairs, counted among the dead, and remembered as what Tobia allowed.
+- **Hospital, walked away:** stepping away from the choice counts as leaving him, and is remembered as "You stood there … and said nothing."
+- **v41 regression** (first person, third-person walking, the table, the close-up) still passes.
+- **Earplugs:**
+  - The vigil started by itself, with 12 of 12 present wearing plugs.
+  - Two ear shots were captured.
+  - Ines did not hear him, and the front door was held from outside.
+  - The hatch swung open and they closed in.
+  - The fall was first person, into the white.
+  - Walking toward the table moved it away (it stayed at least 14 m off).
+  - He woke in the cellar and got up, with no earplugs left on anyone.
+  - The journal entry with the two memories was written.
+
+The screenshots looked at during development include a ghosted figure in front of Tobia, Gabri on the floor with the choice, the windscreen with the steering wheel and fog, the dashboard close-up of Gabri's face before and after, Ines's ear with the orange plug, the house standing, and the white with the far table.
+
+Fixed along the way:
+- Gabri is "he" in the character notes, but some v41 finger-game text said "her"; it now says "he".
+- The car's thermos on the passenger seat is hidden when someone sits there.
+- Tobia's sickness bend no longer lets the head drift past its target.
+
+**Not built yet.**
+- Third person still does not cover the drive, the bench or cinematics; those stay first person by design.
+- Tobia's own hands are not on the wheel in the close-ups; the windscreen view shows the car's wheel only.
+- The driving has only been played by a script here. How it feels with a real keyboard and frame rate has not been tried.
+- Game time in the software renderer runs at roughly 5 to 30 % of real time, so a few test waits were shortened by setting the scene clock forward (marked in the script). The game code has no test-only branches.
+
 ## Version 41 — rites of emptying, Aurelio at the table, the canal, and a third-person prototype
 
 The artistic reorientation is written up in **[ART_DIRECTION.md](ART_DIRECTION.md)**. It covers the thesis, the audit of what already served it, the sources and how each one was used, and the status of every set-piece. Everything new is in `js/emptying.js`, hooked into `game.js` the same way the society module is.
@@ -74,7 +136,7 @@ The torch moves to his hand. Whatever he carries (the skull) moves into his hand
 
 **The finger game.** About two and a half minutes after the first night, if Tobia is near the table with at least four people there, Dario puts a tape recorder on the cloth.
 - **Franco** plays first: the knife between his fingers on every beat of the tape, never in the silences.
-- **Gabri** drinks, plays, and deliberately keeps going into a silence. Tobia can walk over and take her wrist (E), or let it happen. If he doesn't, she bleeds on the cloth, smiles, and Marta draws it.
+- **Gabri** drinks, plays, and deliberately keeps going into a silence. Tobia can walk over and take his wrist (E), or let it happen. If he doesn't, Gabri bleeds on the cloth, smiles, and Marta draws it.
 - **Then the knife is laid at Tobia's place.** Walking away from the table, or waiting, is a refusal, and the faithful hold it against him. Playing means drinking first (sickness follows), then laying his hand flat on the cloth, in first person, and pressing Space or E on each beat.
   - A press in a silence, or off the tape, puts the knife into his hand. The wound and bandage stay.
   - Three missed beats means he has faltered.
@@ -114,7 +176,7 @@ The next time Tobia sits down, the camera finds Il Primo at the dark end of the 
 
 The screenshots looked at during development include the table composition, the cut to the speaker, the follow shot, Aurelio, Franco's hand and the knife, Tobia's hand on the cloth, and the canal through the poplars.
 
-**Not built yet** (designed in ART_DIRECTION.md): the hospital journey, and the earplug sequence where Tobia is the only one without them. Third person does not yet cover driving, the bench, or cinematics (these stay first person). Other characters do not fade when they come between the camera and Tobia. There is no way yet to report what he saw at the canal. The finger game's hand pose uses the shared rig, so with some seat positions the hand rests a few centimetres off the cloth.
+**Not built in v41** (built in v42, above): the hospital journey, the earplug sequence, and fading people who block the camera. Still missing: third person does not cover driving, the bench, or cinematics (these stay first person). There is no way yet to report what he saw at the canal. The finger game's hand pose uses the shared rig, so with some seat positions the hand rests a few centimetres off the cloth.
 
 ## Version 40 — every weapon in a hand, the room below, keeping to yourself, dying
 
