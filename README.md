@@ -44,6 +44,14 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 45 — the house's missions are required; the knife is Tobia's; the dark room is grey, not black
+
+- **The missions are required.** The record in the cellar will not turn until each of the house's missions has happened: the knife and the tape, the canal, the drive to the hospital (and what Tobia says after it), and the earplugs. Asking for the record early refuses, names the next mission in the toast and the objective line, and brings that mission closer. A mission that can no longer happen, because fewer than four people are left in the house, is passed instead of waited for.
+- **The knife game is a mission you play.** After Franco and Gabri, it is Tobia's knife and somebody else's hand: the one who played first, or whoever will. The blade sweeps back and forth over the spread fingers and gets faster after every stab. SPACE or E brings it down. Between two fingers scores a point (a strip at the bottom of the screen shows the fingers and the blade). Past the hand, into the cloth, scores nothing. On a finger is a wound. You can also just stop, and the house remembers that too.
+  - **A wound** ends the game. The member bleeds, swears, and holds it against Tobia: a grievance, a note in what the house says about him, a truth for the ending ledger. He wears a bandage on that hand for the rest of the game. When Tobia comes close he hides it, or says so ("The ring finger. I can't close it.").
+  - **Eight points wins.** The loser pays with beer, the house way, in a cutscene of about 25 seconds: he swears at Tobia, the crate comes out, the table chants GIÙ! GIÙ!, he drinks three bottles, and it all comes back up onto the floor in a stream of beer and foam. More swearing, Dario's disapproval, and a number in Il Primo's ledger. The puddle and the bottles stay.
+- **The dark room is faintly lit.** A cold grey from nowhere in particular (three weak lights near the ceiling, a lighter fog, more ambient light) shows the floor, the furniture and the walls. The intruder's lantern is still the only real light.
+
 ## Version 44 — third person by default; the room under the cellar, by ear and by lantern
 
 - **Third person is the default view.** V (or the VIEW button) still switches, and a player who chose first person keeps it.
