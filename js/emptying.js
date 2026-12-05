@@ -682,7 +682,7 @@ export function createEmptying(G) {
     let el = document.getElementById('knife-hud');
     if (!el && on) {
       el = document.createElement('div'); el.id = 'knife-hud';
-      el.style.cssText = 'position:fixed;left:50%;bottom:17%;transform:translateX(-50%);width:min(320px,86vw);padding:8px 10px 6px;background:rgba(6,5,4,.62);border:1px solid rgba(220,200,170,.22);font:11px/1.3 "IBM Plex Mono",monospace;color:#d8cdb8;letter-spacing:.08em;z-index:40;pointer-events:none;text-align:center';
+      el.style.cssText = 'position:fixed;left:50%;top:15%;transform:translateX(-50%);width:min(320px,86vw);padding:8px 10px 6px;background:rgba(6,5,4,.62);border:1px solid rgba(220,200,170,.22);font:11px/1.3 "IBM Plex Mono",monospace;color:#d8cdb8;letter-spacing:.08em;z-index:40;pointer-events:none;text-align:center';
       el.innerHTML = '<div style="position:relative;height:34px;margin-bottom:6px" class="kb"></div><div class="kt"></div>';
       const bar = el.querySelector('.kb');
       KNIFE.fingers.forEach(o => { const f = document.createElement('div'); f.style.cssText = `position:absolute;top:4px;height:26px;width:11%;left:${(o + .075) / .15 * 100}%;transform:translateX(-50%);background:#8a6a55;border-radius:5px 5px 2px 2px`; bar.appendChild(f); });
@@ -729,7 +729,9 @@ export function createEmptying(G) {
     const LD = loud ? X().nm(loud).toUpperCase() : 'SOMEBODY';
     const bottles = []; for (let i = 0; i < 6; i++) { const b = beerBottle(); b.position.set(T.top[0] - .25 + (i % 3) * .14, T.topY, T.top[1] + .9 + Math.floor(i / 3) * .14); b.visible = false; Z.add(b); bottles.push(b); }
     const headOf = () => (n.headPivot || n.object).getWorldPosition(V()).add(V(0, n.headPivot ? .06 : 1.25, 0));
-    const yaw = n.object.rotation.y, face = V(Math.sin(yaw), 0, Math.cos(yaw));
+    // seated, his rotation is not his facing: he faces the table. 'side' is where he turns to be sick, off the end of his chair
+    const h0 = headOf(), face = V(T.top[0] - h0.x, 0, 0); if (face.lengthSq() < 1e-4) face.set(0, 0, 1); face.normalize();
+    const yaw = Math.atan2(face.x, face.z), side = V(0, 0, h0.z > T.top[1] ? 1 : -1), spew = side.clone().multiplyScalar(.8).addScaledVector(face, -.35).normalize();
     const save = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov };
     let drink = null, drops = [], puddle = null;
     const shotAt = (pos, look, fov) => { cam.position.copy(pos).sub(anchor.position); M4.lookAt(pos, look, UP); cam.quaternion.setFromRotationMatrix(M4); if (Math.abs(cam.fov - fov) > .1) { cam.fov = fov; cam.updateProjectionMatrix(); } };
@@ -755,9 +757,9 @@ export function createEmptying(G) {
       if (t > 15.4 && drink && !s.down) { s.down = true; drink.position.set(c.x + .05, T.topY, c.z + .4); drink.rotation.set(0, 0, 1.57); drink.position.y = T.topY + .032; }
       // and it comes back: a stream of beer and foam to the floor, and a puddle that stays
       if (t > 15.4 && t < 17.6) {
-        if (!s.retch) { s.retch = true; [0, .5, 1.1].forEach(d => later(d, () => { A?.mechanicalNoise(.5, 260, .7, .18, 0); A?.mechanicalTone(140, 70, .45, 'sawtooth', .03, 0); })); n.forceEmo = { disgust: .9, sad: .3 }; }
+        if (!s.retch) { s.retch = true; [0, .5, 1.1].forEach(d => later(d, () => { A?.mechanicalNoise(.5, 260, .7, .18, 0); A?.mechanicalTone(140, 70, .45, 'sawtooth', .03, 0); })); n.forceEmo = { disgust: .9, sad: .3 }; n.lookAt = hd.clone().addScaledVector(spew, .8).setY(.1); n.stareUntil = G.elapsed?.() + 6; }
         for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.012 + Math.random() * .01, 5, 4), new THREE.MeshStandardMaterial({ color: Math.random() < .35 ? 0xe8e0c4 : 0xc8962c, roughness: .3, transparent: true, opacity: .85 }));
-          d.position.copy(hd).addScaledVector(face, .1).add(V(0, -.1, 0)); d.userData.v = face.clone().multiplyScalar(.9 + Math.random() * .5).add(V((Math.random() - .5) * .3, .2, (Math.random() - .5) * .3)); Z.add(d); drops.push(d); }
+          d.position.copy(hd).addScaledVector(spew, .12).add(V(0, -.1, 0)); d.userData.v = spew.clone().multiplyScalar(.9 + Math.random() * .5).add(V((Math.random() - .5) * .3, .2, (Math.random() - .5) * .3)); Z.add(d); drops.push(d); }
       }
       for (const d of drops) { if (d.position.y <= .01) continue; d.userData.v.y -= 9.8 * dt; d.position.addScaledVector(d.userData.v, dt); if (d.position.y <= .01) { d.position.y = .01; d.scale.set(1.6, .2, 1.6);
         if (!puddle) { puddle = new THREE.Mesh(new THREE.CircleGeometry(.36, 18), new THREE.MeshStandardMaterial({ map: splashTex('beer'), transparent: true, roughness: .2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); puddle.rotation.x = -Math.PI / 2; puddle.position.set(d.position.x, .012, d.position.z); puddle.scale.set(1.3, .9, 1); Z.add(puddle); } } }
@@ -766,14 +768,14 @@ export function createEmptying(G) {
       if (t < 4) shotAt(hd.clone().addScaledVector(face, .95).add(V(0, .02, 0)), hd, 34);
       else if (t < 11.4) shotAt(V(T.top[0], 1.95, T.top[1] + 3.3), c, 52);
       else if (t < 15.4) shotAt(hd.clone().addScaledVector(face, 1.1).add(V(.25, .12, 0)), hd.clone().add(V(0, -.05, 0)), 38);
-      else if (t < 20.5) { const fl = hd.clone().addScaledVector(face, .55).setY(.05); shotAt(hd.clone().addScaledVector(face, 1.9).add(V(.6, .2, 0)), fl.lerp(hd, .45), 44); }
+      else if (t < 20.5) { const fl = hd.clone().addScaledVector(spew, .7).setY(.05); shotAt(hd.clone().addScaledVector(spew, 1.5).addScaledVector(face, 1.1).setY(1.25), fl.lerp(hd, .45), 50); }
       else shotAt(V(T.top[0] - 1.6, 1.7, T.top[1] + 2.2), c, 50);
       if (t > 25) {
         cam.position.copy(save.p); cam.quaternion.copy(save.q); cam.fov = save.fov; cam.updateProjectionMatrix();
         drops.forEach(d => { if (d.position.y > .02) d.parent?.remove(d); });
         G.endStory(); G.resetLook?.(); G.block(false); TP.snap = true;
         RITE.gameDone = 'clean'; RITE.won = true; RITE.gameDoneAt = now(); RITE.game = null; g.reel.userData.lamp.material.color.setHex(0x401008);
-        n.forceEmo = null;
+        n.forceEmo = null; n.lookAt = null;
         X().affect(k, { g: .4 }, `${X().nm(k)} lost to you at the knife and drank for it in front of everyone.`); ['franco', 'walter', 'pino', 'sergio'].filter(q => q !== k).forEach(q => X().affect(q, { t: .5 }));
         X().affect('dario', { g: .2 }); X().truths().push(`Tobia won the knife game on ${X().nm(k)}'s hand: eight, clean. ${X().nm(k)} drank the beer and brought it back up on the floor.`);
         G.journal({ id: 'finger-game', title: 'The knife and the tape', description: `Eight, between his fingers, and not one on them. Then the beer, the shouting, ${X().nm(k)} sick on the floor and swearing at all of us. For an hour it was only a stupid evening in a farmhouse. I keep wanting it to have been only that.`, kind: 'witness account', zone: 'home' });
@@ -1337,7 +1339,7 @@ export function createEmptying(G) {
     renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept,
     get third() { return TP.on; }, get busy() { return !!(RITE.game && RITE.game.phase !== 'offer' && RITE.game.phase !== 'gabri'); }, get mode() { return TP.mode; },
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
-    _start: startGame, _canal: (live = true) => startCanal(live), _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _audio: () => G.audio(), _occ: () => occ,
+    _start: startGame, _canal: (live = true) => startCanal(live), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
     _now: () => now(), _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
   };
