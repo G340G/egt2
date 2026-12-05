@@ -2254,8 +2254,32 @@ export function createSociety(G) {
   const DR = { hatch: [0, 10.9], path: [[-3.1, 6.2], [-3.1, -5.6], [-1.8, -7.45]], back: [[-3.1, -5.6], [-3.1, 6.2], [0, 10.9]] };
   function darkFinds() { return ['dark-heater', 'dark-earplugs', 'dark-book', 'dark-reel', 'dark-report', 'dark-script'].filter(f => G.flags.has(f)).length; }
   function intruderWho() { return ['walter', 'dario', 'marta', 'franco'].filter(k => alive(k) && !live(k)).sort((a, b) => weightOf(b) - weightOf(a) + (b === 'walter' ? .5 : 0) - (a === 'walter' ? .5 : 0))[0] || null; }
+  // v44: from difficulty 1 up, while somebody is down there only footsteps are heard, his and Tobia's; his grow
+  // louder the closer he is, and come from his side. At difficulty 0 being found is not the end.
+  const stepVol = (d) => .1 + 1.6 * Math.pow(1 - Math.min(d, 16) / 16, 1.7);
+  function stepFrom(x, z, surface, i) {
+    const p = playerPos(), d = Math.hypot(x - p.x, z - p.z), cam = G.camera.getWorldDirection(new THREE.Vector3());
+    const rx = (x - p.x) / (d || 1), rz = (z - p.z) / (d || 1), side = cam.x * rz - cam.z * rx;   // + when he is to the right
+    G.audio()?.footstep?.(surface, false, i, stepVol(d), Math.max(-.85, Math.min(.85, -side * .9)));
+  }
+  function intruderSteps(I, n) {
+    const o = n.object.position; if (!I.stepAt) { I.stepAt = o.clone(); I.stepN = 0; return; }
+    if (Math.hypot(o.x - I.stepAt.x, o.z - I.stepAt.z) > (I.phase === 'rush' ? .8 : .62)) { I.stepAt.copy(o); stepFrom(o.x, o.z, 'concrete', I.stepN++); }
+  }
+  function lanternBeam() {
+    // a cone of lit fog in front of the lantern, so the light can be followed across the room
+    const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(.35, '#777'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
+    const tex = new THREE.CanvasTexture(c), beam = new THREE.Group();
+    [[1.25, .2], [.62, .3]].forEach(([r, op]) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, 5.2, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xffbf73, alphaMap: tex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      m.rotation.x = -Math.PI / 2; m.position.z = 2.6; beam.add(m); });
+    beam.rotation.x = .2;   // aimed a little at the floor
+    const spot = new THREE.SpotLight(0xffb066, 26, 13, .42, .5, 1.3); spot.position.set(0, 0, 0); spot.target.position.set(0, -1.1, 5); beam.add(spot); beam.add(spot.target);
+    return beam;
+  }
   function intruderTick(dt) {
     const I = R.intruder;
+    G.audio()?.isolate?.(!!(I && I.iso && G.zone() === 'darkroom' && I.phase !== 'spared'));
     if (!I) {
       if (G.zone() !== 'darkroom' || has('intruder-done') || G.flags.has('darkroom-cleared') || darkFinds() < 2 || !G.canAct() || S.ui || G.linesBusy()) { R.darkQuiet = 0; return; }
       R.darkQuiet = (R.darkQuiet || 0) + dt; if (R.darkQuiet < 4) return;   // a moment of quiet first, so the hatch is heard
@@ -2268,15 +2292,16 @@ export function createSociety(G) {
     I.t += dt;
     const n = npcOf(I.k); if (!n || !alive(I.k)) { endIntruder(false); return; }
     if (I.phase === 'hatch') {
-      if (I.t > 1.2 && !I.step) { I.step = true; for (let i = 0; i < 9; i++) setTimeout(() => G.audio()?.footstep?.('wood', false, i), 380 * i); }
+      if (I.t > 1.2 && !I.step) { I.step = true; I.iso = G.difficulty() > 0; for (let i = 0; i < 9; i++) setTimeout(() => stepFrom(DR.hatch[0], DR.hatch[1] + 1.4 - i * .16, 'wood', i), 380 * i); }
       if (I.t > 4.2) {
         sendTo(I.k, 'darkroom', DR.hatch[0], DR.hatch[1], Math.PI); n.walkSpeed = .7;
-        if (!I.lamp) { const L = new THREE.Group(); const glass = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc78a })); L.add(glass); const pl = new THREE.PointLight(0xffb066, 7, 7, 2); L.add(pl); L.position.set(.26, 1.02, .28); n.object.add(L); I.lamp = L; I.pl = pl; }
+        if (!I.lamp) { const L = new THREE.Group(); const glass = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc78a })); L.add(glass); const pl = new THREE.PointLight(0xffb066, 7, 7, 2); L.add(pl); L.position.set(.26, 1.02, .28); L.add(lanternBeam()); n.object.add(L); I.lamp = L; I.pl = pl; }
         I.phase = 'walk'; I.t = 0; walkTo(I.k, DR.path, () => { I.phase = 'errand'; I.t = 0; n.object.rotation.y = Math.PI; });
       }
       return;
     }
     if (I.pl) I.pl.intensity = 6.4 + Math.sin(I.t * 13) * .25 + Math.sin(I.t * 5.3) * .3;
+    if (n.walking || I.phase === 'rush') intruderSteps(I, n);
     if ((I.phase === 'walk' || I.phase === 'errand' || I.phase === 'leave') && G.zone() === 'darkroom') {
       // does the light find him?
       const o = n.object.getWorldPosition(new THREE.Vector3()), p = playerPos(), dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz) || .01;
@@ -2299,6 +2324,13 @@ export function createSociety(G) {
   const k0 = (I) => I.k;
   function found(I, n) {
     // v40: caught down there, there is no conversation. The lantern goes down on the floor and they come.
+    if (G.difficulty() === 0) {
+      // At the gentlest difficulty the light finds him and that is all: a long look, and they go back up.
+      I.found = true; I.phase = 'spared'; R.moves = R.moves.filter(m => m.k !== I.k); n.walking = false; n.lookAt = G.camera.getWorldPosition(new THREE.Vector3());
+      G.line(`(The lantern finds you. ${nm(I.k)} looks at you for a long time, and says nothing. Then the light lowers, and turns back to the steps.)`);
+      later(3.5, () => { if (R.intruder !== I) return; n.lookAt = null; walkTo(I.k, DR.back, () => endIntruder(true)); });
+      return;
+    }
     I.found = true; I.phase = 'rush'; R.moves = R.moves.filter(m => m.k !== I.k); n.walking = false;
     const k = I.k, p = playerPos(); n.lookAt = G.camera.getWorldPosition(new THREE.Vector3()); n.stareUntil = G.elapsed() + 30; n.forceEmo = { anger: .8, contempt: .4 };
     if (I.lamp) { const w = I.lamp.getWorldPosition(new THREE.Vector3()); I.lamp.parent?.remove(I.lamp); zoneOf('darkroom').group.add(I.lamp); I.lamp.position.set(w.x, .08, w.z); }
@@ -2312,10 +2344,10 @@ export function createSociety(G) {
     const I = R.intruder; if (!I || I.phase !== 'rush') return; const n = npcOf(I.k); if (!n) return;
     I.rushT += dt; const p = playerPos(), o = n.object.position, d = Math.hypot(o.x - p.x, o.z - p.z);
     if (I.rushT > .9) navStep(n, p.x, p.z, 3.4, dt, 'darkroom');
-    if (d < 1.0 || I.rushT > 14) { I.phase = 'killing'; R.intruder = null; set('intruder-done'); kill(I.k, I.weapon === 'cord' ? 'cord' : I.weapon, { noMercy: true }); }
+    if (d < 1.0 || I.rushT > 14) { G.audio()?.isolate?.(false); I.phase = 'killing'; R.intruder = null; set('intruder-done'); kill(I.k, I.weapon === 'cord' ? 'cord' : I.weapon, { noMercy: true }); }
   }
   function endIntruder(wasFound) {
-    const I = R.intruder; R.intruder = null; set('intruder-done'); if (!I) return;
+    const I = R.intruder; R.intruder = null; set('intruder-done'); G.audio()?.isolate?.(false); if (!I) return;
     const n = npcOf(I.k); if (I.lamp) { I.lamp.parent?.remove(I.lamp); I.pl?.dispose?.(); }
     if (n) { n.walkSpeed = null; n.lookAt = null; G.peril?.pose?.(n, null, null); returnHome(n); }
     if (!wasFound && !I.found) { G.audio()?.doorCreak?.(); later(1.2, () => G.line('(The hatch closes. No bolt this time. On the shelf by the reels there is a fresh pencil mark, a number, under all the others.)')); S.truths.push(`${nm(I.k)} came down to the room under the cellar while you were in it, timed the empty reels and wrote it down. ${FEM.has(I.k) ? 'She' : 'He'} did not see you.`); note(I.k, `${nm(I.k)} came down with a lantern while you hid in the dark.`); }

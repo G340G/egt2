@@ -44,6 +44,13 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 44 — third person by default; the room under the cellar, by ear and by lantern
+
+- **Third person is the default view.** V (or the VIEW button) still switches, and a player who chose first person keeps it.
+- **The dark room cannot be lost at difficulty 0.** If the lantern finds Tobia, the intruder looks at him for a long time, says nothing and goes back up the steps.
+- **From difficulty 1 up, only footsteps are heard** from the moment somebody comes down the hatch. Music, room tone, drones and effects all fade out, leaving only Tobia's steps and the intruder's. The intruder's steps get louder the closer he is (very faint across the room, loud at arm's length) and are panned to his side. Sound comes back when he leaves, or for the death if he catches Tobia.
+- **The lantern throws a visible beam:** a cone of lit fog and a spotlight aimed a little at the floor. It shows where he is and which way he is looking from anywhere in the room.
+
 ## Version 43.1 — Il Primo stops repeating "Come in."
 
 Walking into the farmhouse while Il Primo's "Come in. They have been waiting longer than you have." was still on screen made him say it again after every name at the table. Each scripted line put the line it cut off back in the queue. The table intro sends its next line slightly before the current one ends, so "Come in." was cut off again and re-queued after every name. Now an interrupted line comes back at most once, only if it was barely read, and only in the room where it was said. A remark made on the porch is never replayed indoors.
