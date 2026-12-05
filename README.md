@@ -107,7 +107,10 @@ The next time Tobia sits down, the camera finds Il Primo at the dark end of the 
 - Following Sergio from the table across the house.
 - Aurelio: headless at first, then whole once the skull is given.
 - The finger game played cleanly by an automated player pressing on the beats: Franco clean, Gabri cut (one stain left on the cloth), the knife offered, Tobia's hand whole, drink and implication recorded, and the journal entry written.
-- The canal: see the session report for the result.
+- The finger game played badly on purpose, with a press inside a silence: the hand is cut and stays bandaged.
+- The canal with Tobia about 20 m away on the road: Walter and Ottavio, Ottavio dead, the journal saying he saw it, the house's retellings starting, and Il Primo's smile the next time Tobia sat down.
+- Sickness: he bends double and the stain stays on the floor.
+- Il Bianco: master gain fell from 0.70 to 0.0001 during a drop-out and came back; the hiss bed exists.
 
 The screenshots looked at during development include the table composition, the cut to the speaker, the follow shot, Aurelio, Franco's hand and the knife, Tobia's hand on the cloth, and the canal through the poplars.
 
