@@ -2281,6 +2281,7 @@ export function createSociety(G) {
     const I = R.intruder;
     G.audio()?.isolate?.(!!(I && I.iso && G.zone() === 'darkroom' && I.phase !== 'spared'));
     if (!I) {
+      if (G.cut?.('intruder')) { R.darkQuiet = 0; return; }   // v46: the intruder is out of the game for now
       if (G.zone() !== 'darkroom' || has('intruder-done') || G.flags.has('darkroom-cleared') || darkFinds() < 2 || !G.canAct() || S.ui || G.linesBusy()) { R.darkQuiet = 0; return; }
       R.darkQuiet = (R.darkQuiet || 0) + dt; if (R.darkQuiet < 4) return;   // a moment of quiet first, so the hatch is heard
       const k = intruderWho(); if (!k) return;

@@ -8,6 +8,7 @@
 import { makePerson, updatePerson } from './rig.js';
 import { armAngles } from './expression.js';
 import { poseHand } from './anatomy.js';
+import { bloodTexture, paintDrop, fleshMats } from './flesh.js';
 
 export function createEmptying(G) {
   const THREE = G.THREE, cam = G.camera, anchor = G.anchor;
@@ -40,7 +41,7 @@ export function createEmptying(G) {
     // blood that has come out of his nose stays on the front of the sweatshirt
     P.root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(P.chestMesh), front = box.max.z + .004, top = box.max.y - .05, cx = (box.min.x + box.max.x) / 2;
-    const bm = new THREE.MeshStandardMaterial({ color: 0x3d0b08, roughness: .55, transparent: true, opacity: .88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const bm = new THREE.MeshStandardMaterial({ map: paintDrop(0), color: 0x9a6a6a, roughness: .55, transparent: true, opacity: .88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     const spots = [[0, 0, .05], [.025, -.06, .035], [-.02, -.1, .03], [.01, -.16, .045], [-.035, -.2, .028], [.03, -.25, .022], [0, -.31, .038]];
     spots.forEach(([dx, dy, r], i) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 10), bm); m.scale.set(1, 1.5 + (i % 3) * .4, 1); const w = V(cx + dx, top + dy, front); P.chestMesh.worldToLocal(w); m.position.copy(w); m.visible = false; P.chestMesh.add(m); stains.push(m); });
     // a strip of kitchen cloth round the left hand, tied off, with the blood coming through
@@ -350,6 +351,7 @@ export function createEmptying(G) {
     });
   }
   function splashTex(kind) {
+    if (kind === 'blood') return bloodTexture(70 + Math.floor(Math.random() * 1000), { size: 128 });   // v46: painted
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
     for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, d = Math.pow(Math.random(), .6) * 52, r = 3 + Math.random() * 14 * (1 - d / 60);
       g.fillStyle = kind === 'beer' ? `rgba(${190 + Math.random() * 40 | 0},${140 + Math.random() * 40 | 0},${50 + Math.random() * 30 | 0},${.35 + Math.random() * .4})` : kind === 'vomit' ? `rgba(${120 + Math.random() * 40 | 0},${100 + Math.random() * 30 | 0},${50 + Math.random() * 20 | 0},${.5 + Math.random() * .4})` : `rgba(${70 + Math.random() * 40 | 0},${8 + Math.random() * 10 | 0},${6},${.55 + Math.random() * .4})`;
@@ -364,7 +366,7 @@ export function createEmptying(G) {
   function buildAurelio() {
     const Z = G.home(), T = G.seats(); if (!Z || !T || RITE.aurelio) return;
     const L = 4.6, cx = T.top[0], cz = T.top[1], g = new THREE.Group(); g.position.set(cx + .78, 0, cz - L / 2 - .3); g.rotation.y = Math.atan2(cx - g.position.x, cz - g.position.z) * .55; Z.group.add(g);
-    const bone = new THREE.MeshStandardMaterial({ color: 0xc9bc9a, roughness: .82 }), old = new THREE.MeshStandardMaterial({ color: 0x9d8f6c, roughness: .9 });
+    const bone = fleshMats().boneMeat, old = fleshMats().bone;   // v46: painted bone, with what is left of him on it
     const cyl = (r1, r2, h, m = bone) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 8), m);
     const add = (o, x, y, z, rx = 0, ry = 0, rz = 0, par = g) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; par.add(o); return o; };
     // the chair: a kitchen chair, not one of the plastic ones
@@ -378,6 +380,9 @@ export function createEmptying(G) {
     for (let i = 0; i < 6; i++) { const r = add(new THREE.Mesh(new THREE.TorusGeometry(.115 - Math.abs(i - 2) * .008, .009, 4, 16, Math.PI * 1.55), bone), 0, .2 + i * .045, .02, Math.PI / 2, 0, Math.PI * .72, spine); r.scale.set(1, .85, 1); }
     add(new THREE.Mesh(new THREE.BoxGeometry(.028, .18, .02), bone), 0, .3, .12, -.12, 0, 0, spine);   // sternum
     const neck = add(cyl(.016, .02, .08), 0, .58, -.01, 0, 0, 0, spine);   // the neck ends in nothing
+    // v46: dried meat still hanging off the ribs and the neck, in strings, as Bacon hung it
+    { const meat = fleshMats().meat; for (let i = 0; i < 7; i++) { const len = .05 + Math.random() * .12; add(cyl(.006 + Math.random() * .008, .002, len, meat), (Math.random() - .5) * .2, .22 + Math.random() * .34 - len / 2, .06 + Math.random() * .05, (Math.random() - .5) * .3, 0, (Math.random() - .5) * .4, spine); }
+      add(new THREE.Mesh(new THREE.SphereGeometry(.03, 7, 5), meat), 0, .62, -.01, 0, 0, 0, spine).scale.set(1.2, .5, 1.1); }
     // arms: upper arms hanging, forearms on the thighs, the hands open
     for (const sd of [-1, 1]) {
       add(new THREE.Mesh(new THREE.SphereGeometry(.03, 6, 5), bone), sd * .16, .5, 0, 0, 0, 0, spine);
@@ -667,7 +672,7 @@ export function createEmptying(G) {
     const wr = n?.rig?.arms?.[1]?.wr; if (!wr || n._bandage) return;
     const b = new THREE.Group();
     { const wrap = new THREE.Mesh(new THREE.CylinderGeometry(.044, .048, .07, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xd8d0bb, roughness: 1, side: THREE.DoubleSide })); wrap.position.set(0, -.06, 0); b.add(wrap); }
-    const seep = new THREE.Mesh(new THREE.SphereGeometry(.026, 8, 6), new THREE.MeshStandardMaterial({ color: 0x5a1009, roughness: .6 })); seep.scale.set(1, .7, .35); seep.position.set(0, -.065, .042); b.add(seep);
+    const seep = new THREE.Mesh(new THREE.SphereGeometry(.026, 8, 6), fleshMats().blood); seep.scale.set(1, .7, .35); seep.position.set(0, -.065, .042); b.add(seep);
     wr.add(b); n._bandage = b;
   }
   // he carries it: the bandage stays on, and when Tobia comes close, the hand goes under the table, or he says so
