@@ -1649,6 +1649,7 @@ function buildChurch() {
   for (let row = 0; row < 5; row++) for (let side of [-1, 1]) {
     const x = side * 3.5, zz = 5 - row * 3.7;
     addBench(z.group, x, zz, 0);
+    z.solids.push({ minX: x - .9, maxX: x + .9, minZ: zz - .28, maxZ: zz + .28 });   // v49: the pews are solid
   }
   addBox(z.group, 0, 1.12, -12.0, 4.7, 1.25, 1.6, M.darkWood);
   addBox(z.group, 0, 1.82, -12.0, 5.0, .14, 1.8, M.gold);

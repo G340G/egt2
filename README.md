@@ -48,6 +48,7 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 
 - **Getting up from the table:** anyone who rises from a chair now steps straight back into the aisle behind the chairs first, then goes around the table. The cause was Franco's route to the cutting board when he fetches the knife: it ran 0.42 m behind the row of chairs, so he slid through Walter's chair and body. It now runs along the aisle, and in testing he never comes closer than 0.68 m to anyone seated. The same rule covers every walk that starts at the table, including Ines bringing the tea.
 - **The church altar:** the altar table and the marble altar behind it now have collision, so Tobia walks around them instead of through them. The two iron candelabra now stand beside the altar, which leaves the gap behind the altar table open. You reach the three candles by walking in from either side. The altar's "look closer" point is now on the altar itself, so it no longer sits where you stand to light the middle candle.
+- **The church pews are solid too**, so Tobia walks along the centre aisle and the side passages instead of through the benches.
 
 ## Version 48 — the hospital drive is required
 
