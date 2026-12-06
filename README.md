@@ -44,6 +44,17 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 46 — two scenes set aside for testing; the meat, the dead and the wounds painted
+
+- **Set aside for now (still in the code):** the intruder in the room under the cellar, and Il Primo's car ride into the forest with the chase back to the lamp. With the car cut, the forest counts as done as soon as the dark room is searched, so the story continues (the slaughterhouse, the tea, the pastoral intervals). To play either scene again, add `?restore=intruder`, `?restore=car` or `?restore=intruder,car` to the URL.
+- **The slaughterhouse carcasses are sides of beef as Rembrandt, Soutine and Bacon painted them.** Each one hangs by the hind legs from an iron spreader, the legs flung apart in a V. The body is opened toward the room, with the rump heavy at the top, the ribs and the spine in the cavity, a flap of hide peeled down one flank and the fore-shanks hanging at the bottom. The surface is lumpy, like paint built up with a knife. The meat is painted in vermilion, crimson and cream fat, with blue-violet in the hollows, and it gives off a little light of its own, like the ox in Rembrandt's dark barn. A pool of blood lies under each one. Between the two middle sides there is an empty chair inside a thin cream space-frame, after Bacon's *Figure with Meat*. The back wall is painted over in dark vertical streaks, and a warm key light falls on the meat.
+- **The same paint on every body** (`js/flesh.js`):
+  - The body under the willow has painted dead skin (grey-yellow, bruised violet and green, red where it broke). The shroud has old blood and bruising dragged through it, and has split over the chest to show meat and ribs.
+  - The head and the skulls are in painted bone: ochre and cream, earth in the cracks.
+  - Aurelio at the table is painted bone with strings of dried meat on the ribs and the neck.
+  - The choir in the cemetery are painted figures behind vertical streaks, in the manner of Bacon: violet-black suits, white collars, heads wiped sideways, the mouth open, the nosebleed running. Each figure always turns to face Tobia.
+  - Wounds and stains are painted too: the knife wound, the bandage seeping through, the nosebleed on Tobia's sweatshirt and the trail on the floor, and the dried pools in the house, the church and the cellar.
+
 ## Version 45 — the house's missions are required; the knife is Tobia's; the dark room is grey, not black
 
 - **The missions are required.** The record in the cellar will not turn until each of the house's missions has happened: the knife and the tape, the canal, the drive to the hospital (and what Tobia says after it), and the earplugs. Asking for the record early refuses, names the next mission in the toast and the objective line, and brings that mission closer. A mission that can no longer happen, because fewer than four people are left in the house, is passed instead of waited for.

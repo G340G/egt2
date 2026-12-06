@@ -64,3 +64,17 @@ In v43 his own hands are on the wheel, lit by the dashboard, and the held shots 
 ## 5. Third person: what was built and why
 
 See `README.md`, section v41, for the prototype, its test results and the first-person comparison.
+
+
+## 6. Meat and the dead (v46)
+
+All flesh in the game comes from one painted look (`js/flesh.js`). Nothing is copied from a painting: the textures are drawn in code from the palette and the direction of the brushwork.
+
+| Source | What it gives | Used for |
+|---|---|---|
+| Rembrandt, *Slaughtered Ox* (1655, Louvre; public domain) — [Wikipedia](https://en.wikipedia.org/wiki/Slaughtered_Ox) | The carcass hung from a beam by the spread hind legs, lit warm in a dark barn. | The rig and the spreader; the meat carrying a little of its own light. |
+| Chaïm Soutine, *Carcass of Beef* (c. 1925, several versions) — [Google Arts & Culture](https://artsandculture.google.com/asset/carcass-of-beef/LAFza1IYvw51tg); [Soutine/Bacon exhibition](https://www.francis-bacon.com/bacons-world/exhibitions/soutinebacon-2011) | Raw red against blue; paint dragged thick and fast; a peeled flap. | The meat palette and strokes; the flap on one flank. |
+| Francis Bacon, *Figure with Meat* (1954, Art Institute of Chicago; in copyright) — [AIC](https://www.artic.edu/artworks/4884); [Wikipedia](https://en.wikipedia.org/wiki/Figure_with_Meat) | Two sides of meat behind a seated figure; the thin space-frame; vertical shuttering; the open mouth. | The empty chair and frame in the slaughterhouse; the streaked back wall; the choir as smeared figures. |
+| USDA Farmers' Bulletin, *Beef Slaughtering, Cutting, Preserving, and Cooking on the Farm* (public domain) — [Project Gutenberg #62848](https://gutenberg.org/ebooks/62848); USDA AMS beef carcass standards — [PDF](https://www.ams.usda.gov/sites/default/files/media/CarcassBeefStandard.pdf) | The anatomy of a dressed side: hung from the hocks, the rump at the top, ribs and spine in the cavity, the fore-shanks at the bottom. | The shape of each side. |
+
+Rules: no smooth surfaces on flesh. Red always meets a cold violet somewhere. Bone is ochre and cream, never white. Blood is painted as a wet body with a darker drying edge and a flung arc, never as a flat disc.
