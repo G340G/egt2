@@ -1789,10 +1789,13 @@ function buildCellar() {
 }
 
 function buildDarkroom(){
-  const z=newZone('darkroom',0x030404,.115,{minX:-10,maxX:10,minZ:-12,maxZ:12},[0,0,9.2]);
-  z.ambient.intensity=.055;z.moon.intensity=.035;
-  const floorMat=mat(0x171714,.98,{map:TEX.concrete,bumpScale:.16});addBox(z.group,0,-.14,0,20,.28,24,floorMat);
-  const wallMat=mat(0x262723,1,{map:TEX.plaster,bumpScale:.17});
+  const z=newZone('darkroom',0x0a0c0c,.09,{minX:-10,maxX:10,minZ:-12,maxZ:12},[0,0,9.2]);
+  z.ambient.intensity=2.4;z.moon.intensity=.4;z.ambient.color.setHex(0x8796a0);z.ambient.groundColor.setHex(0x3a3f3c);
+  // v45: never quite black. A grey that comes from nowhere in particular (a grating, a crack under the far door)
+  // is enough to see the floor, the furniture and the walls; the lantern is still the only real light.
+  [[-6,3.6,-6],[6,3.6,4],[0,3.6,-2]].forEach(([x,y,zz])=>{const l=new THREE.PointLight(0x9aaab4,40,18,1);l.position.set(x,y,zz);z.group.add(l);});
+  const floorMat=mat(0x46463e,.98,{map:TEX.concrete,bumpScale:.16});addBox(z.group,0,-.14,0,20,.28,24,floorMat);
+  const wallMat=mat(0x50514a,1,{map:TEX.plaster,bumpScale:.17});
   addBox(z.group,-10,2,0,.32,4,24,wallMat);addBox(z.group,10,2,0,.32,4,24,wallMat);
   addBox(z.group,0,2,-12,20,4,.32,wallMat);
   addBox(z.group,-5.9,2,12,8.2,4,.32,wallMat);addBox(z.group,5.9,2,12,8.2,4,.32,wallMat);
@@ -2727,7 +2730,12 @@ function inspectTarget(item) {
     }
     activateDoor(item); return;
   }
-  if (item.type === 'listen') { beginListening(); return; }
+  if (item.type === 'listen') {
+    // v45: the house's own missions come first. The record waits for them.
+    const left = emptying?.pending?.() || [];
+    if (left.length) { emptying.hasten?.(); showToast('THE RECORD WILL NOT TURN YET. ' + left[0].hint); audio?.stinger(.2); storyLine(`(The platter does not move. ${left.length === 1 ? 'One thing' : left.length + ' things'} in the house still ${left.length === 1 ? 'has' : 'have'} to happen first.)`); return; }
+    beginListening(); return;
+  }
   if (item.type === 'look') { showLook(item); return; }
   if (item.type === 'tool') { tools.add(item.tool); const ix = zone.interactables.indexOf(item); if (ix >= 0) zone.interactables.splice(ix, 1); item.object.parent?.remove(item.object); showToast(`TAKEN: ${item.title.toUpperCase()}`); audio.stinger(.4); updateMissions(); return; }
   if (item.type === 'candle') { lightCandle(item.candle); return; }
@@ -2861,7 +2869,7 @@ function updateDayNight(dt,t) {
   const night=1-sun;dayNightBlend=night;
   const isOutside=currentZone==='road'||currentZone==='ruin';
   for(const z of Object.values(zones)){
-    z.ambient.intensity=z.name==='road'||z.name==='ruin' ? .24+sun*.46 : z.name==='abattoir' ? .14+sun*.05 : z.name==='darkroom' ? .03 : z.name==='pastorale' ? 1.1 : z.name==='home'||z.name==='church' ? .3+sun*.14 : .2+sun*.16;
+    z.ambient.intensity=z.name==='road'||z.name==='ruin' ? .24+sun*.46 : z.name==='abattoir' ? .14+sun*.05 : z.name==='darkroom' ? 2.4 : z.name==='pastorale' ? 1.1 : z.name==='home'||z.name==='church' ? .3+sun*.14 : .2+sun*.16;
     if(isOutside)z.ambient.color.lerpColors(ambientNightColor,ambientDayColor,sun);else z.ambient.color.setHex(0x77736a);
     z.moon.intensity=z.name==='road'||z.name==='ruin' ? .14+night*.48 : .22;
     if(isOutside)z.moon.color.lerpColors(moonNightColor,moonDayColor,sun);else z.moon.color.setHex(0xc0b49c);
@@ -3392,6 +3400,7 @@ const MISSIONS=[
   {id:'carcasses',text:'Inspect the suspended carcasses. Decide whether to release them or leave them hanging.',when:()=>currentZone==='abattoir',done:()=>storyFlags.has('carcasses-decided')}
 ];
 function currentMissionText(){
+ { const left=emptying?.pending?.()||[]; if(left.length&&storyFlags.has('first-tea')&&!storyFlags.has('listened-to-white'))return left[0].hint+(left.length>1?` (${left.length} LEFT BEFORE THE RECORD)`:''); }
  if(storyFlags.has('altar-lit')&&collected.size>=7&&!storyFlags.has('church-collapsed'))return currentZone==='road'?'STAND IN THE ROAD AND LOOK AT THE CHURCH.':'GO OUT TO THE ROAD. SOMETHING IS GOING TO HAPPEN TO THE CHURCH, AND YOU HAVE TO SEE IT.';
  if(storyFlags.has('escaped-forest')&&!storyFlags.has('pastorale-complete')&&currentZone==='road')return 'FOLLOW THE WATERLINE. FIND THE THREE PASTORAL INTERVALS — '+['water','grain','reeds'].filter(k=>storyFlags.has('pastorale-'+k)).length+' / 3.';
  if(storyFlags.has('pino-sent')&&!storyFlags.has('pino-collapsed')&&currentZone==='road')return 'PINO WENT TOWARD THE WHEAT FIELD. FOLLOW THE ENGINE.';
