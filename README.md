@@ -44,6 +44,15 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 48 — the hospital drive is required
+
+- **You cannot finish the game without driving to the hospital.** The record in the cellar will not play until you have taken the sick person in the car and come back to the house.
+- **The only answer is the car.** When someone collapses at the table, the one choice is "Carry them out to your car." The option to let them sleep is gone. If you walk away or let the prompt time out, Walter says to let them sleep, and the person stays on the floor. The offer comes back about 14 seconds later, every time you are in the house, until you take them.
+- **The drive cannot be skipped.** Space no longer jumps ahead, and the skip hint is hidden for the drive.
+- **The mission only counts once you have driven it.** It is marked done after the drive and the report at the table, not before.
+- **Somebody always falls ill.** If the usual people are dead or gone, it is whoever is left at the table (never Il Primo). If the person who collapsed dies before you take them, someone else will collapse later. If the car is not at the house, the prompt waits for it.
+- Leaving the road still kills you (The Ditch / The Lorry). That is a death ending, not a way past the mission.
+
 ## Version 47 — the drive to the hospital: a real road, a car that steers, and a ditch
 
 - **The drive happens on its own road now: the S.P. 41 delle Valli, a provinciale across the Bassa at night** (`js/drive.js`). It is 2.1 km of narrow two-lane asphalt, 5.1 m wide, laid out as straights and true circular bends. The three sharp bends (radius 45–62 m) each have a roadside shrine (*maestà*) before them, with red lamps flickering. Along the road:

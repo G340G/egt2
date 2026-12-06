@@ -970,16 +970,21 @@ export function createEmptying(G) {
     const ok = (k) => !bad.has(k) && X()?.alive(k) && X().npcOf(k) && G.people().some(q => q.key === k);
     // the hand opened at the table goes bad; otherwise the glass does its work on somebody else
     if (RITE.gameDone && !RITE.gabriStopped && ok('gabri')) return ['gabri', 'hand'];
-    const k = ['ottavio', 'pino', 'livia', 'sergio', 'marta', 'dario', 'franco', 'walter'].find(ok); return k ? [k, 'glass'] : null;
+    const k = ['ottavio', 'pino', 'livia', 'sergio', 'marta', 'dario', 'franco', 'walter'].find(ok); if (k) return [k, 'glass'];
+    // v48: the hospital cannot be skipped, so if the usual ones are gone it is whoever is left at the table
+    const any = (k) => k !== 'primo' && X()?.alive(k) && X().npcOf(k) && G.people().some(q => q.key === k);
+    const k2 = ['ines', 'gabri', 'aurelio', C.a, C.b, ...G.people().map(q => q.key)].filter(Boolean).find(any); return k2 ? [k2, 'glass'] : null;
   }
   function hospitalTick(dt) {
     const H = RITE.hospital;
     if (!H) {
       if (!RITE.canalDone || now() - (RITE.canalAt || 0) < 50 || G.zoneName() !== 'home' || !G.canAct() || X()?.busy() || RITE.plugs || soc()?.S?.ui) return;
       if (RITE.canalTold === 'asking' || (RITE.canalSeen && RITE.canalSeen !== 'none' && !RITE.canalTold && now() - (RITE.canalAt || 0) < 150)) return;   // what he saw is asked first
-      const c = hospitalCandidate(); if (!c) { RITE.hospital = { phase: 'none' }; RITE.hospitalDone = true; RITE.hospitalAt = now(); return; }
+      const c = hospitalCandidate(); if (!c) return;   // v48: never passed; it waits until somebody is at the table
       collapse(c[0], c[1]); return;
     }
+    if (H.phase === 'down' && !X()?.alive(H.k)) { RITE.hospital = null; return; }   // gone before you took them: somebody else will fall
+    if (H.phase === 'down' && now() > (H.offerAt ?? Infinity) && G.zoneName() === 'home' && G.canAct() && !X()?.busy() && !soc()?.S?.ui) offerHospital();
     if (H.phase === 'down') { const n = X()?.npcOf(H.k); if (n) { n.object.rotation.x = -1.45; n.object.rotation.y = H.yaw; n.object.position.set(H.at.x, .06, H.at.z); n.posed = true; n.seated = false; n.walking = false; n.raiseK = 0; } }
     if (H.phase === 'report-due' && G.zoneName() === 'home' && G.canAct() && !X()?.busy() && now() > (H.reportAt || 0)) report();
   }
@@ -994,13 +999,20 @@ export function createEmptying(G) {
     const line = why === 'hand'
       ? `(${N} is on the floor between the chairs. The cloth round ${p.his} hand has gone black. ${p.He} is hot, and then ${p.he} is cold.)`
       : `(${N} is on the floor by ${p.his} chair. ${p.His} lips are grey. ${p.He} still has the glass in ${p.his} hand.)`;
-    later(2.4, () => {
-      if (RITE.hospital?.phase !== 'down') return;
-      soc()?.offerExt?.(N.toUpperCase(), line, [
-        [`Carry ${p.him} out to your car.`, () => beginHospital()],
-        [`Do what they say: let ${p.him} sleep.`, () => leaveThem(false)]
-      ], { timeout: 24, onTimeout: () => leaveThem(true), leave: () => leaveThem(true) });   // walking away is a choice too
-    });
+    RITE.hospital.line = line; RITE.hospital.offerAt = now() + 2.4;   // offered from hospitalTick, and again if you walk off
+  }
+  // v48: the drive is required. Walter says to let them sleep; there is no answer but the car.
+  function offerHospital() {
+    const H = RITE.hospital, N = X().nm(H.k), p = pr3(H.k); H.offerAt = Infinity; H.asked = (H.asked || 0) + 1;
+    const line = H.asked > 1 ? `(${N} is still on the floor. Nobody has moved ${p.him}. Walter says it passes. It is not passing.)` : H.line;
+    soc()?.offerExt?.(N.toUpperCase(), line, [
+      [`Carry ${p.him} out to your car.`, () => beginHospital()]
+    ], { timeout: 24, onTimeout: () => notYet(), leave: () => notYet() });
+  }
+  function notYet() {
+    const H = RITE.hospital; if (!H || H.phase !== 'down') return; H.offerAt = now() + 14;
+    if (!H.toldWait) { H.toldWait = true; G.line(`(Walter says to let ${pr3(H.k).him} sleep. You know what you saw.)`); }
+    raise(.03); BODY.implicated += .1;
   }
   function hideMember(k) { const n = X()?.npcOf(k); if (!n) return; n.object.visible = false; n.fate = 'gone'; n.posed = false; n.seated = false; n.object.rotation.x = 0; }
   function leaveThem(silent) {
@@ -1019,7 +1031,7 @@ export function createEmptying(G) {
   const SEAT_D = V(-.4, 1.42, .66), SEAT_P = V(.42, .02, .62), FACE_CAM = V(.22, 1.08, -.26), HANDS_CAM = V(.24, 1.32, -.5);
   function beginHospital() {
     const H = RITE.hospital, c = G.car?.(); if (!H || H.phase !== 'down') return;
-    if (!c) { leaveThem(false); return; }
+    if (!c) { H.offerAt = now() + 14; G.line('(The car is not at the house.)'); return; }
     H.phase = 'carry'; G.block(true); veilTo('#000', 1, 1.1);
     const k = H.k, n = X().npcOf(k), N = X().nm(k);
     later(1.3, () => {
@@ -1040,7 +1052,7 @@ export function createEmptying(G) {
       if (!c.car.userData.dashLight) { const dl = new THREE.PointLight(0xd88a2a, 0, 1.8, 2); dl.position.set(-.3, .98, -.28); c.car.add(dl); c.car.userData.dashLight = dl; }   // the wheel where a driver's hands are, not at arm's length and more
       const fog = G.scene.fog, A = G.audio();
       Object.assign(H, { phase: 'drive', road: RD, pos: V(p0.x, 0, p0.z), h: h0, s: RD.start, lat: ROAD.lane, steer: 0, pitch: 0, roll: 0, crash: null, P: Pp, v: 0, x: 0, drift: 0, yaw: 0, dist: 0, nextBreath: 1.5, breaths: 0, dead: null, stillT: 0, shot: null, shots: [[9, 'face'], [17, 'hands'], [24, 'face'], [33, 'hands'], [41, 'face'], [58, 'face']], fog0: fog?.density ?? .017, fov0: cam.fov, eng: null, verge: 0, wraps: 0 });
-      G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, update: (s, dt) => driveTick(s, dt), skip: () => { H.skip = true; } });
+      G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, skippable: false, update: (s, dt) => driveTick(s, dt) }); document.getElementById('skip-hint')?.classList.remove('visible');   // v48: the drive is not skipped
       veilTo('#000', 0, 1.6);
       later(.4, () => { A?.mechanicalNoise(.18, 900, 2, .2, -.3); });
       later(1.1, () => { if (dead) G.line('(Pino puts the rotor arm in your hand. He does not look at you.)'); A?.starter?.(); });
@@ -1233,7 +1245,7 @@ export function createEmptying(G) {
       soc()?.memberGone?.(H.k);
       const loops = H.wraps ? ` I drove past the end of the lane ${H.wraps === 1 ? 'once' : H.wraps + ' times'}, and it was the start of the lane.` : '';
       G.journal({ id: 'hospital', title: N, description: `I took ${N} to the hospital. There is no hospital on this road. ${p.His} breathing got longer, and then there was the engine.${loops} I kept driving. I do not know for how long.` + (BODY.implicated < 1 ? ' Somebody will know what it was. A doctor would have known.' : ''), kind: 'witness account', zone: 'road' });
-      H.phase = 'report-due'; H.reportAt = 0; RITE.hospitalDone = true; RITE.hospitalAt = now();
+      H.phase = 'report-due'; H.reportAt = 0; H.driven = true; RITE.hospitalDone = true; RITE.hospitalAt = now();
       veilTo('#000', 0, 2.2);
     });
   }
@@ -1405,7 +1417,7 @@ export function createEmptying(G) {
   const MISSIONS = [
     ['game', () => !!RITE.gameDone, 'THE KNIFE AND THE TAPE — SIT AT THE TABLE IN THE HOUSE. WAIT FOR THE RECORDER.'],
     ['canal', () => RITE.canalDone, 'THE CANAL — GO OUT ON THE ROAD, TOWARD THE POPLARS AND THE WATER.'],
-    ['hospital', () => RITE.hospitalDone && RITE.hospital?.phase !== 'report-due' && RITE.hospital?.phase !== 'down', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL.'],
+    ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.'],
     ['plugs', () => RITE.plugsDone, 'THE EARPLUGS — GO BACK TO THE TABLE. LISTEN TO THE ROOM.']
   ];
   function pending() { return MISSIONS.filter(([, done]) => !done()).map(([id, , hint]) => ({ id, hint })); }
