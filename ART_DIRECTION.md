@@ -78,3 +78,15 @@ All flesh in the game comes from one painted look (`js/flesh.js`). Nothing is co
 | USDA Farmers' Bulletin, *Beef Slaughtering, Cutting, Preserving, and Cooking on the Farm* (public domain) — [Project Gutenberg #62848](https://gutenberg.org/ebooks/62848); USDA AMS beef carcass standards — [PDF](https://www.ams.usda.gov/sites/default/files/media/CarcassBeefStandard.pdf) | The anatomy of a dressed side: hung from the hocks, the rump at the top, ribs and spine in the cavity, the fore-shanks at the bottom. | The shape of each side. |
 
 Rules: no smooth surfaces on flesh. Red always meets a cold violet somewhere. Bone is ochre and cream, never white. Blood is painted as a wet body with a darker drying edge and a flung arc, never as a flat disc.
+
+## 7. The provinciale: gotico padano (v47)
+
+The drive to the hospital is built from the flat country of the lower Po valley at night, as Italian film and photography have shown it. Nothing is copied: the road is laid out and furnished in code.
+
+| Source | What it gives | Used for |
+|---|---|---|
+| Pupi Avati, *La casa dalle finestre che ridono* (1976) and the "gotico padano" that came from it — [Wikipedia](https://en.wikipedia.org/wiki/The_House_with_Laughing_Windows); [Rolling Stone Italia interview](https://www.rollingstone.it/cinema-tv/interviste-cinema-tv/pupi-avati-la-casa-dalle-finestre-che-ridono-e-uno-dei-film-piu-spaventosi-che-vedrete-ancora-oggi/1034187/); *Il gotico padano. Dialogo con Pupi Avati* (Bietti) — [book](https://www.libreriauniversitaria.it/gotico-padano-dialogo-pupi-avati/libro/9788882485900) | Horror in daylight-flat farmland, in churches, in farmhouses and on embankments. Rural Catholic objects that watch you. | The shrines before the bends, the cemetery, the campanile, the watcher who is gone when you look back. |
+| Luigi Ghirri and Gianni Celati, *Verso la foce* and the *Strada provinciale delle anime* journey (1991) — [Rolling Stone Italia](https://www.rollingstone.it/cultura/arte/passare-la-vita-davanti-alle-foto-di-luigi-ghirri-insieme-a-gianni-celati/1037373/); [Quotidiano.net](https://www.quotidiano.net/magazine/luigi-ghirri-e-gianni-celati-46bc8c74) | The ordinary provinciale: poplars, cascine, road signs, poles, fog that erases the horizon. | The cascine with porticoes and dovecotes, poplar rows, poles and wires, blue signs, km stones, the fog banks. |
+| Regolamento di attuazione del Codice della Strada, art. 173 (delineators) — [motorimagazine](https://www.motorimagazine.it/regolamento-codice-della-strada/articolo-173/); [leggeinchiaro](https://leggeinchiaro.it/articolo-173-regolamento-codice-strada/) | Delineator posts, their spacing on straights and bends, white on the left and amber on the right; chevron boards on bends. | The posts and chevrons, which are how you read the road in the fog. |
+
+Rules: the road is the brightest thing on screen and the only thing you can rely on. Everything off it (fields, ditch, trees) is grey-on-grey and swallowed by fog within 60 m. Red light only at the shrines.
