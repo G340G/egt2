@@ -75,7 +75,7 @@ export function createViolence(C) {
       if (G.zone() !== 'home') { C.sendTo('franco', 'home', BOARD[0], BOARD[1], Math.PI); n.seated = false; G.peril.wield(n, 'knife'); knifeOut(true); E.stage = 'carry'; E.t = 0; return; }
       if (!canStart()) return;
       say(null, 'Franco gets up, takes the joint from the cold larder, and goes to the board in the kitchen.'); E.stage = 'going';
-      C.walkTo('franco', [[-7.75, n.object.position.z], [-7.75, -5.2], BOARD], () => { const k = C.npcOf('franco'); if (!k) return; k.object.rotation.y = Math.PI; G.peril.wield(k, 'knife'); knifeOut(true); E.stage = 'carry'; E.t = 0; });
+      C.walkTo('franco', [[-8.1, n.object.position.z], [-8.1, -5.2], BOARD], () => { const k = C.npcOf('franco'); if (!k) return; k.object.rotation.y = Math.PI; G.peril.wield(k, 'knife'); knifeOut(true); E.stage = 'carry'; E.t = 0; });
       return;
     }
     if (E.stage === 'going') return;
