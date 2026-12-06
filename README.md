@@ -44,6 +44,20 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 47 — the drive to the hospital: a real road, a car that steers, and a ditch
+
+- **The drive happens on its own road now: the S.P. 41 delle Valli, a provinciale across the Bassa at night** (`js/drive.js`). It is 2.1 km of narrow two-lane asphalt, 5.1 m wide, laid out as straights and true circular bends. The three sharp bends (radius 45–62 m) each have a roadside shrine (*maestà*) before them, with red lamps flickering. Along the road:
+  - white delineator posts with amber and white reflectors, spaced as Art. 173 of the Italian Highway Code regulation prescribes, and red-and-white chevron boards on the outside of the bends;
+  - dashed centre line and white edge lines, a gravel shoulder, then a grass bank that drops to a ditch of black water and reeds;
+  - two avenues of plane trees with the white-painted bands, poplar plantations, power poles and sagging wires, hay bales;
+  - four *cascine* with porticoes and a dovecote tower, a campanile, and a small cemetery with cypresses and grave lamps;
+  - blue OSPEDALE signs that always say 4 km, a "NEBBIA per 12 km" warning, kilometre stones, a dead nutria in your lane, and a figure at one bend who is not there when you look back;
+  - the fog comes and goes in banks, and thickens the longer you drive. Twice, a lorry comes out of it on the other side of the line.
+- **You can see the road.** The eye is higher in the seat, the windscreen is clear and only mists at the edges, the camera looks a little further ahead with a wider field of view, the headlights throw a visible beam, and the road surface, lines and posts are bright enough to read through the grading. A small speedometer sits under the windscreen.
+- **The car really drives.** W/↑ accelerates, S/↓ brakes, A D/← → turn a steering wheel that has travel and returns to centre. The car follows a bicycle model: the faster you go, the less the wheel can turn it. It pitches when you brake, leans in the bends, and drifts a little with the camber. A gamepad works too (stick to steer, triggers for throttle and brake).
+- **Leave the road and you die.** On the gravel the car rumbles and the wheel shakes: that is your warning. Past it, at any speed above a walk, the car goes over the lip of the bank, nose down, rolls into the ditch, the windscreen cracks and fills with blood, and the game ends: **The Ditch**. Hit the lorry and it is **The Lorry**. This applies at every difficulty, including the easiest. At 50–55 km/h the road is driveable; at 90 it is not.
+- If you arrive, the story continues as before, back at the house.
+
 ## Version 46 — two scenes set aside for testing; the meat, the dead and the wounds painted
 
 - **Set aside for now (still in the code):** the intruder in the room under the cellar, and Il Primo's car ride into the forest with the chase back to the lamp. With the car cut, the forest counts as done as soon as the dark room is searched, so the story continues (the slaughterhouse, the tea, the pastoral intervals). To play either scene again, add `?restore=intruder`, `?restore=car` or `?restore=intruder,car` to the URL.

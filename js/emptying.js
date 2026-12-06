@@ -9,6 +9,7 @@ import { makePerson, updatePerson } from './rig.js';
 import { armAngles } from './expression.js';
 import { poseHand } from './anatomy.js';
 import { bloodTexture, paintDrop, fleshMats } from './flesh.js';
+import { ROAD, headBeams } from './drive.js';
 
 export function createEmptying(G) {
   const THREE = G.THREE, cam = G.camera, anchor = G.anchor;
@@ -1015,7 +1016,7 @@ export function createEmptying(G) {
     });
     BODY.implicated += .5;
   }
-  const SEAT_D = V(-.4, 1.12, .5), SEAT_P = V(.42, .02, .62), FACE_CAM = V(.22, 1.08, -.26), HANDS_CAM = V(.24, 1.32, -.5);
+  const SEAT_D = V(-.4, 1.42, .66), SEAT_P = V(.42, .02, .62), FACE_CAM = V(.22, 1.08, -.26), HANDS_CAM = V(.24, 1.32, -.5);
   function beginHospital() {
     const H = RITE.hospital, c = G.car?.(); if (!H || H.phase !== 'down') return;
     if (!c) { leaveThem(false); return; }
@@ -1028,17 +1029,22 @@ export function createEmptying(G) {
       Pp.root.position.copy(SEAT_P); Pp.root.rotation.y = Math.PI; Pp.root.scale.setScalar(.96);
       for (const o of c.car.children) if (Math.abs(o.position.x - .43) < .02 && Math.abs(o.position.z - .42) < .02 && Math.abs(o.position.y - .96) < .02) o.visible = false;   // the thermos on the seat: the seat is taken
       const fl = G.flags(), dead = fl.has('car-dead'); if (dead) fl.delete('car-dead');
-      G.enterZone('road', [0, 0, 12]);
-      c.car.position.set(3.6, 0, 14); c.car.rotation.set(0, Math.PI, 0); c.car.updateMatrixWorld(true);
+      // v47: the drive is on its own road now, the provinciale across the Bassa (js/drive.js)
+      const RD = G.provinciale(); G.enterZone('provinciale', [0, 0, 0]);
+      const loc = G.el('location'); if (loc) loc.textContent = 'S.P. 41 DELLE VALLI / THE BASSA, AT NIGHT';
+      H.carParent = c.car.parent; RD.zone.group.add(c.car);
+      const p0 = RD.world(RD.start, ROAD.lane), h0 = RD.at(RD.start).h;
+      c.car.position.copy(p0); c.car.rotation.set(0, h0 + Math.PI, 0); c.car.updateMatrixWorld(true);
+      c.car.traverse(o => { if (o.isMesh && o.material?.transparent && o.material.opacity > .3 && o.material.opacity < .6 && !o.userData.glass0) { o.userData.glass0 = o.material; o.material = o.material.clone(); o.material.opacity = .1; o.material.color.set(0x8a9aa0); } });   // v47: you can see out of it
       const sw = steeringOf(c.car); if (sw) { sw.position.set(-.42, 1.0, .06); sw.rotation.x = .5; sw.material = sw.material.clone(); sw.material.color.set(0x4a4038); sw.material.roughness = .4; }
       if (!c.car.userData.dashLight) { const dl = new THREE.PointLight(0xd88a2a, 0, 1.8, 2); dl.position.set(-.3, .98, -.28); c.car.add(dl); c.car.userData.dashLight = dl; }   // the wheel where a driver's hands are, not at arm's length and more
       const fog = G.scene.fog, A = G.audio();
-      Object.assign(H, { phase: 'drive', P: Pp, v: 0, x: 0, drift: 0, yaw: 0, dist: 0, nextBreath: 1.5, breaths: 0, dead: null, stillT: 0, shot: null, shots: [[9, 'face'], [17, 'hands'], [24, 'face'], [33, 'hands'], [41, 'face'], [58, 'face']], fog0: fog?.density ?? .017, fov0: cam.fov, eng: null, verge: 0, wraps: 0 });
+      Object.assign(H, { phase: 'drive', road: RD, pos: V(p0.x, 0, p0.z), h: h0, s: RD.start, lat: ROAD.lane, steer: 0, pitch: 0, roll: 0, crash: null, P: Pp, v: 0, x: 0, drift: 0, yaw: 0, dist: 0, nextBreath: 1.5, breaths: 0, dead: null, stillT: 0, shot: null, shots: [[9, 'face'], [17, 'hands'], [24, 'face'], [33, 'hands'], [41, 'face'], [58, 'face']], fog0: fog?.density ?? .017, fov0: cam.fov, eng: null, verge: 0, wraps: 0 });
       G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, update: (s, dt) => driveTick(s, dt), skip: () => { H.skip = true; } });
       veilTo('#000', 0, 1.6);
       later(.4, () => { A?.mechanicalNoise(.18, 900, 2, .2, -.3); });
       later(1.1, () => { if (dead) G.line('(Pino puts the rotor arm in your hand. He does not look at you.)'); A?.starter?.(); });
-      later(2.4, () => { if (H.phase !== 'drive') return; H.eng = A?.engineStart?.() || null; c.heads.forEach(h => { h.intensity = 60; h.visible = true; }); c.dashGlow.material.color.set(0xd88a2a); if (c.car.userData.dashLight) c.car.userData.dashLight.intensity = 2.2; G.toast?.('W DRIVE · S STOP · A / D KEEP IT ON THE ROAD · E LOOK ACROSS'); });
+      later(2.4, () => { if (H.phase !== 'drive') return; H.eng = A?.engineStart?.() || null; c.heads.forEach(h => { h.intensity = 1100; h.distance = 90; h.angle = .5; h.penumbra = .55; h.decay = 1.15; h.target.position.z = -28; h.target.position.y = -1.2; h.visible = true; }); headBeams(c.car).forEach(b => b.visible = true); c.dashGlow.material.color.set(0xd88a2a); if (c.car.userData.dashLight) c.car.userData.dashLight.intensity = 2.2; G.toast?.('W / ↑ ACCELERATE · S / ↓ BRAKE · A D / ← → STEER · E LOOK ACROSS — STAY ON THE ROAD'); });
       G.block(false);
     });
   }
@@ -1068,25 +1074,41 @@ export function createEmptying(G) {
     if (!H || H.phase !== 'drive') return;
     anchor.position.set(0, 0, 0);
     if (H.skip && H.dead === null) { s.t = Math.max(s.t, 71.5); H.skip = false; }
-    const on = !!H.eng, acc = on && (K.has('KeyW') || K.has('ArrowUp')), brk = K.has('KeyS') || K.has('ArrowDown');
-    const steer = (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0) - (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0);
-    H.v = Math.max(0, Math.min(15, H.v + (acc ? 4.2 : brk ? -10 : -1.1) * dt));
-    // the car wanders on the camber; he has to keep it on the road
-    const sp = Math.min(1, H.v / 6);
-    H.drift += ((Math.sin(t * .41) * .55 + Math.sin(t * 1.17 + 1) * .35) * .9 - H.drift * .5) * dt;
-    H.x += (steer * 1.5 + H.drift * 1.1) * dt * sp;
-    H.x = Math.max(-2.3, Math.min(2.3, H.x));
-    H.yaw += ((steer * .09 + H.drift * .05) * sp - H.yaw) * Math.min(1, dt * 4);
-    H.wheel = (H.wheel || 0) + ((steer * .8 + H.drift * .35) - (H.wheel || 0)) * Math.min(1, dt * 5);
-    const off = Math.abs(H.x) > 1.25;
-    if (off && H.v > 1) { H.v -= 6 * dt; H.verge -= dt; if (H.verge <= 0) { H.verge = .35; A?.mechanicalNoise(.3, 160, .8, .1 * sp, H.x > 0 ? -.5 : .5); G.peril?.shake?.(.08); } }
-    car.position.x = 3.6 + H.x; car.position.z += H.v * dt; H.dist += H.v * dt;
-    car.rotation.set(-H.v * .0015, Math.PI + H.yaw, Math.sin(t * 13) * .002 * (on ? 1 : 0) + (off ? Math.sin(t * 31) * .01 * sp : 0));
+    if (H.crash) { crashTick(H, car, c, dt); return; }
+    // v47: a car you drive. Throttle, brake and a steering wheel that turns the front wheels (a
+    // bicycle model: the yaw rate is speed × tan(steer) / wheelbase), less lock at speed, weight
+    // that leans in the bends, the camber pulling a little toward the ditch. Keyboard or a gamepad.
+    const pad = (navigator.getGamepads?.() || [])[0] || null, ax = (i) => pad ? (Math.abs(pad.axes[i] || 0) > .12 ? pad.axes[i] : 0) : 0, bt = (i) => pad?.buttons?.[i]?.value || 0;
+    const on = !!H.eng, thr = on ? Math.max(K.has('KeyW') || K.has('ArrowUp') ? 1 : 0, bt(7), Math.max(0, -ax(1))) : 0, brk = Math.max(K.has('KeyS') || K.has('ArrowDown') ? 1 : 0, bt(6), Math.max(0, ax(1) * 1.2));
+    const keySteer = (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0) - (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0), padSteer = -ax(0);
+    const want = padSteer || keySteer, rate = padSteer ? 6 : keySteer ? (Math.sign(keySteer) !== Math.sign(H.steer) && Math.abs(H.steer) > .05 ? 3.6 : 1.6) : 4.2;   // the wheel self-centres; a counter-steer is quick   // keys turn the wheel at a hand's speed; let go and it comes back
+    H.steer += Math.max(-rate * dt, Math.min(rate * dt, want - H.steer));
+    const v = H.v, RD = H.road, edge = Math.abs(H.lat) > ROAD.half;
+    const acc = thr * 3.3 * (1 - v / 27) - brk * 8.5 - .3 - v * v * .0011 - (edge ? 2.2 + v * .15 : 0);
+    H.v = Math.max(0, Math.min(26, v + acc * dt));
+    const lock = .45 / (1 + H.v * H.v / 45), delta = H.steer * lock, yawRate = H.v * Math.tan(delta) / 2.6;
+    H.h += yawRate * dt;
+    const fw = V(Math.sin(H.h), 0, Math.cos(H.h)), rt = V(-Math.cos(H.h), 0, Math.sin(H.h));
+    H.drift += ((Math.sin(t * .37) * .6 + Math.sin(t * 1.1 + 1) * .3) - H.drift) * dt * .5;   // the camber and the wind off the fields
+    H.pos.addScaledVector(fw, H.v * dt).addScaledVector(rt, H.drift * .22 * Math.min(1, H.v / 8) * dt);
+    const lc = RD.locate(H.pos.x, H.pos.z, H.s); H.s = lc.s; H.lat = lc.lat; H.dist += H.v * dt;
+    // the gravel: it shakes the wheel and drags the car; past it, the bank
+    if (edge && H.v > 1) { H.verge -= dt; if (H.verge <= 0) { H.verge = .12; A?.mechanicalNoise(.14, 260, .9, .07 + H.v * .006, H.lat > 0 ? .6 : -.6); G.peril?.shake?.(.05 + H.v * .004); } H.steer += (Math.random() - .5) * .25 * dt * H.v; }
+    if (Math.abs(H.lat) > ROAD.shoulder + .12) { if (H.v > 1.6) { startCrash(H, 'bank', Math.sign(H.lat)); return; } H.pos.addScaledVector(rt, -Math.sign(H.lat) * (Math.abs(H.lat) - ROAD.shoulder - .1)); H.v = 0; }
+    // the lorry in the other lane
+    const T = RD.truck; if (T.on && Math.abs(T.s - H.s) < 4.6 && H.lat < .7) { startCrash(H, 'truck', -1); return; }
+    if (T.on && T.s - H.s < 60 && T.s > H.s && !T.honked && H.lat < 1.0) { T.honked = true; A?.mechanicalTone?.(330, 311, 1.4, 'sawtooth', .05, -.3); }
+    // the road only goes one way: past the end of it is the start of it again
+    if (H.s > RD.L - 40) { const o = RD.world(40, H.lat); H.pos.set(o.x, 0, o.z); H.h = RD.at(40).h + (H.h - lc.h); H.s = 40; H.wraps++; dropOut(.7); }
+    car.position.set(H.pos.x, 0, H.pos.z);
+    H.pitch += ((-acc * .006) - H.pitch) * Math.min(1, dt * 3); H.roll += ((-yawRate * H.v * .004) - H.roll) * Math.min(1, dt * 3);
+    car.rotation.set(H.pitch, H.h + Math.PI, H.roll + Math.sin(t * 13) * .002 * (on ? 1 : 0) + (edge ? Math.sin(t * 31) * .012 : 0));
     car.userData.wheels?.forEach(w => { w.rotation.x -= H.v * dt * 3; });
-    // the road only goes one way: past the end of the lane it is the start of the lane again
-    if (car.position.z > 58) { car.position.z = 16; H.wraps++; dropOut(.7); if (G.scene.fog) G.scene.fog.density = .2; }
-    if (G.scene.fog) G.scene.fog.density += (Math.min(.11, H.fog0 + .02 + H.dist * .0011) - G.scene.fog.density) * Math.min(1, dt * 1.5);
-    H.eng?.setRpm?.(850 + H.v * 160 + Math.sin(t * 3) * 30);
+    H.wheel = delta * 9;
+    if (G.scene.fog) G.scene.fog.density += (RD.fogAt(H.s) * (1 + Math.max(0, t - 30) / 200) - G.scene.fog.density) * Math.min(1, dt * .8);
+    RD.update(dt, t, { s: H.s });
+    H.eng?.setRpm?.(800 + (H.v % 7.5) / 7.5 * 2600 * Math.min(1, H.v / 2) + thr * 300);
+    speedo(H.v);
     G.carEntry?.();
     // the passenger: breathing, the head on the glass
     const Pp = H.P; Pp.pose = 'sit';
@@ -1120,9 +1142,77 @@ export function createEmptying(G) {
       const seat = SEAT_D.clone().applyMatrix4(car.matrixWorld), sh = on ? .002 + H.v * .0003 : 0;
       cam.position.copy(seat); cam.position.x += (Math.random() - .5) * sh; cam.position.y += (Math.random() - .5) * sh * 1.4;
       H.lk = (H.lk || 0) + ((K.has('KeyE') ? -1.05 : 0) - (H.lk || 0)) * Math.min(1, dt * 4);   // E: a look across at the passenger seat
-      cam.rotation.order = 'YXZ'; cam.rotation.set(-.07 + (H.lk || 0) * .1, car.rotation.y + (H.lk || 0), car.rotation.z * 2);
-      mistTo(Math.min(.8, .12 + t * .009));
+      cam.rotation.order = 'YXZ'; cam.rotation.set(-.035 + (H.lk || 0) * .1, car.rotation.y + (H.lk || 0), car.rotation.z * 2);
+      mistTo(Math.min(.3, .08 + t * .004));   // the glass fogs a little, never enough to hide the road
+      if (Math.abs(cam.fov - 68) > .1) { cam.fov = 68; cam.updateProjectionMatrix(); }
     }
+  }
+  // the speed, small, under the windscreen, as the needle would read it
+  function speedo(v) {
+    let el = document.getElementById('speedo');
+    if (!el) { el = document.createElement('div'); el.id = 'speedo'; el.style.cssText = 'position:fixed;left:50%;bottom:9%;transform:translateX(-50%);font:600 15px/1 "IBM Plex Mono",monospace;letter-spacing:.2em;color:#d88a2a;text-shadow:0 0 6px #6a3008;z-index:40;pointer-events:none;opacity:.85'; document.body.appendChild(el); }
+    el.style.display = v === null || RITE.hospital?.shot ? 'none' : 'block'; if (v !== null) el.textContent = Math.round(v * 3.6) + ' km/h';
+  }
+  // ---- off the road: down the bank and into the ditch, or into the lorry. It is not survivable. ----
+  function startCrash(H, kind, side) {
+    const A = G.audio(); H.crash = { kind, side, t: 0, v0: Math.max(H.v, 6), p0: H.pos.clone(), hit: false };
+    A?.mechanicalNoise(.9, 2400, 1.6, .18, side * .5);   // the tyres on the grass, then nothing under them
+    H.eng?.setRpm?.(4200); G.block(true); speedo(null);
+  }
+  function crashGlass() {
+    let el = document.getElementById('crash-glass'); if (el) return el;
+    el = document.createElement('canvas'); el.id = 'crash-glass'; el.width = 960; el.height = 540;
+    el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:45;pointer-events:none;opacity:0;transition:opacity .08s';
+    const g = el.getContext('2d'), cx = 960 * (.45 + Math.random() * .1), cy = 540 * .38;
+    // the star where the head went in, and the cracks running out of it
+    g.strokeStyle = 'rgba(235,240,240,.75)'; g.lineWidth = 1.2;
+    for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28; let x = cx, y = cy; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += Math.cos(a + (Math.random() - .5) * .5) * (20 + Math.random() * 70); y += Math.sin(a + (Math.random() - .5) * .5) * (20 + Math.random() * 70); g.lineTo(x, y); } g.stroke(); }
+    for (let r = 18; r < 260; r += 22 + Math.random() * 30) { g.beginPath(); for (let a = 0; a < 6.4; a += .35) g.lineTo(cx + Math.cos(a) * r * (1 + (Math.random() - .5) * .3), cy + Math.sin(a) * r * .8 * (1 + (Math.random() - .5) * .3)); g.strokeStyle = `rgba(230,235,235,${.5 - r / 700})`; g.stroke(); }
+    // and on the inside of the glass, his blood, painted (js/flesh.js)
+    for (let i = 0; i < 3; i++) { const b = bloodTexture(300 + i + Math.floor(Math.random() * 99), { size: 256 }).image; const w = 260 + Math.random() * 220; g.globalAlpha = .9; g.drawImage(b, cx - w / 2 + (Math.random() - .5) * 120, cy - w / 2 + (Math.random() - .5) * 80, w, w); }
+    g.globalAlpha = 1; document.body.appendChild(el); return el;
+  }
+  function crashTick(H, car, c, dt) {
+    const C = H.crash, A = G.audio(); C.t += dt; const t = C.t;
+    const rt = V(-Math.cos(H.h), 0, Math.sin(H.h)), fw = V(Math.sin(H.h), 0, Math.cos(H.h));
+    if (C.kind === 'bank') {
+      // over the lip, nose down, rolling toward the water; then into it
+      const k = Math.min(1, t / 1.1), e = k * k;
+      const pos = C.p0.clone().addScaledVector(fw, C.v0 * .55 * Math.min(t, 1.4)).addScaledVector(rt, C.side * (3.8 * k + (t > 1.1 ? .3 : 0)));
+      const sink = t < 1.1 ? 0 : Math.min(1.1, (t - 1.1) * .25);
+      car.position.set(pos.x, ROAD.field * e - sink, pos.z);
+      car.rotation.set(.55 * e + (t > 1.1 ? .1 : 0), H.h + Math.PI + C.side * .25 * e, -C.side * (1.05 * e + (t > 1.1 ? .2 : 0)));
+    } else {
+      // the lorry: the bonnet folds, the car is pushed back and round
+      const k = Math.min(1, t / .5); car.position.set(C.p0.x - fw.x * 3 * k, 0, C.p0.z - fw.z * 3 * k); car.rotation.set(-.08 * k, H.h + Math.PI + .9 * k * C.side, .1 * k);
+    }
+    const hitAt = C.kind === 'bank' ? 1.1 : .02;
+    if (!C.hit && t >= hitAt) {
+      C.hit = true; G.peril?.shake?.(1.4); G.glitch?.(2.2);
+      A?.mechanicalNoise(.6, 120, 2.2, .45, 0); A?.mechanicalNoise(.4, 3200, 1.2, .3, 0); A?.mechanicalTone?.(70, 30, .8, 'sine', .3, 0);
+      H.eng?.stop?.(); H.eng = null; c.heads.forEach(h => { h.intensity = 40; }); headBeams(car).forEach(b => b.visible = false);
+      const gl = crashGlass(); gl.style.opacity = '1'; veilTo('#5a0000', .55, .08); later(.25, () => veilTo('#5a0000', .15, .6));
+      if (C.kind === 'bank') later(.9, () => { A?.setMuffle?.(true, 1.5); A?.mechanicalNoise(3, 300, .6, .12, 0); });   // the water comes in through the dashboard
+      H.P.spine.rotation.x += .6;
+    }
+    // the camera: his head goes forward into the wheel and the glass, and comes back wrong
+    const seat = SEAT_D.clone().applyMatrix4(car.matrixWorld); car.updateMatrixWorld(true);
+    const jolt = C.hit ? Math.max(0, 1 - (t - hitAt) * 2.5) : 0;
+    cam.position.copy(seat).addScaledVector(fw, .35 * jolt);
+    cam.rotation.order = 'YXZ'; cam.rotation.set(-.07 + car.rotation.x * .8 + .3 * jolt + (C.hit ? .25 : 0), car.rotation.y + (C.hit ? .2 * C.side : 0), car.rotation.z * 1.2 + (C.hit ? -.25 * C.side : 0));
+    if (C.hit && C.kind === 'bank') { if (G.scene.fog) { G.scene.fog.color.lerp(new THREE.Color(0x0a1410), dt * .8); G.scene.fog.density = Math.min(.5, G.scene.fog.density + dt * .08); } }
+    if (t > hitAt + 3.4 && !C.black) { C.black = true; veilTo('#000', 1, 1.6); }
+    if (t > hitAt + 5.2 && !C.done) { C.done = true; finishCrash(H, C); }
+  }
+  function finishCrash(H, C) {
+    H.phase = 'dead'; document.getElementById('crash-glass')?.remove(); G.audio()?.setMuffle?.(false, .5);
+    const N = X().nm(H.k), p = pr3(H.k), km = Math.round(H.dist / 100) / 10;
+    X().truths?.().push(C.kind === 'bank' ? `Tobia drove ${N} off the provinciale into the ditch.` : `Tobia drove into the lorry with ${N} beside him.`);
+    G.end({ id: 'ditch', title: C.kind === 'bank' ? 'The Ditch' : 'The Lorry',
+      copy: C.kind === 'bank' ? `The car went down the bank and into the ditch nose first, and turned over in the black water. The windscreen came in. They found it in the morning, with ${N} still belted into the passenger seat, ${p.his} head on the glass, as if ${p.he} had slept the whole way. The sign two hundred metres back said OSPEDALE 4 km. It always says four.` : `The lorry did not brake. Nobody on the provinciale at that hour brakes. ${N} was in the passenger seat. The driver said he never saw a car, only the fog light up, and a face.`,
+      small: `S.P. 41 delle Valli, ${km} km from the house.`, voice: 'He was taking someone to the hospital. There is no hospital on that road.',
+      ledger: [`You were driving ${N} to the hospital.`, `${km} km on the provinciale, in fog.`, C.kind === 'bank' ? (Math.abs(H.road.at(H.s).k) > 1 / 90 ? 'You left the road at a bend with a shrine at it.' : 'You left the road on a straight, where the fog came across it.') : 'You were on the wrong side of the line when the lorry came.', 'What would have stopped it: slower. Or leaving ' + p.him + ' at the house, where someone could have called a doctor.'] });
+    G.endStory(); later(2.3, () => veilTo('#000', 0, 2.4));   // the ending screen comes up out of the black
   }
   function endHospital(s) {
     const H = RITE.hospital; if (!H || H.phase !== 'drive') return; H.phase = 'ending';
@@ -1130,8 +1220,10 @@ export function createEmptying(G) {
     later(1.6, () => {
       const c = G.car(), car = c.car; H.eng?.stop?.(); H.eng = null;
       c.heads.forEach(h => { h.intensity = 0; h.visible = false; }); c.dashGlow.material.color.set(0x1a1408); if (car.userData.dashLight) car.userData.dashLight.intensity = 0;
+      car.traverse(o => { if (o.userData.glass0) { o.material = o.userData.glass0; o.userData.glass0 = null; } });
+      (H.carParent || G.zones().road.group).add(car); headBeams(car).forEach(b => b.visible = false); speedo(null);
+      G.enterZone('road', [3.6 - 1.9, 0, 9.4]);
       car.position.set(3.6, 0, 9); car.rotation.set(0, 0, 0); c.at = 'porch'; G.carEntry?.();
-      if (G.scene.fog) G.scene.fog.density = H.fog0;
       cam.fov = H.fov0; cam.updateProjectionMatrix();
       G.endStory();
       anchor.position.set(car.position.x - 1.9, 0, car.position.z + .4); cam.position.set(0, 1.63, 0); cam.rotation.set(-.05, 0, 0); G.resetLook?.();
