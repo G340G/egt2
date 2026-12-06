@@ -775,7 +775,7 @@ export function createSociety(G) {
   function keepHome(n) { if (!n._home) n._home = { x: n.object.position.x, z: n.object.position.z, y: n.object.position.y, r: n.object.rotation.y, seated: !!n.seated, parent: n.object.parent }; }
   function returnHome(n) { const h = n._home; if (!h) return; if (n.object.parent !== h.parent) { n.object.parent?.remove(n.object); h.parent.add(n.object); } n.object.position.set(h.x, h.y, h.z); n.object.rotation.y = h.r; n.seated = h.seated; n.walking = false; n.object.visible = true; n.borrowed = false; n.lookAt = null; }
   function sendTo(k, zoneName, x, z, yaw) { const n = npcOf(k); if (!n) return; keepHome(n); const zg = zoneOf(zoneName).group; if (n.object.parent !== zg) { n.object.parent?.remove(n.object); zg.add(n.object); } n.object.position.set(x, 0, z); n.object.rotation.y = yaw; n.seated = false; n.posed = false; n.walking = false; n.object.visible = true; n.borrowed = zoneName !== 'home'; }
-  function walkTo(k, path, then) { const n = npcOf(k); if (!n) return; keepHome(n); n.seated = false; n.posed = false; R.moves = R.moves.filter(m => m.k !== k); R.moves.push({ k, n, path: path.slice(), then }); }
+  function walkTo(k, path, then) { const n = npcOf(k); if (!n) return; keepHome(n); path = fromTable(n, path); n.seated = false; n.posed = false; R.moves = R.moves.filter(m => m.k !== k); R.moves.push({ k, n, path: path.slice(), then }); }
   // Leaving people approach the front door from one side (x ±1.15, z 6.7), out of the line
   // of the doorway, and only step through it when Tobia is not standing there. The last two
   // waypoints are flagged 'door' so the walker loop can hold them at the side point.
@@ -1141,6 +1141,17 @@ export function createSociety(G) {
   // past someone sitting, and they sit down from behind their own chair (Franco was walking through Anna)
   function aisleX(x) { const T = G.seats(); const cx = T ? T.top[0] : -6.5; return x < cx ? cx - 1.6 : cx + 1.5; }
   function pathFromSeat(n, to) { const o = n.object.position, a = { x: aisleX(o.x), z: o.z }, rest = navPath(G.home(), a, to) || [to]; return [[a.x, a.z], ...rest.map(p => [p.x, p.z])]; }
+  // v49: whoever gets up from the table steps straight back from the chair into the aisle first, then goes round
+  // the table; nobody slides along the row of chairs through the people sitting next to them
+  function fromTable(n, path) {
+    const T = G.seats(), o = n.object.position; if (!T || !path?.length || n.object.parent !== zoneOf('home')?.group) return path;
+    const cx = T.top[0], cz = T.top[1], atRow = Math.abs(o.x - cx) < 1.25 && Math.abs(o.z - cz) < 2.9, atEnd = Math.abs(o.x - cx) < .7 && Math.abs(o.z - cz) < 3.4;
+    if (!n.seated && !atRow && !atEnd) return path;
+    const a = atRow && !atEnd ? { x: aisleX(o.x), z: o.z } : { x: o.x, z: o.z + Math.sign(o.z - cz) * .75 };
+    const first = { x: path[0][0], z: path[0][1] }; if (Math.hypot(first.x - a.x, first.z - a.z) < .3) return path;
+    const via = navPath(G.home(), a, first) || [];
+    return [[a.x, a.z], ...via.map(p => [p.x, p.z]), ...path];
+  }
   function walkBackHome(k) { const n = npcOf(k); if (!n || !n._home) { if (n) returnHome(n); return; } const h = n._home, a = { x: aisleX(h.x), z: h.z }, path = navPath(G.home(), n.object.position, a) || [a]; walkTo(k, [...path.map(p => [p.x, p.z]), [a.x, a.z]], () => returnHome(n)); }
   // ---- v37: the husband's bowl. Not a prop: a place at the table that is still being kept. It is never
   // quite as it was on the last visit; Anna watches hands that come near it; eating from it is done a
@@ -1376,7 +1387,7 @@ export function createSociety(G) {
       if (!m.alive || R.dead.has(m.k) || R.scene) continue;
       const age = now() - m.born;
       if (m.kind === 'lead' && !m.placed && age > 30) { m.placed = true; if (G.zone() === 'home' && alive('primo')) say('primo', 'Walter has gone to the church with the charges. He asked if you would give him a hand. (He says it to his plate.)'); sendTo('walter', 'road', 33.5, -14.2, Math.PI * .9); }
-      if (false && m.kind === 'cleaver' && !m.placed && age > 25 && G.zone() === 'home' && !S.ui) { m.placed = true; say(null, 'Franco gets up, takes the joint from the cold larder, and goes to the kitchen table to cut it.'); walkTo('franco', [[-7.75, npcOf('franco')?.object.position.z ?? 0], [-7.75, -5.2], [-8.05, -5.75]], () => { const n = npcOf('franco'); if (n) n.object.rotation.y = Math.PI; }); }
+      if (false && m.kind === 'cleaver' && !m.placed && age > 25 && G.zone() === 'home' && !S.ui) { m.placed = true; say(null, 'Franco gets up, takes the joint from the cold larder, and goes to the kitchen table to cut it.'); walkTo('franco', [[-8.1, npcOf('franco')?.object.position.z ?? 0], [-8.1, -5.2], [-8.05, -5.75]], () => { const n = npcOf('franco'); if (n) n.object.rotation.y = Math.PI; }); }
       if (m.kind === 'cord' && !m.placed && age > 40 && G.zone() === 'home' && !S.ui && near('dario', 12)) { m.placed = true; say('dario', '(He stops beside your chair.) Come down later. I’ll show you instead.'); later(6, () => leaveHouse('dario', () => sendTo('dario', 'cellar', 0, -.6, Math.PI))); }
       if (!G.canAct() || S.ui || G.linesBusy()) continue;
       if (m.kind === 'fridge' && age > 40 && G.zone() === 'home' && near('gabri', 3.2) && alone(5, ['gabri'])) { fridgeScene(m); return; }

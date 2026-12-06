@@ -1639,7 +1639,7 @@ function buildChurch() {
   addCandle(z.group, -1.2, 1.13, -14.4, false, true);
   addCandle(z.group, 0, 1.13, -14.4, false, true);
   addCandle(z.group, 1.2, 1.13, -14.4, false, true);
-  addLook(z.group,0,1.4,-13.5,'The altar','Under the cloth is a butcher’s key. On top of it sits a glass of pump water. Nobody has drunk from it.');
+  addLook(z.group,0,1.25,-14.85,'The altar','Under the cloth is a butcher’s key. On top of it sits a glass of pump water. Nobody has drunk from it.');
   // A row of broken high windows admits cold vertical light.
   for (let side of [-1, 1]) for (let i = 0; i < 4; i++) {
     const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.2), new THREE.MeshBasicMaterial({ color: 0x99a5a4, transparent: true, opacity: .13, side: THREE.DoubleSide }));
@@ -1666,6 +1666,8 @@ function buildChurch() {
   addClueMesh(z.group,new THREE.Vector3(storyRef.lectern.x,storyRef.lectern.y,storyRef.lectern.z),'Mass Register','The page lists a sequence of stations. The numbering jumps from the eleventh to the fourteenth. On the reverse: “no funeral.”','mass','book',{requiresFlag:'talked-remo',blockedHint:'Speak with Don Remo before examining the Mass Register.'});
   addDoor(z.group,0,11.9,'the churchyard','road',[0,0,-29],false,{style:'roman'});
   z.mist = addFog(z.group, 38, 36, 0xb7bcb8, 67);
+  // v49: the altar table and the marble altar are solid: Tobia walks round them, not through them
+  z.solids.push({ minX: -2.5, maxX: 2.5, minZ: -12.9, maxZ: -11.1 }, { minX: -1.8, maxX: 1.8, minZ: -14.95, maxZ: -13.85 });
   z.solids.push({ minX: -9, maxX: -8.7, minZ: -17, maxZ: 12 }, { minX: 8.7, maxX: 9, minZ: -17, maxZ: 12 }, { minX: -9, maxX: 9, minZ: -17.3, maxZ: -17 }, { minX: -9, maxX: -5, minZ: 11.7, maxZ: 12 }, { minX: 5, maxX: 9, minZ: 11.7, maxZ: 12 });
   return z;
 }
@@ -7377,7 +7379,9 @@ function buildLightingV8() {
   // A single sconce beside the cracked plaster: the eye goes to the wall that talks.
   addLamp(H, -9.62, 2.0, -3.9, { style: 'gothic', rotY: Math.PI / 2, color: 0xff9a50, intensity: 2.4, distance: 5, flicker: .12 });
   // The nave: candelabra at the altar and a shaft from above, framing the rood.
-  const C = zones.church.group; addCandelabra(C, -1.7, -13.2); addCandelabra(C, 1.7, -13.2);
+  // v49: the candelabra stand beside the altar, not in the gap behind the altar table, so Tobia can walk round to the candles
+  const C = zones.church.group; addCandelabra(C, -2.3, -14.4); addCandelabra(C, 2.3, -14.4);
+  zones.church.solids.push({ minX: -2.45, maxX: -2.15, minZ: -14.55, maxZ: -14.25 }, { minX: 2.15, maxX: 2.45, minZ: -14.55, maxZ: -14.25 });
   addLightShaft(C, new THREE.Vector3(.4, 7.4, -14.5), new THREE.Vector3(0, 0, -11.6), 1.7, 0xdfe2e6, .05);
   addLightShaft(C, new THREE.Vector3(0, 5.8, 11.5), new THREE.Vector3(0, 0, -2), 1.3, 0xe8e2d0, .028);
   // The empty house: cold light through the broken window onto the newspapers.
