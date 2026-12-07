@@ -4,10 +4,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { PEOPLE, LIVED_MOMENTS, HOUSE_WORDS, JOBS, SUBCULTURE, CORRUPTION, SOCIAL, BIANCO, personFor } from './people.js';
 import { makePerson, updatePerson, personalize, leatherJacket, faceShadows, perfectoOpen, poseHand, settleArms } from './rig.js';
 import { armAngles } from './expression.js';
+import * as PILLS from './pills.js';
 import { createSociety } from './society.js';
 import { createEmptying } from './emptying.js';
 import { buildProvinciale } from './drive.js';
@@ -288,6 +290,53 @@ const FishShader = {
       vec3 smear = texture2D(tDiffuse, clamp(0.5 + (uv - 0.5) * 0.985, 0.0, 1.0)).rgb; col = mix(col, smear, clamp(r2 * 2.6 * rim, 0.0, 0.6));
       col *= 1.0 - clamp(r2 * 2.4 * rim, 0.0, 0.85); gl_FragColor = vec4(col, 1.0); }`
 };
+// v50 — P-FRAMES. What SATRAGNOSIUM does to the eye: the picture stops refreshing in blocks, as a damaged
+// video stream does when the keyframes are lost and only the motion (P-frame) data keeps coming: old pixels
+// stay where they were and are dragged along with every turn of the head, colours tear, and noise
+// eats the blocks. A feedback buffer holds the previous output; each 1/40-of-the-screen block either
+// refreshes from the new frame or keeps the old one, pushed along the camera's motion.
+class MoshPass extends Pass {
+  constructor() {
+    super(); this.amount = 0; this.motion = new THREE.Vector2(); this.time = 0;
+    const o = { type: THREE.HalfFloatType }; this.rt = [new THREE.WebGLRenderTarget(4, 4, o), new THREE.WebGLRenderTarget(4, 4, o)]; this.i = 0;
+    this.mat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, tPrev: { value: null }, amount: { value: 0 }, motion: { value: this.motion }, time: { value: 0 }, grid: { value: new THREE.Vector2(40, 23) } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tPrev; uniform float amount; uniform vec2 motion; uniform float time; uniform vec2 grid; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main(){
+          vec2 b = floor(vUv * grid), f = vec2(floor(time * 9.0));
+          float keep = step(1.0 - amount * 0.92, h(b + f * 0.37));                 // this block missed its refresh
+          vec2 mv = motion * (0.6 + 1.4 * h(b + 3.1)) + (vec2(h(b + f), h(b - f)) - 0.5) * 0.004 * amount;   // and slides with the motion
+          vec3 now = texture2D(tDiffuse, vUv).rgb, old = texture2D(tPrev, clamp(vUv - mv, 0.0, 1.0)).rgb;
+          vec3 col = mix(now, old, keep * clamp(amount * 1.15, 0.0, 0.985));
+          float tear = step(0.985 - amount * 0.05, h(vec2(b.y, f.x)));               // a row of blocks in the wrong colour plane
+          col = mix(col, vec3(col.g, col.b, col.r) * vec3(1.2, 0.8, 1.1), tear * amount * 0.7);
+          col += (h(vUv * vec2(640.0, 360.0) + time * 31.0) - 0.5) * 0.18 * amount;   // and noise
+          col = mix(col, floor(col * 6.0) / 6.0, step(0.93, h(b + f * 1.7)) * amount);   // quantised blocks
+          gl_FragColor = vec4(col, 1.0); }` });
+    this.quad = new FullScreenQuad(this.mat);
+  }
+  setSize(w, h) { this.rt.forEach(r => r.setSize(w, h)); }
+  render(renderer, writeBuffer, readBuffer) {
+    const u = this.mat.uniforms, src = this.rt[this.i], dst = this.rt[1 - this.i];
+    u.tDiffuse.value = readBuffer.texture; u.tPrev.value = src.texture; u.amount.value = this.amount; u.time.value = this.time;
+    renderer.setRenderTarget(dst); this.quad.render(renderer);                       // the frame as it will be remembered
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); if (this.clear) renderer.clear(); this.quad.render(renderer);
+    this.i = 1 - this.i;
+  }
+}
+const moshPass = new MoshPass(); moshPass.enabled = false; composer.addPass(moshPass);
+const MOSH = { v: 0, target: 0, until: 0, q: new THREE.Quaternion(), e0: null };
+function mosh(amount = .6, sec = 6) { MOSH.target = Math.max(MOSH.target, amount); MOSH.until = Math.max(MOSH.until, elapsed + sec); }
+function updateMosh(dt) {
+  if (elapsed > MOSH.until) MOSH.target = Math.max(0, MOSH.target - dt * .12);
+  MOSH.v += (MOSH.target - MOSH.v) * Math.min(1, dt * 1.5);
+  const on = MOSH.v > .01 && !LOW_STRAIN; if (on && !moshPass.enabled) { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); moshPass.setSize(s.x, s.y); }
+  moshPass.enabled = on; if (!on) return;
+  camera.getWorldQuaternion(MOSH.q); const e = new THREE.Euler().setFromQuaternion(MOSH.q, 'YXZ');
+  if (MOSH.e0) { let dy = e.y - MOSH.e0.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); moshPass.motion.set(-dy * .55, (e.x - MOSH.e0.x) * .55); } MOSH.e0 = e;
+  moshPass.amount = MOSH.v; moshPass.time = elapsed;
+}
 const fishPass = new ShaderPass(FishShader); fishPass.enabled = false; composer.addPass(fishPass);
 const FISH = { v: 0, pulse: 0, pulseT: 0 };
 function fishPulse(a = .35, sec = 3) { FISH.pulse = Math.max(FISH.pulse, a); FISH.pulseT = Math.max(FISH.pulseT, sec); }
@@ -1464,6 +1513,14 @@ function buildHome() {
   addBox(z.group, -3.2, 1.45, -1.4, .22, 2.9, 6.8, M.darkWall); addBox(z.group, 4.8, 1.45, -2.1, .22, 2.9, 6.0, M.wall);
   // The dresser in the corner: a two-part Po-valley kitchen dresser (credenza con alzata), see buildDresser.
   storyRef.dresser = buildDresser(z.group, -9.08, -3.8);
+  // v50: SATRAGNOSIUM, in the dresser: everything the house takes, kept where the bread is kept (see js/pills.js)
+  { const g = storyRef.dresser.group, wy = .92 + .035, uy = .92 + .035 + .42 + .009, put = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
+    put(PILLS.carton('compresse'), .44, wy, .2, .3); put(PILLS.carton('capsule'), .45, wy + .022, .21, -.2);
+    put(PILLS.blister('oval', { empty: 9 }), .47, wy + .002, .36, 1.2); put(PILLS.blister('capsule', { cols: 2, rows: 5, empty: 3 }), .43, wy + .002, .47, .1);
+    put(PILLS.amberVial(), .5, wy, .06); { const v = put(PILLS.amberVial(), .44, wy + .016, -.06); v.rotation.z = Math.PI / 2; }
+    PILLS.scatter(g, new THREE.Vector3(.48, wy, -.16), 9);
+    put(PILLS.glassBottle(), .18, uy, .42); put(PILLS.glassBottle(), .2, uy, .5, 1); put(PILLS.tub(), .2, uy, .3); put(PILLS.tub(), .17, uy, .2, 2); put(PILLS.carton('perle'), .2, uy, -.36, 1.57);
+    storyRef.pills = addLook(z.group, -9.08 + .48, 1.02, -3.8 + .2, 'SATRAGNOSIUM', 'Cartons, blister strips, an amber chemist’s bottle, brown drop bottles behind the glass. The same name on all of them: SATRAGNOSIUM. Pink ovals, red-and-white capsules, white scored tablets, little green sugared ones. Somebody has pencilled tallies on the labels. The pharmacy stamp is from a town forty kilometres away. The expiry date is 1979.', 1.9); }
   // ---- The dining table: thirteen places and one for the guest, white plastic garden chairs (script, scene 6).
   buildDiningRoom(z);
   // ---- The kitchen corner: the refrigerator that hums a flat B, the silent quiz show, the wrong calendar.
@@ -4686,7 +4743,7 @@ function loop() {
   { const fa = society?.distort || 0; fleshPass.uniforms.amount.value = fa; fleshPass.uniforms.time.value = t * .001; fleshPass.enabled = fa > .004; }
   bloom.strength = .24 + dread * .15; bloom.threshold = .78 - dread * .12;
   storyTick(dt, t);
-  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt); updateFish(dt);
+  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt); updateFish(dt); updateMosh(dt);
   lightBudget(dt); shadowTick();
   perilCamPre(t); emptying?.renderPre(); composer.render(); emptying?.renderPost(); perilCamPost();
 }
@@ -8650,7 +8707,7 @@ society = createSociety({ THREE, camera, playerAnchor, look, attend, beginIntera
   clues: () => collected.size,
   progress: () => Math.min(1, collected.size / 8 * .7 + ['altar-lit', 'darkroom-cleared', 'church-collapsed', 'escaped-forest'].filter(f => storyFlags.has(f)).length * .075),
   peril: { PERIL, splat: bloodSplat, vanCut, trapPulse, deathFall, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
-emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society: () => society, elapsed: () => elapsed, speed: () => 1,
+emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society: () => society, mosh: (a, s) => mosh(a, s), moshLevel: () => MOSH.v, elapsed: () => elapsed, speed: () => 1,
   zoneObj: () => zone, zoneName: () => currentZone, zones: () => zones, home: () => zones.home, seats: () => storyRef.tableSeats, people: socialPeople, first: () => welcome.first,
   canAct: () => playerInputEnabled(), running: () => gameStarted && !gameEnded, introDone: () => !!society?.S?.introDone, block: (v) => { emptyBlock = !!v; if (v) keys.clear(); },
   subjective: () => (!!storyScene && storyScene.type !== 'hold') || !!docOpen || listeningPending || !!bench || !!PERIL.reflex || !!cultFateActive || gameEnded,
@@ -8663,7 +8720,7 @@ emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society:
   story: (o) => { cancelHold(); storyScene = o; setCinema(true); }, endStory: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); },
   bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, cellarDoor: () => cellarDoor,
   provinciale: () => zones.provinciale ? PROV : (PROV = buildProvinciale({ newZone })), end: (E) => showSocialEnding(E, true), el: (id) => $(id), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); } });
-if (TEST_MODE) window.__epi = { emptying: () => emptying, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, FISH, fishPass, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, FISH, fishPass, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);
