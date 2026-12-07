@@ -142,9 +142,12 @@ export function createEmptying(G) {
     }
     if (mode === 'game') {
       const g = RITE.game, at = g.camAt || g.handAt || H;
-      if (g.phase === 'play') {  // over his hand, close, from where Tobia stands with the knife: the fingers fill the frame
-        const pos = at.clone().add(V(0, .46, 0)).addScaledVector(g.camFrom || V(0, 0, 1), .3);
-        return { pos, look: at.clone().add(V(0, -.01, 0)), fov: 40, rate: 6, key: 'gameplay' };
+      if (g.phase === 'play' || (g.phase === 'after' && g.cut && g.t < 3)) {  // over his hand, close, from where Tobia stands with the knife: the fingers fill the frame
+        // v50: steeply over the spread fingers from across the table, close enough that the knife's handle leaves the top of frame
+        // v50: low over the fingertips, looking back along the spread hand toward his wrist: the gaps run toward the lens
+        const P = g.pn?.rig, w = P ? P.arms[1].wr.getWorldPosition(V()) : at.clone(), el = P ? P.arms[1].el.getWorldPosition(V()) : at.clone().add(V(-1, 0, 0)), f = w.clone().sub(el).setY(0).normalize();
+        const lat = V(-f.z, 0, f.x), sd = Math.sign(lat.x * (T0().top[0] - w.x) + lat.z * (T0().top[1] - w.z)) || 1, mid = w.clone().addScaledVector(f, .085), pos = mid.clone().addScaledVector(f, .2).addScaledVector(lat, .17 * sd).add(V(0, .33, 0));
+        return { pos, look: mid.clone().addScaledVector(f, .05).add(V(0, -.015, 0)), fov: 40, rate: 6, key: 'gameplay' };
       }
       const pos = clear(H, at.clone().add(V(0, .72, 0)).addScaledVector(g.camFrom || V(0, 0, 1), .62));
       return { pos, look: at.clone(), fov: 36, rate: 2.5, key: 'game' + (g.turn || '') };
@@ -232,6 +235,7 @@ export function createEmptying(G) {
     for (const c of cam.children) {
       sv.kids.push([c, c.position.clone(), c.visible]);
       if (L.hide.includes(c)) { c.visible = false; continue; }
+      if (TP.key === 'gamegameplay' && (c === L.torch || c === L.fill || c.isLight)) { c.visible = false; continue; }   // v50: no torch or lens fill a hand's length from the fingers
       if (c === L.torch) { c.position.copy(cam.worldToLocal(hand.clone().addScaledVector(fwd, .1))); continue; }
       if (c === L.torch.target) { c.position.copy(cam.worldToLocal(E.clone().addScaledVector(F, 8))); continue; }
       if (c === L.fill) continue;   // the soft fill stays with the lens: it lets his back read in the dark
@@ -444,11 +448,20 @@ export function createEmptying(G) {
   // Whoever moves in the silence lets it in. Nobody says what "it" is.
   // ---------------------------------------------------------------------------------------------
   const SEQ = [1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1];   // 1 = a beat on the tape, 0 = the silence
+  // v50: a kitchen knife as it is made (after common forged chef's / utility knives): a flat-ground blade whose edge
+  // sweeps up to the point, a steel bolster, a two-scale wooden handle with three brass rivets. Point at the origin.
   function knifeMesh() {
-    const g = new THREE.Group();
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(.018, .2, .003), new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: .22, metalness: .85 })); blade.position.y = .1; g.add(blade);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(.0095, .03, 4), blade.material); tip.rotation.z = Math.PI; tip.position.y = -.012; tip.scale.z = .2; g.add(tip);
-    const hd = new THREE.Mesh(new THREE.BoxGeometry(.026, .11, .02), new THREE.MeshStandardMaterial({ color: 0x2b1d14, roughness: .7 })); hd.position.y = .255; g.add(hd);
+    const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: .2, metalness: .9 });
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(-.016, .03, -.0155, .07); sh.lineTo(-.0155, .155); sh.lineTo(.0115, .155); sh.lineTo(.0115, .05); sh.quadraticCurveTo(.0105, .016, 0, 0);
+    const bg = new THREE.ExtrudeGeometry(sh, { depth: .0018, bevelEnabled: true, bevelThickness: .0006, bevelSize: .0008, bevelSegments: 1, curveSegments: 10 }); bg.translate(0, 0, -.0009);
+    const blade = new THREE.Mesh(bg, steel); g.add(blade);
+    const bloodM = new THREE.MeshStandardMaterial({ map: paintDrop(1), color: 0x7a1010, roughness: .35, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    for (const sd of [-1, 1]) { const bl = new THREE.Mesh(new THREE.PlaneGeometry(.03, .07), bloodM); bl.position.set(-.002, .035, sd * .0016); bl.rotation.y = sd < 0 ? Math.PI : 0; g.add(bl); }
+    const bol = new THREE.Mesh(new THREE.BoxGeometry(.03, .012, .012), steel); bol.position.set(-.002, .161, 0); g.add(bol);
+    const wood = new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: .62 }), brass = new THREE.MeshStandardMaterial({ color: 0xb08a48, roughness: .3, metalness: .85 });
+    const hd = new THREE.Mesh(new THREE.CapsuleGeometry(.011, .095, 4, 10), wood); hd.scale.set(1.15, 1, .78); hd.position.set(-.002, .222, 0); g.add(hd);
+    for (const y of [.19, .222, .254]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.0028, .0028, .021, 8), brass); r.rotation.x = Math.PI / 2; r.position.set(-.002, y, 0); g.add(r); }
+    g.userData.bloodM = bloodM;
     g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
   }
   function reelMesh() {
@@ -609,8 +622,20 @@ export function createEmptying(G) {
     override(pn, handOnCloth); g.handAt = pn.rig.arms[1].wr.getWorldPosition(V());
     g.camFrom = V(-Math.sign(g.handAt.x - G.seats().top[0]), 0, .3).normalize();
     BODY.drank += 1; BODY.sickAt = now() + 70; BODY.implicated += 1; G.block(true);
-    G.line(`(The grappa first. ${X().nm(pk)} lays his hand flat on the cloth and spreads the fingers. "Your knife, my hand. Eight. Between, not on.")`);
-    knifeHud(true, g);
+    G.clearLines?.(); g.say = `The grappa first. ${X().nm(pk)} spreads his fingers on the cloth. "Your knife, my hand. Eight. Between, not on."`;
+    knifeHud(true, g); quietTable(true);
+  }
+  // v50: while Tobia plays, nothing in the frame but the hand, the knife and the cloth: the table candles' flames
+  // (which sat right in the shot and blew it out) are snuffed, and the subtitles step out of the way
+  const T0 = () => G.seats();
+  function quietTable(on) {
+    const T = G.seats(); if (!T) return;
+    G.home().group.children.forEach(o => { if (Math.abs(o.position.y - T.topY) < .05 && Math.hypot(o.position.x - T.top[0], o.position.z - T.top[1]) < 2 && o.children.some(c => c.isPointLight)) o.children.forEach(c => { if (c.isMesh && c.material?.isMeshBasicMaterial) c.visible = !on; if (c.isPointLight) { if (on && c.userData.i0 === undefined) c.userData.i0 = c.intensity; c.intensity = on ? c.userData.i0 * .1 : c.userData.i0 ?? c.intensity; } }); });
+    // and the pendant over the table is turned down to a glow, so the skin and the cloth are not burnt white
+    G.home().group.traverse(o => { if (!o.isPointLight || o.position.y < 1.5 && o.parent === G.home().group) return; const w = o.getWorldPosition(V()); if (w.y < 1.6 || Math.hypot(w.x - T.top[0], w.z - T.top[1]) > 2.4) return;
+      if (on && o.userData.i0 === undefined) o.userData.i0 = o.intensity; if (o.userData.i0 !== undefined) o.intensity = on ? o.userData.i0 * .22 : o.userData.i0; });
+    const sw = document.getElementById('subtitle-wrap'); if (sw) sw.style.visibility = on ? 'hidden' : '';
+    const pr = document.getElementById('prompt'); if (pr) pr.style.visibility = on ? 'hidden' : '';
   }
   function bladeAt(g, sOff) {   // a point over the cloth across the spread hand: sOff is sideways, + toward his thumb
     const P = g.pn.rig, T = G.seats(), w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V());
@@ -625,11 +650,14 @@ export function createEmptying(G) {
     const A = KNIFE.amp;
     if (g.t > 1.4 && !g.down) g.sw += dt * g.speed;
     const per = 4 * A, ph = ((g.sw % per) + per) % per; g.s = ph < 2 * A ? -A + ph : 3 * A - ph;
-    let y = .075;
-    if (g.down) { const u = g.t - g.down.at; y = u < .07 ? .075 * (1 - u / .07) : u < .32 ? 0 : Math.min(.075, (u - .32) * .6); if (u > .45) g.down = null; }
-    const k = g.knife; k.visible = true; k.position.copy(bladeAt(g, g.down ? g.down.s : g.s)).add(V(0, y, 0)); k.rotation.set(.12, 0, 0);
+    // v50: it hovers a hand's height over the fingers and rocks a little with the sweep; SPACE drives it down
+    // in a few hundredths of a second, the point bites into the wood and stands there quivering, then comes up
+    const hov = .068 + Math.sin(g.sw * 90) * .004; let y = hov, wob = 0;
+    if (g.down) { const u = g.t - g.down.at; y = u < .055 ? hov * (1 - (u / .055) ** 2) : u < .34 ? -.004 : Math.min(hov, (u - .34) * .55); wob = u > .055 && u < .34 ? Math.sin((u - .055) * 70) * .09 * Math.exp(-(u - .055) * 9) : 0; if (u > .5) g.down = null; }
+    const k = g.knife; k.visible = true; k.position.copy(bladeAt(g, g.down ? g.down.s : g.s)).add(V(0, y, 0));
+    { const P = n.rig, w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V()), f = w.sub(el).setY(0).normalize(); k.rotation.set(0, Math.atan2(f.x, f.z) + Math.PI / 2, 0, 'YXZ'); k.rotation.x = g.down ? wob : -.1 + (g.s || 0) * .8; k.rotation.z = g.down ? 0 : -(g.s || 0) * 1.6; }
     // he waits, and then he does not
-    if (!g.down && g.t > 1.4) { g.idle += dt; if (g.idle > 7 && !g.nag) { g.nag = 1; G.line(`${X().nm(g.pk).toUpperCase()}: Go on, then. It doesn't bite. Not you.`); } if (g.idle > 30) finishPlay('faltered'); }
+    if (!g.down && g.t > 1.4) { g.idle += dt; if (g.idle > 7 && !g.nag) { g.nag = 1; g.say = `${X().nm(g.pk).toUpperCase()}: Go on, then. It doesn't bite. Not you.`; } if (g.idle > 30) finishPlay('faltered'); }
     knifeHud(true, g);
   }
   function onKey(code) {
@@ -640,14 +668,14 @@ export function createEmptying(G) {
     const dGap = Math.min(...KNIFE.gaps.map(o => Math.abs(s0 - o)));
     if (Math.abs(s0) > .064) {   // past the hand: the point goes into the cloth, nobody counts it
       A?.mechanicalNoise(.05, 1400, 3, .06, 0); g.misses++;
-      if (g.misses === 1 || g.misses === 4) G.line(`(The point goes into the cloth, a hand's width from his little finger. ${X().nm(g.pk)} laughs through his nose.)`);
+      if (g.misses === 1 || g.misses === 4) g.say = `The point goes into the cloth, a hand's width from his little finger. ${X().nm(g.pk)} laughs through his nose.`;
       return true;
     }
     if (dGap < kTol(g)) {
       g.hits++; g.speed *= 1.14; g.bpm = Math.min(160, g.bpm + 7);
       A?.mechanicalNoise(.05, 2600, 4, .1, 0); A?.mechanicalTone(420, 260, .05, 'square', .022, 0);
-      if (g.hits === 3) G.line(pick(['(Somebody at the end of the table has started counting under their breath.)', `(${X().nm(g.pk)} has stopped smiling. His hand does not move.)`]));
-      if (g.hits === 6) G.line('(Faster now. Nobody is eating.)');
+      if (g.hits === 3) g.say = pick(['Somebody at the end of the table has started counting under their breath.', `${X().nm(g.pk)} has stopped smiling. His hand does not move.`]);
+      if (g.hits === 6) g.say = 'Faster now. Nobody is eating.';
       if (g.hits >= KNIFE.need) later(.5, () => finishPlay('won'));
       return true;
     }
@@ -660,14 +688,37 @@ export function createEmptying(G) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(.07, 14), new THREE.MeshStandardMaterial({ map: splashTex('blood'), transparent: true, roughness: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
     m.rotation.x = -Math.PI / 2; m.position.copy(at).add(V(0, .002, 0)); G.home().group.add(m); (RITE.stains || (RITE.stains = [])).push(m);
     const k = g.pk, n = g.pn, nm = X().nm(k), finger = ['thumb', 'first finger', 'middle finger', 'ring finger', 'little finger'][KNIFE.fingers.reduce((bi, o, i) => Math.abs(o - s0) < Math.abs(KNIFE.fingers[bi] - s0) ? i : bi, 0)];
-    n.forceEmo = { anger: .9, sad: .3 }; n.wounded = 'hand'; G.peril?.shake?.(.3); raise(.1);
-    G.line(`${nm.toUpperCase()}: ${pick(['Porco Giuda!', 'Madonna— cazzo!', 'Porca puttana!'])} ${pick(['My hand. You put it through my hand.', 'Look what you did. Look at it.'])}`);
+    n.forceEmo = { anger: .9, sad: .3 }; n.wounded = 'hand'; G.peril?.shake?.(.45); raise(.1);
+    { const P = n.rig, w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V()), f = w.sub(el).setY(0).normalize(); spurts(at, -f.z * Math.sign(s0 || 1), f.x * Math.sign(s0 || 1)); }
+    if (g.knife.userData.bloodM) g.knife.userData.bloodM.opacity = .95; G.peril?.splat?.(.7);
+    A?.mechanicalNoise(.5, 300, .8, .12, 0); later(.15, () => G.audio()?.mechanicalTone(520, 300, .6, 'sawtooth', .03, 0));   // the chair goes back; he makes a sound
+    g.say = null; knifeHud(false);   // the spurts are the picture; the words come after
+    later(2.6, () => { quietTable(false); G.line(`${nm.toUpperCase()}: ${pick(['Porco Giuda!', 'Madonna— cazzo!', 'Porca puttana!'])} ${pick(['My hand. You put it through my hand.', 'Look what you did. Look at it.'])}`); });
     RITE.wounded = { k, finger, at: now(), seen: 0 };
     X().affect(k, { g: 1.6 }, `You put the knife through ${nm}'s ${finger} at the table.`);
     X().note?.(k, `Tobia put the knife through ${nm}'s ${finger} in the game. ${nm} has not let anybody forget it.`);
     ['ines', 'anna'].forEach(q => X().affect(q, { f: .3 })); ['franco', 'walter', 'dario'].filter(q => q !== k).forEach(q => X().affect(q, { t: .3 }));
     X().truths().push(`Tobia played the knife on ${nm}'s hand and put it through the ${finger}.`);
     bandageOn(n);
+  }
+  // v50: a finger opened at the joint does not drip, it pulses: a few spurts in time with the heart, then a run
+  const SPURT = { list: [], drops: [], geo: null, mat: null };
+  function spurts(at, dirX, dirZ) {
+    if (!SPURT.geo) { SPURT.geo = new THREE.SphereGeometry(.0038, 6, 4); SPURT.mat = new THREE.MeshBasicMaterial({ color: 0x8c0c0c }); }
+    for (let p = 0; p < 5; p++) SPURT.list.push({ at: at.clone(), t: -p * .42, n: p < 3 ? 26 : 10, done: false, dx: dirX, dz: dirZ, k: 1 - p * .17 });
+  }
+  function spurtTick(dt) {
+    const T = G.seats(); if (!T || (!SPURT.list.length && !SPURT.drops.length)) return;
+    for (const s of SPURT.list) { s.t += dt; if (s.done || s.t < 0) continue; s.done = true;
+      for (let i = 0; i < s.n; i++) { const m = new THREE.Mesh(SPURT.geo, SPURT.mat); m.position.copy(s.at).add(V(0, .006, 0)); G.home().group.add(m); const sp = (.45 + Math.random() * .9) * s.k;
+        SPURT.drops.push({ m, v: V(s.dx * sp * .7 + (Math.random() - .5) * .5, (.9 + Math.random() * 1.1) * s.k, s.dz * sp * .7 + (Math.random() - .5) * .5), life: 0 }); }
+      G.audio()?.mechanicalNoise(.07, 700, 1.4, .05 * s.k, 0); }
+    SPURT.list = SPURT.list.filter(s => !s.done);
+    for (const d of SPURT.drops) { d.life += dt; d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt); d.m.scale.set(1, 1, 1 + Math.min(2.5, d.v.length() * .6)); d.m.lookAt(d.m.position.clone().add(d.v));
+      if (d.m.position.y <= T.topY + .002 && d.v.y < 0) { d.dead = true; G.home().group.remove(d.m);
+        if ((RITE.stains || []).length < 90 && Math.random() < .7) { const r = .006 + Math.random() * .016, s2 = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshStandardMaterial({ map: paintDrop(Math.floor(Math.random() * 3)), transparent: true, roughness: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); s2.rotation.set(-Math.PI / 2, 0, Math.random() * 6); s2.position.copy(d.m.position).setY(T.topY + .003); G.home().group.add(s2); (RITE.stains || (RITE.stains = [])).push(s2); } }
+      else if (d.life > 3) { d.dead = true; G.home().group.remove(d.m); } }
+    SPURT.drops = SPURT.drops.filter(d => !d.dead);
   }
   function bandageOn(n) {
     const wr = n?.rig?.arms?.[1]?.wr; if (!wr || n._bandage) return;
@@ -689,23 +740,25 @@ export function createEmptying(G) {
     let el = document.getElementById('knife-hud');
     if (!el && on) {
       el = document.createElement('div'); el.id = 'knife-hud';
-      el.style.cssText = 'position:fixed;left:50%;top:15%;transform:translateX(-50%);width:min(320px,86vw);padding:8px 10px 6px;background:rgba(6,5,4,.62);border:1px solid rgba(220,200,170,.22);font:11px/1.3 "IBM Plex Mono",monospace;color:#d8cdb8;letter-spacing:.08em;z-index:40;pointer-events:none;text-align:center';
-      el.innerHTML = '<div style="position:relative;height:34px;margin-bottom:6px" class="kb"></div><div class="kt"></div>';
+      el.style.cssText = 'position:fixed;left:50%;bottom:4%;transform:translateX(-50%);width:min(360px,90vw);padding:6px 10px 5px;background:rgba(6,5,4,.55);border:1px solid rgba(220,200,170,.22);font:11px/1.3 "IBM Plex Mono",monospace;color:#d8cdb8;letter-spacing:.08em;z-index:40;pointer-events:none;text-align:center';
+      el.innerHTML = '<div style="position:relative;height:22px;margin-bottom:4px" class="kb"></div><div class="kt"></div>';
       const bar = el.querySelector('.kb');
-      KNIFE.fingers.forEach(o => { const f = document.createElement('div'); f.style.cssText = `position:absolute;top:4px;height:26px;width:11%;left:${(o + .075) / .15 * 100}%;transform:translateX(-50%);background:#8a6a55;border-radius:5px 5px 2px 2px`; bar.appendChild(f); });
-      const mk = document.createElement('div'); mk.className = 'km'; mk.style.cssText = 'position:absolute;top:0;height:34px;width:2px;background:#e8e2d6;box-shadow:0 0 6px #fff'; bar.appendChild(mk);
+      KNIFE.fingers.forEach(o => { const f = document.createElement('div'); f.style.cssText = `position:absolute;top:3px;height:17px;width:11%;left:${(o + .075) / .15 * 100}%;transform:translateX(-50%);background:#8a6a55;border-radius:5px 5px 2px 2px`; bar.appendChild(f); });
+      const mk = document.createElement('div'); mk.className = 'km'; mk.style.cssText = 'position:absolute;top:0;height:22px;width:2px;background:#e8e2d6;box-shadow:0 0 6px #fff'; bar.appendChild(mk);
       document.body.appendChild(el);
     }
     if (!el) return; el.style.display = on ? 'block' : 'none'; if (!on || !g) return;
     const mk = el.querySelector('.km'); mk.style.left = `${(((g.down ? g.down.s : g.s) || 0) + .075) / .15 * 100}%`; mk.style.background = g.down ? '#ff5a28' : '#e8e2d6';
     el.querySelector('.kt').textContent = `SPACE / E — DOWN BETWEEN HIS FINGERS · ${g.hits} / ${KNIFE.need}`;
+    let sy = el.querySelector('.ks'); if (!sy) { sy = document.createElement('div'); sy.className = 'ks'; sy.style.cssText = 'margin-top:5px;font:italic 13px/1.35 Georgia,serif;letter-spacing:0;color:#cbbfa8;min-height:1.2em'; el.appendChild(sy); }
+    sy.textContent = g.say || '';
   }
   function finishPlay(how) {
     const g = RITE.game; if (!g || g.phase !== 'play') return;
-    knifeHud(false); g.tobiaArms = null;
+    knifeHud(false); g.tobiaArms = null; later(how === 'wounded' ? 3 : 0, () => quietTable(false));
     const nm = X().nm(g.pk);
     if (how === 'won') { beerScene(g); return; }
-    g.phase = 'after'; RITE.gameDone = how; RITE.gameDoneAt = now(); G.block(false);
+    g.phase = 'after'; g.t = 0; RITE.gameDone = how; RITE.gameDoneAt = now(); G.block(false);
     later(how === 'wounded' ? 3.2 : 1, () => { g.shot = false; release(g.pn); RITE.game = null; g.knife.visible = false; g.reel.userData.lamp.material.color.setHex(0x401008); });
     if (how === 'wounded') {
       later(1.6, () => G.line(`(Ines is already there with the tea towel. ${nm} lets her tie it and does not take his eyes off you.)`));
@@ -1445,7 +1498,7 @@ export function createEmptying(G) {
   function onEnterZone(name) { if (name === 'home') { buildAurelio(); buildTapes(); if (RITE.hospital?.phase === 'report-due') RITE.hospital.reportAt = now() + 1.5; } TP.snap = true; }
 
   return {
-    update: (dt) => { update(dt); autoTick(); carryTick(); fewTick(dt); if (RITE.aurelio && !RITE.aurelio.whole && X()?.has('skull-given')) completeAurelio(); },
+    update: (dt) => { update(dt); spurtTick(dt); autoTick(); carryTick(); fewTick(dt); if (RITE.aurelio && !RITE.aurelio.whole && X()?.has('skull-given')) completeAurelio(); },
     renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept,
     get third() { return TP.on; }, get busy() { return !!(RITE.game && RITE.game.phase !== 'offer' && RITE.game.phase !== 'gabri'); }, get mode() { return TP.mode; },
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
