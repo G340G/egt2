@@ -4,10 +4,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { PEOPLE, LIVED_MOMENTS, HOUSE_WORDS, JOBS, SUBCULTURE, CORRUPTION, SOCIAL, BIANCO, personFor } from './people.js';
 import { makePerson, updatePerson, personalize, leatherJacket, faceShadows, perfectoOpen, poseHand, settleArms } from './rig.js';
 import { armAngles } from './expression.js';
+import * as PILLS from './pills.js';
+import { buildWardrobe } from './wardrobe.js';
 import { createSociety } from './society.js';
 import { createEmptying } from './emptying.js';
 import { buildProvinciale } from './drive.js';
@@ -31,7 +34,7 @@ const DIFFICULTY_INFO = [
 function noEnemies() { return true; }
 // v46: scenes taken out of the playthrough for now (kept in the code). ?restore=intruder,car brings them back.
 const RESTORE = new Set((new URLSearchParams(location.search).get('restore') || '').split(',').filter(Boolean));
-const CUT = { intruder: !RESTORE.has('intruder'), forestCar: !RESTORE.has('car') };
+const CUT = { intruder: RESTORE.has('nointruder'), forestCar: !RESTORE.has('car') };   // v50: the intruder is back, with the wardrobe
 function lethalContact() { return false; }
 function enemySpeed() { return [0, .55, .95, 1.35][SETTINGS.difficulty] || .55; }
 const TEST_MODE = new URLSearchParams(location.search).has('test');
@@ -288,6 +291,53 @@ const FishShader = {
       vec3 smear = texture2D(tDiffuse, clamp(0.5 + (uv - 0.5) * 0.985, 0.0, 1.0)).rgb; col = mix(col, smear, clamp(r2 * 2.6 * rim, 0.0, 0.6));
       col *= 1.0 - clamp(r2 * 2.4 * rim, 0.0, 0.85); gl_FragColor = vec4(col, 1.0); }`
 };
+// v50 — P-FRAMES. What SATRAGNOSIUM does to the eye: the picture stops refreshing in blocks, as a damaged
+// video stream does when the keyframes are lost and only the motion (P-frame) data keeps coming: old pixels
+// stay where they were and are dragged along with every turn of the head, colours tear, and noise
+// eats the blocks. A feedback buffer holds the previous output; each 1/40-of-the-screen block either
+// refreshes from the new frame or keeps the old one, pushed along the camera's motion.
+class MoshPass extends Pass {
+  constructor() {
+    super(); this.amount = 0; this.motion = new THREE.Vector2(); this.time = 0;
+    const o = { type: THREE.HalfFloatType }; this.rt = [new THREE.WebGLRenderTarget(4, 4, o), new THREE.WebGLRenderTarget(4, 4, o)]; this.i = 0;
+    this.mat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, tPrev: { value: null }, amount: { value: 0 }, motion: { value: this.motion }, time: { value: 0 }, grid: { value: new THREE.Vector2(40, 23) } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tPrev; uniform float amount; uniform vec2 motion; uniform float time; uniform vec2 grid; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main(){
+          vec2 b = floor(vUv * grid), f = vec2(floor(time * 9.0));
+          float keep = step(1.0 - amount * 0.92, h(b + f * 0.37));                 // this block missed its refresh
+          vec2 mv = motion * (0.6 + 1.4 * h(b + 3.1)) + (vec2(h(b + f), h(b - f)) - 0.5) * 0.004 * amount;   // and slides with the motion
+          vec3 now = texture2D(tDiffuse, vUv).rgb, old = texture2D(tPrev, clamp(vUv - mv, 0.0, 1.0)).rgb;
+          vec3 col = mix(now, old, keep * clamp(amount * 1.15, 0.0, 0.985));
+          float tear = step(0.985 - amount * 0.05, h(vec2(b.y, f.x)));               // a row of blocks in the wrong colour plane
+          col = mix(col, vec3(col.g, col.b, col.r) * vec3(1.2, 0.8, 1.1), tear * amount * 0.7);
+          col += (h(vUv * vec2(640.0, 360.0) + time * 31.0) - 0.5) * 0.18 * amount;   // and noise
+          col = mix(col, floor(col * 6.0) / 6.0, step(0.93, h(b + f * 1.7)) * amount);   // quantised blocks
+          gl_FragColor = vec4(col, 1.0); }` });
+    this.quad = new FullScreenQuad(this.mat);
+  }
+  setSize(w, h) { this.rt.forEach(r => r.setSize(w, h)); }
+  render(renderer, writeBuffer, readBuffer) {
+    const u = this.mat.uniforms, src = this.rt[this.i], dst = this.rt[1 - this.i];
+    u.tDiffuse.value = readBuffer.texture; u.tPrev.value = src.texture; u.amount.value = this.amount; u.time.value = this.time;
+    renderer.setRenderTarget(dst); this.quad.render(renderer);                       // the frame as it will be remembered
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); if (this.clear) renderer.clear(); this.quad.render(renderer);
+    this.i = 1 - this.i;
+  }
+}
+const moshPass = new MoshPass(); moshPass.enabled = false; composer.addPass(moshPass);
+const MOSH = { v: 0, target: 0, until: 0, q: new THREE.Quaternion(), e0: null };
+function mosh(amount = .6, sec = 6) { MOSH.target = Math.max(MOSH.target, amount); MOSH.until = Math.max(MOSH.until, elapsed + sec); }
+function updateMosh(dt) {
+  if (elapsed > MOSH.until) MOSH.target = Math.max(0, MOSH.target - dt * .12);
+  MOSH.v += (MOSH.target - MOSH.v) * Math.min(1, dt * 1.5);
+  const on = MOSH.v > .01 && !LOW_STRAIN; if (on && !moshPass.enabled) { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); moshPass.setSize(s.x, s.y); }
+  moshPass.enabled = on; if (!on) return;
+  camera.getWorldQuaternion(MOSH.q); const e = new THREE.Euler().setFromQuaternion(MOSH.q, 'YXZ');
+  if (MOSH.e0) { let dy = e.y - MOSH.e0.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); moshPass.motion.set(-dy * .55, (e.x - MOSH.e0.x) * .55); } MOSH.e0 = e;
+  moshPass.amount = MOSH.v; moshPass.time = elapsed;
+}
 const fishPass = new ShaderPass(FishShader); fishPass.enabled = false; composer.addPass(fishPass);
 const FISH = { v: 0, pulse: 0, pulseT: 0 };
 function fishPulse(a = .35, sec = 3) { FISH.pulse = Math.max(FISH.pulse, a); FISH.pulseT = Math.max(FISH.pulseT, sec); }
@@ -1464,6 +1514,14 @@ function buildHome() {
   addBox(z.group, -3.2, 1.45, -1.4, .22, 2.9, 6.8, M.darkWall); addBox(z.group, 4.8, 1.45, -2.1, .22, 2.9, 6.0, M.wall);
   // The dresser in the corner: a two-part Po-valley kitchen dresser (credenza con alzata), see buildDresser.
   storyRef.dresser = buildDresser(z.group, -9.08, -3.8);
+  // v50: SATRAGNOSIUM, in the dresser: everything the house takes, kept where the bread is kept (see js/pills.js)
+  { const g = storyRef.dresser.group, wy = .92 + .035, uy = .92 + .035 + .42 + .009, put = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
+    put(PILLS.carton('compresse'), .44, wy, .2, .3); put(PILLS.carton('capsule'), .45, wy + .022, .21, -.2);
+    put(PILLS.blister('oval', { empty: 9 }), .47, wy + .002, .36, 1.2); put(PILLS.blister('capsule', { cols: 2, rows: 5, empty: 3 }), .43, wy + .002, .47, .1);
+    put(PILLS.amberVial(), .5, wy, .06); { const v = put(PILLS.amberVial(), .44, wy + .016, -.06); v.rotation.z = Math.PI / 2; }
+    PILLS.scatter(g, new THREE.Vector3(.48, wy, -.16), 9);
+    put(PILLS.glassBottle(), .18, uy, .42); put(PILLS.glassBottle(), .2, uy, .5, 1); put(PILLS.tub(), .2, uy, .3); put(PILLS.tub(), .17, uy, .2, 2); put(PILLS.carton('perle'), .2, uy, -.36, 1.57);
+    storyRef.pills = addLook(z.group, -9.08 + .48, 1.02, -3.8 + .2, 'SATRAGNOSIUM', 'Cartons, blister strips, an amber chemist’s bottle, brown drop bottles behind the glass. The same name on all of them: SATRAGNOSIUM. Pink ovals, red-and-white capsules, white scored tablets, little green sugared ones. Somebody has pencilled tallies on the labels. The pharmacy stamp is from a town forty kilometres away. The expiry date is 1979.', 1.9); }
   // ---- The dining table: thirteen places and one for the guest, white plastic garden chairs (script, scene 6).
   buildDiningRoom(z);
   // ---- The kitchen corner: the refrigerator that hums a flat B, the silent quiz show, the wrong calendar.
@@ -1792,7 +1850,10 @@ function buildDarkroom(){
   z.ambient.intensity=2.4;z.moon.intensity=.4;z.ambient.color.setHex(0x8796a0);z.ambient.groundColor.setHex(0x3a3f3c);
   // v45: never quite black. A grey that comes from nowhere in particular (a grating, a crack under the far door)
   // is enough to see the floor, the furniture and the walls; the lantern is still the only real light.
-  [[-6,3.6,-6],[6,3.6,4],[0,3.6,-2]].forEach(([x,y,zz])=>{const l=new THREE.PointLight(0x9aaab4,40,18,1);l.position.set(x,y,zz);z.group.add(l);});
+  z.grey=[];[[-6,3.6,-6],[6,3.6,4],[0,3.6,-2]].forEach(([x,y,zz])=>{const l=new THREE.PointLight(0x9aaab4,40,18,1);l.position.set(x,y,zz);z.group.add(l);z.grey.push(l);});
+  // v50: a louvred walnut wardrobe by the steps: the only place in the room to be where the lantern is not
+  { const WR=buildWardrobe(z.group,3.1,11.42,Math.PI);storyRef.wardrobe=WR;z.solids.push(WR.solid);
+    z.interactables.push({id:'wardrobe',type:'story',object:WR.root,point:new THREE.Vector3(3.1,1.25,11.05),radius:2.6,prompt:'[ E ] GET INTO THE WARDROBE',title:'The wardrobe',run:()=>wardrobeIn()}); }
   const floorMat=mat(0x46463e,.98,{map:TEX.concrete,bumpScale:.16});addBox(z.group,0,-.14,0,20,.28,24,floorMat);
   const wallMat=mat(0x50514a,1,{map:TEX.plaster,bumpScale:.17});
   addBox(z.group,-10,2,0,.32,4,24,wallMat);addBox(z.group,10,2,0,.32,4,24,wallMat);
@@ -1873,7 +1934,7 @@ clearSavedEvidence();
 
 function enterZone(name, spawn) {
   setTimeout(() => { try { renderer.compile(scene, camera); } catch (e) {} }, 0);   // v38: shaders for the new room now, behind the door transition
-  footstepDistance = 0;
+  footstepDistance = 0; if (WARD.inside && WARD.third) emptying?.setThird(true); WARD.inside = false; if (storyRef.wardrobe) storyRef.wardrobe.target = 0;
   Object.values(zones).forEach(v => { v.group.visible = false; });
   zone = zones[name]; currentZone = name; zone.group.visible = true;
   playerAnchor.position.set(spawn[0], 0, spawn[2]);
@@ -2862,13 +2923,25 @@ const occludeRight=new THREE.Mesh(new THREE.PlaneGeometry(.24,2.1),occludeMat.cl
 const cameraDirector={timer:0,cooldown:0,active:false,side:1,phase:0,roll:0};
 const ambientNightColor=new THREE.Color(0x202b3d), ambientDayColor=new THREE.Color(0xb8c0b3);
 const moonNightColor=new THREE.Color(0x53648c), moonDayColor=new THREE.Color(0xffd7aa);
+const DARK={k:0,target:0};
+function updateDark(dt){DARK.k+=(DARK.target-DARK.k)*Math.min(1,dt*(DARK.target>DARK.k?.9:.35));const z=zones.darkroom;if(!z)return;(z.grey||[]).forEach(l=>{l.intensity=40*(1-DARK.k);l.visible=DARK.k<.995;});z.moon.intensity*=1-DARK.k;}
+// v50 — hiding in the wardrobe. E gets in (the doors are open), E pulls them shut from inside, E again pushes
+// them open and gets out. W leans to the slats. Hidden is: inside, doors shut, torch off.
+const WARD={inside:false,lean:0,at:0};
+function wardHidden(){const W=storyRef.wardrobe;return !!(W&&WARD.inside&&W.closed()&&!flashlightOn);}
+function wardrobeIn(){const W=storyRef.wardrobe;if(!W||WARD.inside)return;WARD.inside=true;WARD.third=!!emptying?.third;if(WARD.third)emptying.setThird(false);WARD.lean=0;WARD.at=elapsed;W.target=1;
+  const e=W.eye();playerAnchor.position.set(e.x,0,e.z);camera.rotation.order='YXZ';const o=W.out();camera.rotation.set(-.04,Math.atan2(-o.x,-o.z),0);resetLook();velocity.set(0,0,0);
+  audio?.mechanicalNoise?.(.5,900,.8,.05,0);showToast('[ E ] PULL THE DOORS SHUT  ·  [ F ] TORCH  ·  [ W ] LEAN TO THE SLATS');}
+function wardrobeKey(){const W=storyRef.wardrobe;if(!W||!WARD.inside)return false;
+  if(W.target===1){W.target=0;audio?.doorCreak?.();setTimeout(()=>audio?.mechanicalNoise?.(.05,2600,4,.07,0),650);showToast(flashlightOn?'THE DOORS ARE SHUT. YOUR TORCH IS STILL ON  [ F ]':'IN THE DARK. THROUGH THE SLATS.');return true;}
+  W.target=1;audio?.doorCreak?.();setTimeout(()=>{if(!WARD.inside)return;WARD.inside=false;const f=W.front();playerAnchor.position.set(f.x,0,f.z);if(WARD.third)emptying?.setThird(true);},550);return true;}
 function updateDayNight(dt,t) {
   const phase=((elapsed/265)+.72)%1;
   const sun=Math.max(0,Math.sin((phase-.20)*Math.PI*2)*.5+.5);
   const night=1-sun;dayNightBlend=night;
   const isOutside=currentZone==='road'||currentZone==='ruin';
   for(const z of Object.values(zones)){
-    z.ambient.intensity=z.name==='road'||z.name==='ruin' ? .24+sun*.46 : z.name==='abattoir' ? .14+sun*.05 : z.name==='darkroom' ? 2.4 : z.name==='pastorale' ? 1.1 : z.name==='provinciale' ? .62 : z.name==='home'||z.name==='church' ? .3+sun*.14 : .2+sun*.16;
+    z.ambient.intensity=z.name==='road'||z.name==='ruin' ? .24+sun*.46 : z.name==='abattoir' ? .14+sun*.05 : z.name==='darkroom' ? 2.4*(1-DARK.k)+.01 : z.name==='pastorale' ? 1.1 : z.name==='provinciale' ? .62 : z.name==='home'||z.name==='church' ? .3+sun*.14 : .2+sun*.16;
     if(z.name==='provinciale')z.ambient.color.setHex(0x8494a6);else if(isOutside)z.ambient.color.lerpColors(ambientNightColor,ambientDayColor,sun);else z.ambient.color.setHex(0x77736a);
     z.moon.intensity=z.name==='road'||z.name==='ruin' ? .14+night*.48 : z.name==='provinciale' ? .3 : .22;
     if(isOutside)z.moon.color.lerpColors(moonNightColor,moonDayColor,sun);else z.moon.color.setHex(0xc0b49c);
@@ -2950,6 +3023,7 @@ function targetAim(item) {
 }
 function npcInTransit(n) { return !!(n.walking || n.borrowed || n.hunting || n.rig?.walking || n.rig?.rise); }
 function findTarget() {
+  if (WARD.inside) return null;   // v50: inside the wardrobe E is the doors
   if (!zone || !playerInputEnabled()) return null;
   controls.getDirection(forward); camera.getWorldPosition(cameraWorld);
   let best = null, bestScore = Infinity, door = null;
@@ -2984,6 +3058,9 @@ function updatePlayer(dt) {
   if (!playerInputEnabled()) { velocity.multiplyScalar(Math.max(0, 1 - dt * 8)); bobAmount *= Math.max(0, 1 - dt * 6); return; }
   applyLook(dt);
   if (society?.seated) { velocity.set(0, 0, 0); bobAmount = 0; camera.position.y = 1.12; return; }
+  if (WARD.inside && storyRef.wardrobe) { const W = storyRef.wardrobe, fw = ((keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : 0) - ((keys.has('KeyS') || keys.has('ArrowDown')) ? 1 : 0);
+    WARD.lean = THREE.MathUtils.clamp(WARD.lean + fw * dt * .35, 0, W.closed() ? .09 : .14); const e = W.eye(), o = W.out(); playerAnchor.position.set(e.x + o.x * WARD.lean, 0, e.z + o.z * WARD.lean);
+    velocity.set(0, 0, 0); bobAmount = 0; camera.position.y = 1.6 + Math.sin(elapsed * 1.1) * .004; camera.rotation.z *= .9; return; }
   const sprinting=(keys.has('ShiftLeft') || keys.has('ShiftRight')) && PERIL.limp < .4; const speed = (sprinting ? 5.4 : 3.2) * PERIL.speedMul; if(sprinting&&wishVec.lengthSq()>.1)fear=Math.min(1,fear+dt*.012);
   const f = hiddenBreath ? 0 : ((keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : 0) - ((keys.has('KeyS') || keys.has('ArrowDown')) ? 1 : 0);
   const s = hiddenBreath ? 0 : ((keys.has('KeyD') || keys.has('ArrowRight')) ? 1 : 0) - ((keys.has('KeyA') || keys.has('ArrowLeft')) ? 1 : 0);
@@ -3122,8 +3199,9 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (PERIL.reflex && !e.repeat && gameStarted && !gameEnded && reflexKey(e.code)) { e.preventDefault(); return; }
   if (docOpen) { if (!e.repeat && ['KeyE', 'Escape', 'Enter', 'Space', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); closeDocument(); } return; }
+  if (e.code === 'KeyE' && !e.repeat && WARD.inside && playerInputEnabled() && wardrobeKey()) { e.preventDefault(); return; }
   if (gameStarted && !gameEnded && !e.repeat && emptying?.onKey(e.code)) { e.preventDefault(); return; }
-  if (e.code === 'KeyV' && !e.repeat && gameStarted && !gameEnded && emptying) emptying.setThird(!emptying.third);
+  if (e.code === 'KeyV' && !e.repeat && gameStarted && !gameEnded && emptying && !WARD.inside) emptying.setThird(!emptying.third);
   if (gameStarted && !gameEnded && society && !e.repeat && !dialogueOpen && !journalOpen && !settingsOpen && !bench && society.onKey(e.code)) { e.preventDefault(); return; }
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && !dialogueOpen && !society?.S?.ui && performance.now() < LINES.until) { LINES.until = 0; clearTimeout(LINES.timer); pumpLines(); }
   if (e.code === 'KeyF' && !e.repeat && playerInputEnabled()) toggleFlashlight();
@@ -4671,7 +4749,7 @@ function loop() {
   if (gameStarted && !gameEnded) {
     updatePlayer(dt); updateCemeteryTrap(); updateTargets(); animateZone(t, dt); updateCultSequence(dt,t);
     if(listeningPending && !cultFateActive && cultFateQueue.length===0) finishListening();
-    updateMissions(); updateDig(dt); updatePresence(dt, t); updatePeople(dt, t); society?.update(dt); emptying?.update(dt);
+    updateMissions(); updateDig(dt); updatePresence(dt, t); updatePeople(dt, t); society?.update(dt); emptying?.update(dt); storyRef.wardrobe?.update(dt); updateDark(dt);
     if(!gameEnded){updateHorror(dt,t);updateDayNight(dt,t);updateWeather(dt,t);updateCameraDirector(dt,t);updateHud(dt);}
     if (activeTarget?.id !== previousTargetId && activeTarget) audio.stinger(.07);
     previousTargetId = activeTarget?.id || '';
@@ -4686,7 +4764,7 @@ function loop() {
   { const fa = society?.distort || 0; fleshPass.uniforms.amount.value = fa; fleshPass.uniforms.time.value = t * .001; fleshPass.enabled = fa > .004; }
   bloom.strength = .24 + dread * .15; bloom.threshold = .78 - dread * .12;
   storyTick(dt, t);
-  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt); updateFish(dt);
+  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt); updateFish(dt); updateMosh(dt);
   lightBudget(dt); shadowTick();
   perilCamPre(t); emptying?.renderPre(); composer.render(); emptying?.renderPost(); perilCamPost();
 }
@@ -8643,14 +8721,14 @@ function impact(kind) {
 society = createSociety({ THREE, camera, playerAnchor, look, attend, beginInteraction, fishPulse, passNote, openDoc: (id) => openDocument(id), paper: (o) => paperSound(o), hold: holdInView, place: placeObject, thermos: () => storyRef.homeThermos, thermosLook: () => storyRef.thermosLook, interaction: () => ES, mark: markConsequence, errands: setErrands, skull: { state: skullState, lift: liftSkull, rebury: reburySkull, kiss: skullKiss, at: skullWorld, place: placeSkull, grave: () => grave }, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
   line: storyLine, lineNow: storyLine, say: storyLine, ambient: ambientLine, queueAction, linesBusy: () => linesPending(), clearLines,
   scene: (def) => { keys.clear(); storyScene = Object.assign({ type: 'v8', t: 0, dur: 99999, i: 0, lines: [], skippable: false }, def); setCinema(true); $('skip-hint').classList.remove('visible'); }, endScene: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); }, aim: aimCamera, fov: setFov, fade: (on, sec = .6) => { const d = $('intro-dark'); d.style.transition = `opacity ${sec}s linear`; d.style.opacity = on ? '1' : '0'; }, firstNpc: () => welcome.first, resetLook, talk: (n) => openDialogue(n), enter: (name, sp) => enterZone(name, sp), voice: speakVoice, audio: () => audio, flags: storyFlags, journal: (e) => { journal.push(e); updateJournalCount(); }, canAct: () => playerInputEnabled(), blood,
-  fear: () => fear, difficulty: () => SETTINGS.difficulty, cut: (k) => !!CUT[k], walk: walkNPC, turn: turnNPC, earplugs: setEarplugs, mat: v7mat, photoTex: socialPhotoTexture, el: (id) => $(id), welcomed: () => welcome.done, parkedVan: () => storyRef.van?.visible ? storyRef.van : null, zones: () => zones, flashlight: () => flashlightOn, buildVan: (g) => buildVan(g), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); },
+  fear: () => fear, difficulty: () => SETTINGS.difficulty, cut: (k) => !!CUT[k], ward: () => ({ inside: WARD.inside, closed: !!storyRef.wardrobe?.closed(), hidden: wardHidden(), since: elapsed - WARD.at, W: storyRef.wardrobe }), darkness: (v) => { DARK.target = v; }, toast: (t) => showToast(t), shadows: () => renderer.shadowMap.enabled, walk: walkNPC, turn: turnNPC, earplugs: setEarplugs, mat: v7mat, photoTex: socialPhotoTexture, el: (id) => $(id), welcomed: () => welcome.done, parkedVan: () => storyRef.van?.visible ? storyRef.van : null, zones: () => zones, flashlight: () => flashlightOn, buildVan: (g) => buildVan(g), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); },
   end: (E) => showSocialEnding(E, true),
   dresser: () => storyRef.dresser,
   inspects: () => inspectCount,
   clues: () => collected.size,
   progress: () => Math.min(1, collected.size / 8 * .7 + ['altar-lit', 'darkroom-cleared', 'church-collapsed', 'escaped-forest'].filter(f => storyFlags.has(f)).length * .075),
   peril: { PERIL, splat: bloodSplat, vanCut, trapPulse, deathFall, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
-emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society: () => society, elapsed: () => elapsed, speed: () => 1,
+emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society: () => society, ambient: (t) => ambientLine(t), linesBusy: () => linesPending(), mosh: (a, s) => mosh(a, s), moshLevel: () => MOSH.v, elapsed: () => elapsed, speed: () => 1,
   zoneObj: () => zone, zoneName: () => currentZone, zones: () => zones, home: () => zones.home, seats: () => storyRef.tableSeats, people: socialPeople, first: () => welcome.first,
   canAct: () => playerInputEnabled(), running: () => gameStarted && !gameEnded, introDone: () => !!society?.S?.introDone, block: (v) => { emptyBlock = !!v; if (v) keys.clear(); },
   subjective: () => (!!storyScene && storyScene.type !== 'hold') || !!docOpen || listeningPending || !!bench || !!PERIL.reflex || !!cultFateActive || gameEnded,
@@ -8663,7 +8741,7 @@ emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society:
   story: (o) => { cancelHold(); storyScene = o; setCinema(true); }, endStory: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); },
   bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, cellarDoor: () => cellarDoor,
   provinciale: () => zones.provinciale ? PROV : (PROV = buildProvinciale({ newZone })), end: (E) => showSocialEnding(E, true), el: (id) => $(id), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); } });
-if (TEST_MODE) window.__epi = { emptying: () => emptying, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, FISH, fishPass, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, FISH, fishPass, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);

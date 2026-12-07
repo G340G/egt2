@@ -14,6 +14,8 @@
 // =============================================================================
 import { SOCIAL, BIANCO } from './people.js';
 import { createViolence } from './violence.js';
+import { armAngles } from './expression.js';
+import { hurricaneLantern, cassettePlayer } from './wardrobe.js';
 
 const NAMES = { ines: 'Ines', ottavio: 'Ottavio', anna: 'Anna', dario: 'Dario', sergio: 'Sergio', marta: 'Marta', pino: 'Pino', gabri: 'Gabri', walter: 'Walter', livia: 'Livia', franco: 'Franco', primo: 'Il Primo', tobia: 'Tobia' };
 const nm = (k) => NAMES[k] || k;
@@ -2293,6 +2295,7 @@ export function createSociety(G) {
     G.audio()?.isolate?.(!!(I && I.iso && G.zone() === 'darkroom' && I.phase !== 'spared'));
     if (!I) {
       if (G.cut?.('intruder')) { R.darkQuiet = 0; return; }   // v46: the intruder is out of the game for now
+      if (G.ward) { wardStart(dt); return; }
       if (G.zone() !== 'darkroom' || has('intruder-done') || G.flags.has('darkroom-cleared') || darkFinds() < 2 || !G.canAct() || S.ui || G.linesBusy()) { R.darkQuiet = 0; return; }
       R.darkQuiet = (R.darkQuiet || 0) + dt; if (R.darkQuiet < 4) return;   // a moment of quiet first, so the hatch is heard
       const k = intruderWho(); if (!k) return;
@@ -2303,6 +2306,7 @@ export function createSociety(G) {
     }
     I.t += dt;
     const n = npcOf(I.k); if (!n || !alive(I.k)) { endIntruder(false); return; }
+    if (I.v50) { wardTick(I, n, dt); return; }
     if (I.phase === 'hatch') {
       if (I.t > 1.2 && !I.step) { I.step = true; I.iso = G.difficulty() > 0; for (let i = 0; i < 9; i++) setTimeout(() => stepFrom(DR.hatch[0], DR.hatch[1] + 1.4 - i * .16, 'wood', i), 380 * i); }
       if (I.t > 4.2) {
@@ -2356,16 +2360,165 @@ export function createSociety(G) {
     const I = R.intruder; if (!I || I.phase !== 'rush') return; const n = npcOf(I.k); if (!n) return;
     I.rushT += dt; const p = playerPos(), o = n.object.position, d = Math.hypot(o.x - p.x, o.z - p.z);
     if (I.rushT > .9) navStep(n, p.x, p.z, 3.4, dt, 'darkroom');
-    if (d < 1.0 || I.rushT > 14) { G.audio()?.isolate?.(false); I.phase = 'killing'; R.intruder = null; set('intruder-done'); kill(I.k, I.weapon === 'cord' ? 'cord' : I.weapon, { noMercy: true }); }
+    if (d < 1.0 || I.rushT > 14) { G.audio()?.isolate?.(false); I.phase = 'killing'; R.intruder = null; set('intruder-done'); if (I.v50) { if (I.lamp) { const L = I.lamp; later(12, () => L.parent?.remove(L)); } later(10, () => G.darkness?.(0)); } kill(I.k, I.weapon === 'cord' ? 'cord' : I.weapon, { noMercy: true }); }
   }
   function endIntruder(wasFound) {
     const I = R.intruder; R.intruder = null; set('intruder-done'); G.audio()?.isolate?.(false); if (!I) return;
+    if (I.v50) { wardEnd(I, wasFound); return; }
     const n = npcOf(I.k); if (I.lamp) { I.lamp.parent?.remove(I.lamp); I.pl?.dispose?.(); }
     if (n) { n.walkSpeed = null; n.lookAt = null; G.peril?.pose?.(n, null, null); returnHome(n); }
     if (!wasFound && !I.found) { G.audio()?.doorCreak?.(); later(1.2, () => G.line('(The hatch closes. No bolt this time. On the shelf by the reels there is a fresh pencil mark, a number, under all the others.)')); S.truths.push(`${nm(I.k)} came down to the room under the cellar while you were in it, timed the empty reels and wrote it down. ${FEM.has(I.k) ? 'She' : 'He'} did not see you.`); note(I.k, `${nm(I.k)} came down with a lantern while you hid in the dark.`); }
     else { S.truths.push(`${nm(I.k)} found you in the room under the cellar.`); G.line('(The light goes back up the steps. The hatch stays open.)'); }
   }
 
+
+  // ===================================================================================
+  // v50 — THE WARDROBE. He comes down with a hurricane lantern and the grey at the grating goes out: from
+  // then on his flame is the only light in the room. There is one place to be: in the wardrobe by the
+  // steps, the doors pulled shut, the torch off. From there, through the louvres, you watch him search; set
+  // the lantern down on the concrete; put on a pair of headphones; and stand in front of the wardrobe saying
+  // the same four words to the tape. Then he searches again, and goes up. Out of the wardrobe while he is in
+  // the room, or while his steps are still on the boards above, and he comes for you.
+  // ===================================================================================
+  const WD = { hatch: [0, 10.9], look1: [1.5, 8.9], ward: [3.1, 10.05], listen: [2.55, 7.75], lamp: [2.95, 8.15], far: [[0.4, 6.2], [-3.1, 6.2], [-3.1, 1.2]], back: [[-3.1, 6.2], [0.6, 8.6]] };
+  const WORDS = 'ab dedus spiegl cabdaimon';
+  function wardStart(dt) {
+    if (G.zone() !== 'darkroom' || has('intruder-done') || G.flags.has('darkroom-cleared') || darkFinds() < 2 || !G.canAct() || S.ui || G.linesBusy()) { R.darkQuiet = 0; return; }
+    R.darkQuiet = (R.darkQuiet || 0) + dt; if (R.darkQuiet < 4) return;
+    const k = intruderWho(); if (!k) return;
+    R.intruder = { k, v50: true, phase: 'hatch', t: 0, exposed: 0, steps: 0 };
+    G.audio()?.mechanicalNoise?.(.5, 160, .5, .14, 0); later(.6, () => G.audio()?.doorCreak?.()); later(2, () => G.audio()?.mechanicalNoise?.(.18, 420, 3, .16, 0));
+    G.darkness?.(1);
+    G.line('(Above you, the bolt on the hatch. The grey at the grating goes out: someone up there has closed the shutter. Somebody is coming down the steps with a light.)');
+    G.toast?.('HIDE. THE WARDROBE BY THE STEPS — GET IN, PULL THE DOORS SHUT, TORCH OFF.');
+  }
+  // the lantern hangs from the hand by its bail, upright, swinging a little; or it stands on the floor
+  function lanternFollow(I, n, dt) {
+    const L = I.lamp; if (!L) return; const u = L.userData;
+    const fl = .82 + Math.sin(I.t * 11.3) * .05 + Math.sin(I.t * 23.7) * .035 + (Math.random() - .5) * .05;
+    u.light.intensity = I.lampI * fl; u.flame.scale.set(1, 2.3 + Math.sin(I.t * 17) * .25, 1);
+    if (I.lampOn === 'hand') {
+      const w = n.rig?.arms?.[0]?.wr?.getWorldPosition(new THREE.Vector3()) || n.object.position.clone().setY(.9);
+      const v = I.lw ? w.clone().sub(I.lw).divideScalar(Math.max(dt, 1e-3)) : new THREE.Vector3(); I.lw = w.clone();
+      I.sw = I.sw || { x: 0, z: 0, vx: 0, vz: 0 };   // a pendulum, driven by the hand
+      for (const a of ['x', 'z']) { const S_ = I.sw; S_['v' + a] += (-S_[a] * 26 - S_['v' + a] * 3.2 - v[a] * 1.6) * dt; S_[a] += S_['v' + a] * dt; S_[a] = Math.max(-.5, Math.min(.5, S_[a])); }
+      L.position.set(w.x, w.y - u.bailTop, w.z); L.rotation.set(I.sw.z, 0, -I.sw.x);
+    }
+  }
+  function armPose(n, fn) { const Rg = n.rig; if (!Rg) return; if (Rg._wdIdle === undefined) Rg._wdIdle = Rg.idle; Rg.idle = (P, t, dt) => { Rg._wdIdle?.(P, t, dt); fn(P, t, dt); }; }
+  function armFree(n) { const Rg = n?.rig; if (!Rg || Rg._wdIdle === undefined) return; Rg.idle = Rg._wdIdle; delete Rg._wdIdle; }
+  // raise: 0 hanging at the side, 1 held up in front at the shoulder, 1.3 up to a face's height
+  function lampArm(I, n) { armPose(n, (P, t, dt) => { I.rz = (I.rz || 0) + ((I.raise || 0) - (I.rz || 0)) * Math.min(1, dt * 2.2); const r = I.rz;
+    const q = armAngles(0, 8 + 82 * r, 8 + 4 * r, 0, 12 + 30 * r, -.2, 0); P.arms[0].sh.rotation.set(q.shX, q.shY, q.shZ); P.arms[0].el.rotation.x = q.elX;
+    if (I.pose === 'listen') { const h = armAngles(1, 46, 12, 18, 104, .4, 0); P.arms[1].sh.rotation.set(h.shX, h.shY, h.shZ); P.arms[1].el.rotation.x = h.elX; P.head.rotation.x += .26 + Math.sin(t * .0021) * .03; }
+    if (I.pose === 'phones') { const h = armAngles(1, 150, 30, 0, 120, 0, 0); P.arms[1].sh.rotation.set(h.shX, h.shY, h.shZ); P.arms[1].el.rotation.x = h.elX; }
+    if (I.pose === 'stoop') { P.spine.rotation.x += .7; P.head.rotation.x += .2; } }); }
+  // the steps, by phase: the intruder's own, on concrete; on the wooden stair; overhead, fading
+  function wardHidden() { return !!G.ward?.().hidden; }
+  function wardTick(I, n, dt) {
+    G.audio()?.isolate?.(G.difficulty() > 0 && G.zone() === 'darkroom' && !['gone'].includes(I.phase));
+    lanternFollow(I, n, dt);
+    const inRoom = ['arrive', 'look', 'ward', 'tolisten', 'listen', 'search', 'ward2', 'leave'].includes(I.phase), Wd = G.ward?.();
+    if (n.walking) intruderSteps(I, n);
+    // seen: in the room and not hidden. The torch through the slats is seen at once; out in the open, in a moment
+    if (inRoom && G.zone() === 'darkroom' && I.phase !== 'arrive0') {
+      const p = playerPos(), o = n.object.position, d = Math.hypot(p.x - o.x, p.z - o.z);
+      if (!wardHidden()) { I.exposed += dt * (G.flashlight?.() ? 2.2 : 1) * (d < 3 ? 1.6 : 1); if (I.exposed > 1.3 && !I.gaveUp) { wardFound(I, n); return; } }
+      else I.exposed = Math.max(0, I.exposed - dt * .5);
+    }
+    // out of the wardrobe while the steps are still above: he hears the doors, and comes back down
+    if (I.phase === 'above' && G.zone() === 'darkroom' && !(Wd?.inside && Wd?.closed)) { wardReturn(I, n); return; }
+    if (I.phase === 'hatch') {
+      if (I.t > 1.4 && !I.step) { I.step = true; for (let i = 0; i < 14; i++) setTimeout(() => stepFrom(WD.hatch[0], WD.hatch[1] + 1.8 - i * .14, 'wood', i), 620 * i); }
+      if (I.t > 9.5) {
+        sendTo(I.k, 'darkroom', WD.hatch[0], WD.hatch[1], Math.PI); n.walkSpeed = .62; n.lookAt = null;
+        const L = hurricaneLantern(); zoneOf('darkroom').group.add(L); I.lamp = L; I.lampOn = 'hand'; I.lampI = 42; I.raise = .15;
+        if (G.shadows?.()) { const l = L.userData.light; l.castShadow = true; l.shadow.mapSize.set(512, 512); l.shadow.bias = -.004; l.shadow.radius = 3; l.shadow.camera.near = .05; l.shadow.camera.far = 9; }
+        lampArm(I, n); n.forceEmo = { serene: .2, contempt: .2 };
+        I.phase = 'arrive'; I.t = 0; walkTo(I.k, [[0.3, 9.7], WD.look1], () => { if (R.intruder !== I) return; I.phase = 'look'; I.t = 0; });
+      }
+      return;
+    }
+    if (I.phase === 'look') {
+      // he stops and lifts the lantern and looks: left, the far partition, right
+      I.raise = 1; const L = [[-3, 1.4, 7.5], [0, 1.2, 4], [4.2, 1.4, 8.5]], j = Math.min(2, Math.floor(I.t / 1.6)); n.lookAt = new THREE.Vector3(...L[j]);
+      if (I.t > 1 && !I.breath) { I.breath = true; stepFrom(n.object.position.x, n.object.position.z, 'concrete', 1); }
+      if (I.t > 5.2) { I.phase = 'toward'; n.lookAt = null; I.raise = .4; walkTo(I.k, [WD.ward], () => { if (R.intruder !== I) return; I.phase = 'ward'; I.t = 0; n.object.rotation.y = 0; }); }
+      return;
+    }
+    if (I.phase === 'ward') {
+      // in front of the doors, the lantern lifted to the slats: the light comes in, in bands
+      I.raise = 1.25; I.lampI = 24; n.lookAt = new THREE.Vector3(3.1, 1.55, 11.2);
+      if (I.t > .4 && !I.heart) { I.heart = true; for (let i = 0; i < 6; i++) setTimeout(() => G.audio()?.mechanicalTone?.(50, 36, .16, 'sine', .1, 0), i * 620); G.fishPulse?.(.18, 3.2); }
+      if (I.t > 4.2) { I.lampI = 42; I.phase = 'tolisten'; n.lookAt = null; I.raise = .2; walkTo(I.k, [WD.listen], () => { if (R.intruder !== I) return; I.phase = 'listen'; I.t = 0; n.object.rotation.y = Math.atan2(3.1 - WD.listen[0], 11.4 - WD.listen[1]); }); }
+      return;
+    }
+    if (I.phase === 'listen') {
+      // the lantern down on the concrete at his feet; the player out of a pocket; the headphones on; the words
+      const t = I.t;
+      if (t > .2 && !I.down) { I.down = true; I.pose = 'stoop'; I.raise = .1; }
+      if (t > 1.3 && I.lampOn === 'hand') { I.lampOn = 'floor'; I.lamp.position.set(WD.lamp[0], 0, WD.lamp[1]); I.lamp.rotation.set(0, .4, 0); G.audio()?.mechanicalNoise?.(.08, 1200, 3, .07, 0); }
+      if (t > 2.1 && !I.up) { I.up = true; I.pose = null; I.raise = 0; }
+      if (t > 3 && !I.wm) { I.wm = true; const W = cassettePlayer(); n.rig?.arms?.[1]?.wr?.add(W); W.position.set(0, -.07, .03); W.rotation.set(-.4, 0, 0); I.wmObj = W; I.pose = 'phones'; }
+      if (t > 4.4 && !I.ph) { I.ph = true; const P = I.wmObj?.userData.phones; if (P && n.rig?.head) { n.rig.head.add(P); P.position.set(0, .085, -.01); I.phones = P; } G.audio()?.mechanicalNoise?.(.04, 2800, 5, .06, 0); }
+      if (t > 5.6 && !I.play) { I.play = true; I.pose = 'listen'; G.audio()?.mechanicalNoise?.(.05, 3400, 6, .08, 0);   // the PLAY key
+        G.line(`(${nm(I.k)} puts the lantern down at ${FEM.has(I.k) ? 'her' : 'his'} feet, and a pair of headphones on. A small blue machine in the hand. The click of the key. Something leaks out of the headphones: not music. A hiss, with a room in it.)`); }
+      if (I.play && t > 6 && t < 26) {   // the hiss through the foam, and the little reels turning
+        if (!I.leakAt || t > I.leakAt) { I.leakAt = t + .9 + Math.random() * .7; G.audio()?.mechanicalNoise?.(1.2, 5200 + Math.random() * 2200, 1.2, .018, .25); }
+        const r = I.wmObj?.userData; if (r) { r['reel-1'].rotation.y += .05; r['reel1'].rotation.y += .05; } }
+      I.said = I.said || 0;
+      if (I.play && I.said < 4 && t > 8 + I.said * 4.2) { I.said++; G.audio()?.whisper?.(2.6, .2);
+        if (I.said === 1) G.line(`${nm(I.k).toUpperCase()}: (under ${FEM.has(I.k) ? 'her' : 'his'} breath, to the tape) ${WORDS}.`);
+        if (I.said === 3) G.line(`(Again. And again. ${WORDS}. In time with something you cannot hear.)`); }
+      if (t > 26) { I.pose = 'phones'; if (I.phones) { I.phones.parent?.remove(I.phones); I.phones = null; } }
+      if (t > 27.2) { I.pose = 'stoop'; I.wmObj?.parent?.remove(I.wmObj); I.wmObj = null; }
+      if (t > 28.4 && I.lampOn === 'floor') { I.lampOn = 'hand'; I.lw = null; }
+      if (t > 29.4) { I.pose = null; I.raise = .9; I.phase = 'search'; I.t = 0; walkTo(I.k, WD.far, () => { if (R.intruder !== I) return; I.t = 0; I.phase = 'back'; walkTo(I.k, [...WD.back, WD.ward], () => { if (R.intruder !== I) return; I.phase = 'ward2'; I.t = 0; n.object.rotation.y = 0; }); }); }
+      return;
+    }
+    if (I.phase === 'search' || I.phase === 'back') { I.raise = .9; return; }
+    if (I.phase === 'ward2') {
+      // once more, closer: the lantern right at the slats. A hand flat on the door. Then nothing.
+      I.raise = 1.3; I.lampI = 24; n.lookAt = new THREE.Vector3(3.1, 1.6, 11.3);
+      if (I.t > 1.2 && !I.hand) { I.hand = true; G.audio()?.mechanicalNoise?.(.3, 500, 1.2, .05, 0); for (let i = 0; i < 8; i++) setTimeout(() => G.audio()?.mechanicalTone?.(50, 36, .16, 'sine', .12, 0), i * 520); }
+      if (I.t > 5.6) { I.lampI = 42; I.phase = 'leave'; I.raise = .2; n.lookAt = null; walkTo(I.k, [[1.2, 10.2], WD.hatch], () => { if (R.intruder !== I) return; wardUp(I, n); }); }
+      return;
+    }
+  }
+  function wardUp(I, n) {
+    // up the steps: the lantern goes with him, the stair creaks, the hatch, and then the boards overhead
+    I.phase = 'above'; I.t = 0; armFree(n); if (I.lamp) { I.lamp.parent?.remove(I.lamp); I.lamp = null; }
+    hideNpc(n);
+    for (let i = 0; i < 10; i++) setTimeout(() => stepFrom(WD.hatch[0], WD.hatch[1] + .2 + i * .16, 'wood', i), 560 * i);
+    later(5.8, () => { if (R.intruder !== I) return; G.audio()?.doorCreak?.(); later(.9, () => G.audio()?.mechanicalNoise?.(.18, 420, 3, .14, 0)); });
+    // overhead: fewer and fainter, across the ceiling
+    for (let i = 0; i < 12; i++) later(7 + i * .7, () => { if (R.intruder !== I || I.phase !== 'above') return; G.audio()?.footstep?.('wood', false, i, Math.max(.05, .7 - i * .06), (i % 2 ? .2 : -.2)); });
+    later(16.5, () => { if (R.intruder !== I || I.phase !== 'above') return; I.phase = 'gone'; endIntruder(false); });
+  }
+  function hideNpc(n) { n.object.visible = false; n.walking = false; R.moves = R.moves.filter(m => m.n !== n); }
+  function wardReturn(I, n) {
+    // the steps above stop. Then they come back, fast
+    I.phase = 'return'; G.line('(The steps above stop. Then they come back across the boards, fast, and down.)');
+    for (let i = 0; i < 9; i++) setTimeout(() => stepFrom(WD.hatch[0], WD.hatch[1] + 1.5 - i * .17, 'wood', i), 190 * i);
+    later(1.9, () => { if (R.intruder !== I) return; sendTo(I.k, 'darkroom', WD.hatch[0], WD.hatch[1] - .3, Math.PI); n.object.visible = true;
+      const L = hurricaneLantern(); zoneOf('darkroom').group.add(L); I.lamp = L; I.lampOn = 'hand'; I.lampI = 42; lampArm(I, n); wardFound(I, n); });
+  }
+  function wardFound(I, n) {
+    if (I.phones) { I.phones.parent?.remove(I.phones); I.phones = null; } I.wmObj?.parent?.remove(I.wmObj); I.wmObj = null;
+    I.pose = null; I.raise = 1; if (I.lampOn === 'hand') { I.lampOn = 'floor'; const w = I.lamp?.position; if (w) I.lamp.position.set(w.x, 0, w.z); }
+    armFree(n); found(I, n);
+  }
+  function wardEnd(I, wasFound) {
+    const n = npcOf(I.k); armFree(n); if (I.lamp) { I.lamp.parent?.remove(I.lamp); } I.phones?.parent?.remove(I.phones); I.wmObj?.parent?.remove(I.wmObj);
+    G.darkness?.(0);
+    if (n) { n.walkSpeed = null; n.lookAt = null; n.forceEmo = null; n.object.visible = true; G.peril?.pose?.(n, null, null); returnHome(n); }
+    if (!wasFound && !I.found) {
+      later(1.5, () => G.line('(Nothing. Then the shutter above the grating opens again, and the grey comes back. On the concrete, a ring of soot where the lantern stood.)'));
+      S.truths.push(`${nm(I.k)} came down to the room under the cellar with a lantern and a tape player, and stood in front of the wardrobe saying ${WORDS}. ${FEM.has(I.k) ? 'She' : 'He'} did not see you.`);
+      note(I.k, `${nm(I.k)} came down with a lantern while you hid in the wardrobe.`);
+      G.journal?.({ id: 'wardrobe', title: 'In the wardrobe', description: `${nm(I.k)} came down with a hurricane lantern. I was in the wardrobe by the steps with the doors pulled to, breathing through my sleeve. Through the slats: the lantern on the floor, headphones, a little blue tape player. ${FEM.has(I.k) ? 'She' : 'He'} said the same four words to it, over and over, facing my doors: ${WORDS}. I waited until there were no more steps above. I do not know how long that was.`, kind: 'witness account', zone: 'darkroom' });
+    }
+  }
   // ===================================================================================
   // v28 — PRESSURE. From the default difficulty up, the house does not wait for Tobia to steal
   // something before somebody decides he has to go. If nobody wants him dead for long enough,
