@@ -2360,7 +2360,7 @@ export function createSociety(G) {
     const I = R.intruder; if (!I || I.phase !== 'rush') return; const n = npcOf(I.k); if (!n) return;
     I.rushT += dt; const p = playerPos(), o = n.object.position, d = Math.hypot(o.x - p.x, o.z - p.z);
     if (I.rushT > .9) navStep(n, p.x, p.z, 3.4, dt, 'darkroom');
-    if (d < 1.0 || I.rushT > 14) { G.audio()?.isolate?.(false); I.phase = 'killing'; R.intruder = null; set('intruder-done'); kill(I.k, I.weapon === 'cord' ? 'cord' : I.weapon, { noMercy: true }); }
+    if (d < 1.0 || I.rushT > 14) { G.audio()?.isolate?.(false); I.phase = 'killing'; R.intruder = null; set('intruder-done'); if (I.v50) { if (I.lamp) { const L = I.lamp; later(12, () => L.parent?.remove(L)); } later(10, () => G.darkness?.(0)); } kill(I.k, I.weapon === 'cord' ? 'cord' : I.weapon, { noMercy: true }); }
   }
   function endIntruder(wasFound) {
     const I = R.intruder; R.intruder = null; set('intruder-done'); G.audio()?.isolate?.(false); if (!I) return;
@@ -2448,9 +2448,9 @@ export function createSociety(G) {
     }
     if (I.phase === 'ward') {
       // in front of the doors, the lantern lifted to the slats: the light comes in, in bands
-      I.raise = 1.25; n.lookAt = new THREE.Vector3(3.1, 1.55, 11.2);
+      I.raise = 1.25; I.lampI = 24; n.lookAt = new THREE.Vector3(3.1, 1.55, 11.2);
       if (I.t > .4 && !I.heart) { I.heart = true; for (let i = 0; i < 6; i++) setTimeout(() => G.audio()?.mechanicalTone?.(50, 36, .16, 'sine', .1, 0), i * 620); G.fishPulse?.(.18, 3.2); }
-      if (I.t > 4.2) { I.phase = 'tolisten'; n.lookAt = null; I.raise = .2; walkTo(I.k, [WD.listen], () => { if (R.intruder !== I) return; I.phase = 'listen'; I.t = 0; n.object.rotation.y = Math.atan2(3.1 - WD.listen[0], 11.4 - WD.listen[1]); }); }
+      if (I.t > 4.2) { I.lampI = 42; I.phase = 'tolisten'; n.lookAt = null; I.raise = .2; walkTo(I.k, [WD.listen], () => { if (R.intruder !== I) return; I.phase = 'listen'; I.t = 0; n.object.rotation.y = Math.atan2(3.1 - WD.listen[0], 11.4 - WD.listen[1]); }); }
       return;
     }
     if (I.phase === 'listen') {
@@ -2479,9 +2479,9 @@ export function createSociety(G) {
     if (I.phase === 'search' || I.phase === 'back') { I.raise = .9; return; }
     if (I.phase === 'ward2') {
       // once more, closer: the lantern right at the slats. A hand flat on the door. Then nothing.
-      I.raise = 1.3; n.lookAt = new THREE.Vector3(3.1, 1.6, 11.3);
+      I.raise = 1.3; I.lampI = 24; n.lookAt = new THREE.Vector3(3.1, 1.6, 11.3);
       if (I.t > 1.2 && !I.hand) { I.hand = true; G.audio()?.mechanicalNoise?.(.3, 500, 1.2, .05, 0); for (let i = 0; i < 8; i++) setTimeout(() => G.audio()?.mechanicalTone?.(50, 36, .16, 'sine', .12, 0), i * 520); }
-      if (I.t > 5.6) { I.phase = 'leave'; I.raise = .2; n.lookAt = null; walkTo(I.k, [[1.2, 10.2], WD.hatch], () => { if (R.intruder !== I) return; wardUp(I, n); }); }
+      if (I.t > 5.6) { I.lampI = 42; I.phase = 'leave'; I.raise = .2; n.lookAt = null; walkTo(I.k, [[1.2, 10.2], WD.hatch], () => { if (R.intruder !== I) return; wardUp(I, n); }); }
       return;
     }
   }

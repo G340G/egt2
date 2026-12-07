@@ -1051,17 +1051,18 @@ export function createEmptying(G) {
     G.attend?.(V(at.x, .3, at.z), { dur: 3, strength: .8, fov: 34, pri: 3, force: true, tag: 'collapse' });
     const N = X().nm(k), p = pr3(k);
     // v50: never said, only shown: the bottle open on the tiles and nothing in it, the pills that missed, the foam
-    odProps(n, at);
+    odProps(n, at, out);
     const line = why === 'hand'
       ? `(${N} is on the floor between the chairs. The cloth round ${p.his} hand has gone black. All evening ${p.he} has been taking the pills for it, a few at a time, with the wine. The bottle under ${p.his} chair is open, and empty.)`
       : `(${N} is on the floor by ${p.his} chair. ${p.His} lips are grey and there is something white at the corner of ${p.his} mouth. ${p.He} still has the glass in ${p.his} hand. Under the chair, an amber bottle on its side, and two pink ovals on the tiles.)`;
     RITE.hospital.line = line; RITE.hospital.offerAt = now() + 2.4;   // offered from hospitalTick, and again if you walk off
   }
-  function odProps(n, at) {
-    const H = RITE.hospital, grp = G.home().group, props = [];
-    const v = amberVial({ empty: true, open: true }); v.rotation.set(0, Math.random() * 6, Math.PI / 2, 'YXZ'); v.position.set(at.x + .55, .018, at.z - .2); grp.add(v); props.push(v);
-    const cap = v.userData.cap; cap.position.set(at.x + .8, .008, at.z - .05); grp.add(cap); props.push(cap);
-    props.push(...scatterPills(grp, V(at.x + .38, 0, at.z - .32), 3, ['oval', 'oval', 'capsule']));
+  function odProps(n, at, out) {
+    // between the chair and where they lie, toward the table, where whoever stands over them will see it
+    const H = RITE.hospital, grp = G.home().group, props = [], lat = V(-out.z, 0, out.x), P = (a, l) => at.clone().addScaledVector(out, -a).addScaledVector(lat, l);
+    const v = amberVial({ empty: true, open: true }); const vp = P(.5, .32); v.rotation.set(0, Math.random() * 6, Math.PI / 2, 'YXZ'); v.position.set(vp.x, .018, vp.z); grp.add(v); props.push(v);
+    const cap = v.userData.cap, cp = P(.3, .6); cap.position.set(cp.x, .008, cp.z); grp.add(cap); props.push(cap);
+    props.push(...scatterPills(grp, P(.62, .05), 3, ['oval', 'oval', 'capsule']));
     // foam: a few white bubbles of saliva at the mouth
     const fm = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: .25, transparent: true, opacity: .9 }), foam = new THREE.Group();
     for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.004 + Math.random() * .005, 8, 6), fm); b.position.set((Math.random() - .5) * .035, (Math.random() - .5) * .012, (Math.random() - .5) * .01); foam.add(b); }

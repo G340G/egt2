@@ -98,7 +98,7 @@ export function hurricaneLantern() {
   const bail = new THREE.Mesh(new THREE.TorusGeometry(.075, .0022, 5, 24, Math.PI), steel); bail.position.y = .225; g.add(bail);
   // the halo the eye sees round a naked flame in a dark room
   { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,110,.9)'); gr.addColorStop(.25, 'rgba(255,140,60,.35)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); halo.scale.setScalar(.34); halo.position.y = .11; g.add(halo); g.userData.halo = halo; }
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); halo.scale.setScalar(.2); halo.position.y = .11; g.add(halo); g.userData.halo = halo; }
   const light = new THREE.PointLight(0xffa04a, 60, 12, 2); light.position.y = .2; light.castShadow = false; g.add(light);
   Object.assign(g.userData, { flame, core, light, bailTop: .3 });
   return g;
