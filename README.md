@@ -44,6 +44,29 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 50 — SATRAGNOSIUM; the knife game is a minigame; the wardrobe in the dark room
+
+- **The knife game is a real minigame.** The camera sits low over the hand and the cloth, close to Tobia's knife. The candles and lamps over the table dim, and the subtitles move out of the way. The knife sweeps across the spread fingers; press **Space** to bring it down. A stab between the fingers counts. A stab on a finger opens it: the blood spurts in pulses with the heartbeat, lands on the cloth as stains, and stays on the blade. The knife is a chef's knife modelled from real parts (blade, bolster, wooden handle, three brass rivets).
+- **SATRAGNOSIUM.** The kitchen dresser now holds the house's medicine, all under one name, SATRAGNOSIUM:
+  - printed cartons and blisters;
+  - brown pharmacy bottles with child-resistant caps;
+  - dropper bottles and white tubs;
+  - pills spilled on the shelf.
+
+  The pills come in real shapes, sizes and colours (round, oval, caplet, two-colour capsule, sugar-coated, softgel and hexagonal), taken from the FDA's shape and colour standards for drug labels and the NLM Pillbox data.
+- **Pills at the table.** Rarely, someone at the table takes something. Examples: two pink ovals swallowed dry; half a scored tablet; a red-and-white capsule with the wine; the bottle passed down the table like salt, skipping you. A short close-up shows the hand going to the mouth.
+- **Come outside.** Once, after that, one of them asks Tobia to step outside, to the wall in the yard. There they unscrew the brown bottle and hold out two pills.
+  - **Take them:** either an hour where the picture stops updating (a P-frame datamosh effect, with hiss and distortion) or, sometimes, an overdose that ends the game in the yard.
+  - **Refuse them,** or refuse twice to go outside: the person who offered becomes an enemy. They either come for Tobia themselves, or take it to the others and plan it with them.
+- **The hospital drive is an overdose, though nobody says so.** The person who collapses has foam at the mouth. An open, empty brown bottle lies under their chair, with two pills on the tiles. Walter pockets the bottle and says to let them "sleep it off". In the car the empty bottle is in their lap, and the pupils are pinpoints. The journal and the ending ledger mention it.
+- **The dark room intruder is back, with a wardrobe.**
+  - There is now a louvred walnut wardrobe by the steps. When the hatch opens, the grey light in the room goes out. From then on the only light is the intruder's hurricane lantern: a real flame behind glass that hangs and swings from the hand.
+  - **Hiding:** get in (E), pull the doors shut (E), and switch the torch off (F). Lean to the slats with W.
+  - **What you see through the slats:** he searches, raising the lantern; stops at your doors; puts the lantern on the floor; takes out a small blue tape player and puts the headphones on. A hiss leaks out of them, and he recites *ab dedus spiegl cabdaimon* to the tape. Then he searches again, holds the lantern to your doors, and goes up.
+  - **If you are not hidden** (outside the wardrobe, doors open, or the torch on), he comes for you.
+  - **If you come out while you can still hear his steps above,** they stop and come back down, fast.
+  - `?restore=nointruder` takes him out again.
+
 ## Version 49 — nobody walks through anybody at the table; the altar is solid
 
 - **Getting up from the table:** anyone who rises from a chair now steps straight back into the aisle behind the chairs first, then goes around the table. The cause was Franco's route to the cutting board when he fetches the knife: it ran 0.42 m behind the row of chairs, so he slid through Walter's chair and body. It now runs along the aisle, and in testing he never comes closer than 0.68 m to anyone seated. The same rule covers every walk that starts at the table, including Ines bringing the tea.

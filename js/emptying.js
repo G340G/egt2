@@ -10,6 +10,7 @@ import { armAngles } from './expression.js';
 import { poseHand } from './anatomy.js';
 import { bloodTexture, paintDrop, fleshMats } from './flesh.js';
 import { ROAD, headBeams } from './drive.js';
+import { pillMesh, amberVial, scatter as scatterPills } from './pills.js';
 
 export function createEmptying(G) {
   const THREE = G.THREE, cam = G.camera, anchor = G.anchor;
@@ -1036,7 +1037,7 @@ export function createEmptying(G) {
       const c = hospitalCandidate(); if (!c) return;   // v48: never passed; it waits until somebody is at the table
       collapse(c[0], c[1]); return;
     }
-    if (H.phase === 'down' && !X()?.alive(H.k)) { RITE.hospital = null; return; }   // gone before you took them: somebody else will fall
+    if (H.phase === 'down' && !X()?.alive(H.k)) { clearOd(); RITE.hospital = null; return; }   // gone before you took them: somebody else will fall
     if (H.phase === 'down' && now() > (H.offerAt ?? Infinity) && G.zoneName() === 'home' && G.canAct() && !X()?.busy() && !soc()?.S?.ui) offerHospital();
     if (H.phase === 'down') { const n = X()?.npcOf(H.k); if (n) { n.object.rotation.x = -1.45; n.object.rotation.y = H.yaw; n.object.position.set(H.at.x, .06, H.at.z); n.posed = true; n.seated = false; n.walking = false; n.raiseK = 0; } }
     if (H.phase === 'report-due' && G.zoneName() === 'home' && G.canAct() && !X()?.busy() && now() > (H.reportAt || 0)) report();
@@ -1049,11 +1050,25 @@ export function createEmptying(G) {
     G.audio()?.mechanicalNoise(.4, 380, 1.1, .2, 0); dropOut(.9); raise(.06);
     G.attend?.(V(at.x, .3, at.z), { dur: 3, strength: .8, fov: 34, pri: 3, force: true, tag: 'collapse' });
     const N = X().nm(k), p = pr3(k);
+    // v50: never said, only shown: the bottle open on the tiles and nothing in it, the pills that missed, the foam
+    odProps(n, at);
     const line = why === 'hand'
-      ? `(${N} is on the floor between the chairs. The cloth round ${p.his} hand has gone black. ${p.He} is hot, and then ${p.he} is cold.)`
-      : `(${N} is on the floor by ${p.his} chair. ${p.His} lips are grey. ${p.He} still has the glass in ${p.his} hand.)`;
+      ? `(${N} is on the floor between the chairs. The cloth round ${p.his} hand has gone black. All evening ${p.he} has been taking the pills for it, a few at a time, with the wine. The bottle under ${p.his} chair is open, and empty.)`
+      : `(${N} is on the floor by ${p.his} chair. ${p.His} lips are grey and there is something white at the corner of ${p.his} mouth. ${p.He} still has the glass in ${p.his} hand. Under the chair, an amber bottle on its side, and two pink ovals on the tiles.)`;
     RITE.hospital.line = line; RITE.hospital.offerAt = now() + 2.4;   // offered from hospitalTick, and again if you walk off
   }
+  function odProps(n, at) {
+    const H = RITE.hospital, grp = G.home().group, props = [];
+    const v = amberVial({ empty: true, open: true }); v.rotation.set(0, Math.random() * 6, Math.PI / 2, 'YXZ'); v.position.set(at.x + .55, .018, at.z - .2); grp.add(v); props.push(v);
+    const cap = v.userData.cap; cap.position.set(at.x + .8, .008, at.z - .05); grp.add(cap); props.push(cap);
+    props.push(...scatterPills(grp, V(at.x + .38, 0, at.z - .32), 3, ['oval', 'oval', 'capsule']));
+    // foam: a few white bubbles of saliva at the mouth
+    const fm = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: .25, transparent: true, opacity: .9 }), foam = new THREE.Group();
+    for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.004 + Math.random() * .005, 8, 6), fm); b.position.set((Math.random() - .5) * .035, (Math.random() - .5) * .012, (Math.random() - .5) * .01); foam.add(b); }
+    foam.position.set(.018, -.085, .1); n.rig?.head?.add(foam); props.push(foam);
+    H.props = props;
+  }
+  function clearOd() { (RITE.hospital?.props || []).forEach(o => o.parent?.remove(o)); if (RITE.hospital) RITE.hospital.props = []; }
   // v48: the drive is required. Walter says to let them sleep; there is no answer but the car.
   function offerHospital() {
     const H = RITE.hospital, N = X().nm(H.k), p = pr3(H.k); H.offerAt = Infinity; H.asked = (H.asked || 0) + 1;
@@ -1064,10 +1079,10 @@ export function createEmptying(G) {
   }
   function notYet() {
     const H = RITE.hospital; if (!H || H.phase !== 'down') return; H.offerAt = now() + 14;
-    if (!H.toldWait) { H.toldWait = true; G.line(`(Walter says to let ${pr3(H.k).him} sleep. You know what you saw.)`); }
+    if (!H.toldWait) { H.toldWait = true; G.line(`(Walter says to let ${pr3(H.k).him} sleep it off. He picks the amber bottle up off the floor, looks at it, and puts it in his pocket. You know what you saw.)`); }
     raise(.03); BODY.implicated += .1;
   }
-  function hideMember(k) { const n = X()?.npcOf(k); if (!n) return; n.object.visible = false; n.fate = 'gone'; n.posed = false; n.seated = false; n.object.rotation.x = 0; }
+  function hideMember(k) { clearOd(); const n = X()?.npcOf(k); if (!n) return; n.object.visible = false; n.fate = 'gone'; n.posed = false; n.seated = false; n.object.rotation.x = 0; }
   function leaveThem(silent) {
     const H = RITE.hospital; if (!H || H.phase !== 'down') return; H.phase = 'left';
     const k = H.k, N = X().nm(k), p = pr3(k);
@@ -1092,6 +1107,7 @@ export function createEmptying(G) {
       // the same body, sat in the passenger seat
       const Pp = makePerson(n.rig?.key || k, n.rig?.spec); Pp.look = null; Pp.lookW = 0; Pp.pose = 'sit'; c.car.add(Pp.root);
       Pp.root.position.copy(SEAT_P); Pp.root.rotation.y = Math.PI; Pp.root.scale.setScalar(.96);
+      { const ev = amberVial({ empty: true, open: true }); ev.scale.setScalar(1.1); ev.rotation.set(.3, 0, 1.2); ev.position.set(.06, .58, .22); Pp.root.add(ev); }   // v50: in the lap, empty
       for (const o of c.car.children) if (Math.abs(o.position.x - .43) < .02 && Math.abs(o.position.z - .42) < .02 && Math.abs(o.position.y - .96) < .02) o.visible = false;   // the thermos on the seat: the seat is taken
       const fl = G.flags(), dead = fl.has('car-dead'); if (dead) fl.delete('car-dead');
       // v47: the drive is on its own road now, the provinciale across the Bassa (js/drive.js)
@@ -1187,6 +1203,8 @@ export function createEmptying(G) {
         const v = .05 + Math.min(1, t / 70) * .02; A?.mechanicalNoise(.75, 900, .9, v, .35); later(.9, () => A?.mechanicalNoise(1.1, 420, .7, v * 1.2, .35));
         if (t > 40) later(1.4, () => A?.mechanicalTone(92, 70, .5, 'sawtooth', .012, .35)); }
       if (t > 30 && !H.said) { H.said = true; G.line(`(${X().nm(H.k)} says something. It is not a word.)`); }
+      if (t > 18 && !H.saidB) { H.saidB = true; G.line(`(In ${pr3(H.k).his} lap, the amber bottle, the cap off. It rolls when you brake. Nothing rattles in it.)`); }
+      if (t > 48 && !H.saidC) { H.saidC = true; G.line(`(The streetlight goes across ${pr3(H.k).his} face. The pupils are pinpoints. They do not move for the light.)`); }
       if (t >= 72) { H.dead = t; dropOut(2.6); H.shot = { until: t + 4.8, kind: 'still' }; raise(.18); BODY.implicated += .5; }
     } else if (t - H.dead > 6) {
       // he keeps driving; it is over when he stops the car
@@ -1276,7 +1294,7 @@ export function createEmptying(G) {
     G.end({ id: 'ditch', title: C.kind === 'bank' ? 'The Ditch' : 'The Lorry',
       copy: C.kind === 'bank' ? `The car went down the bank and into the ditch nose first, and turned over in the black water. The windscreen came in. They found it in the morning, with ${N} still belted into the passenger seat, ${p.his} head on the glass, as if ${p.he} had slept the whole way. The sign two hundred metres back said OSPEDALE 4 km. It always says four.` : `The lorry did not brake. Nobody on the provinciale at that hour brakes. ${N} was in the passenger seat. The driver said he never saw a car, only the fog light up, and a face.`,
       small: `S.P. 41 delle Valli, ${km} km from the house.`, voice: 'He was taking someone to the hospital. There is no hospital on that road.',
-      ledger: [`You were driving ${N} to the hospital.`, `${km} km on the provinciale, in fog.`, C.kind === 'bank' ? (Math.abs(H.road.at(H.s).k) > 1 / 90 ? 'You left the road at a bend with a shrine at it.' : 'You left the road on a straight, where the fog came across it.') : 'You were on the wrong side of the line when the lorry came.', 'What would have stopped it: slower. Or leaving ' + p.him + ' at the house, where someone could have called a doctor.'] });
+      ledger: [`You were driving ${N} to the hospital.`, 'In ' + p.his + ' lap, an empty bottle of SATRAGNOSIUM.', `${km} km on the provinciale, in fog.`, C.kind === 'bank' ? (Math.abs(H.road.at(H.s).k) > 1 / 90 ? 'You left the road at a bend with a shrine at it.' : 'You left the road on a straight, where the fog came across it.') : 'You were on the wrong side of the line when the lorry came.', 'What would have stopped it: slower. Or leaving ' + p.him + ' at the house, where someone could have called a doctor.'] });
     G.endStory(); later(2.3, () => veilTo('#000', 0, 2.4));   // the ending screen comes up out of the black
   }
   function endHospital(s) {
@@ -1297,7 +1315,7 @@ export function createEmptying(G) {
       if (entry) { entry.prompt = `[ E ] ${N.toUpperCase()}`; entry.run = () => G.line(`(${N} is still in the passenger seat, ${p.his} head on the glass. The window has misted on ${p.his} side only. You do not get in.)`); }
       soc()?.memberGone?.(H.k);
       const loops = H.wraps ? ` I drove past the end of the lane ${H.wraps === 1 ? 'once' : H.wraps + ' times'}, and it was the start of the lane.` : '';
-      G.journal({ id: 'hospital', title: N, description: `I took ${N} to the hospital. There is no hospital on this road. ${p.His} breathing got longer, and then there was the engine.${loops} I kept driving. I do not know for how long.` + (BODY.implicated < 1 ? ' Somebody will know what it was. A doctor would have known.' : ''), kind: 'witness account', zone: 'road' });
+      G.journal({ id: 'hospital', title: N, description: `I took ${N} to the hospital. There is no hospital on this road. The bottle in ${p.his} lap was empty, and the pupils were pinpoints: I know what that is, I have read it in a hundred case notes. ${p.His} breathing got longer, and then there was the engine.${loops} I kept driving. I do not know for how long.` + (BODY.implicated < 1 ? ' Somebody will know what it was. A doctor would have known.' : ''), kind: 'witness account', zone: 'road' });
       H.phase = 'report-due'; H.reportAt = 0; H.driven = true; RITE.hospitalDone = true; RITE.hospitalAt = now();
       veilTo('#000', 0, 2.2);
     });
@@ -1462,6 +1480,140 @@ export function createEmptying(G) {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // v50 — SATRAGNOSIUM. The house takes it the way it takes bread: at the table, without comment, from
+  // the dresser. Now and then somebody does it where Tobia can see. Once, somebody asks him outside for
+  // it; what he does by the wall is remembered either way.
+  // ---------------------------------------------------------------------------------------------
+  const PILL_LINES = [
+    (n, p) => `(${n} shakes two pink ovals out of a brown bottle into ${p.his} palm and swallows them dry. Nobody looks up.)`,
+    (n, p) => `(${n} breaks a white tablet along its score with a thumbnail and takes half. The other half goes back into ${p.his} shirt pocket.)`,
+    (n, p) => `(${n} takes a red-and-white capsule with the wine. Ines moves the bottle out of reach, and then puts it back.)`,
+    (n, p) => `(${n} pushes three yellow tablets through the foil, one, two, three, onto the cloth. Puts one back. Takes two.)`,
+    (n) => `(The amber bottle goes down the table hand to hand, the way the salt does. ${n} takes one and passes it on. It does not come to you.)`,
+    (n, p) => `(${n} counts little green sugared ones into ${p.his} spoon, like sugar, and drinks the soup over them.)`
+  ];
+  const PILL_KIND = ['oval', 'round', 'capsule', 'caplet', 'capsule', 'dragee'];
+  function pillTick(dt) {
+    const Pl = RITE.pills || (RITE.pills = { next: now() + 240 + Math.random() * 120, n: 0, offer: null, used: new Set() });
+    offerTick(dt);
+    if (now() < Pl.next || Pl.n >= 7 || G.zoneName() !== 'home' || !G.canAct() || X()?.busy?.() || RITE.game || RITE.plugs || RITE.hospital?.phase === 'down' || soc()?.S?.ui || G.linesBusy?.()) return;
+    const ks = (X()?.present() || []).map(q => q.key).filter(k => k !== 'primo' && seatedNpc(k)); if (ks.length < 3) { Pl.next = now() + 30; return; }
+    const k = ks[Math.floor(Math.random() * ks.length)], n = seatedNpc(k), i = Pl.n % PILL_LINES.length; Pl.n++; Pl.next = now() + 260 + Math.random() * 200;
+    takePill(n, PILL_KIND[i]);
+    G.attend?.(() => n.rig?.arms[0].wr.getWorldPosition(V()) || n.object.position.clone().setY(1.3), { dur: 2.4, fov: 34, strength: .6, tag: 'pill-table' });
+    (G.ambient || G.line)(PILL_LINES[i](X().nm(k), pr3(k)));
+    if (Pl.n === 1) G.journal({ id: 'satragnosium', title: 'SATRAGNOSIUM', description: 'They take something at the table, all of them, at different times, without remarking on it. Pills from the dresser: the same name on every box, SATRAGNOSIUM. Group habituation, I would have written. Shared self-medication. Nobody has asked me if I want one. Yet.', kind: 'witness account', zone: 'home' });
+  }
+  // the hand to the mouth: a pill in the fingers, the arm comes up, the head goes back a little, and the hand comes down empty
+  function takePill(n, kind = 'oval') {
+    if (!n?.rig || n._pill) return; const pill = pillMesh(kind); pill.scale.setScalar(1.6); pill.position.set(0, -.09, .02); n.rig.arms[0].wr.add(pill); n._pill = { t: 0, pill };
+    override(n, (P, t, dt) => { const u = n._pill; if (!u) return; u.t += dt; const k = u.t < .5 ? u.t / .5 : u.t < 1.3 ? 1 : Math.max(0, 1 - (u.t - 1.3) / .6), e = k * k * (3 - 2 * k);
+      const q = armAngles(0, 20 + 78 * e, 8 + 14 * e, 12, 40 + 95 * e, .3, 0); P.arms[0].sh.rotation.set(q.shX, q.shY, q.shZ); P.arms[0].el.rotation.x = q.elX; P.head.rotation.x -= .16 * (u.t > .9 && u.t < 1.5 ? 1 : 0);
+      if (u.t > 1.1) u.pill.visible = false;
+      if (u.t > 2.1) { u.pill.parent?.remove(u.pill); n._pill = null; release(n); } });
+    G.audio()?.mechanicalNoise(.04, 3200, 4, .03, 0);
+  }
+  // ---- the invitation: one of them asks Tobia outside, and has something for him by the wall ----
+  const WALL = { x: -6.2, z: 1.8 };
+  function offerTick(dt) {
+    const Pl = RITE.pills, O = Pl.offer;
+    if (!O) {
+      if (Pl.n < 1 || now() < (Pl.next0 || 0) || G.zoneName() !== 'home' || !G.canAct() || X()?.busy?.() || RITE.game || soc()?.S?.ui || G.linesBusy?.() || RITE.hospital?.phase === 'drive') return;
+      if (!Pl.next0) { Pl.next0 = now() + 90 + Math.random() * 120; return; }
+      const k = ['pino', 'gabri', 'sergio', 'walter', 'franco', 'marta', 'livia'].find(q => X().alive(q) && seatedNpc(q) && !Pl.used.has(q)); if (!k) { Pl.next0 = now() + 120; return; }
+      Pl.used.add(k); const N = X().nm(k), p = pr3(k);
+      Pl.offer = { k, phase: 'ask', t: 0, asks: 1 };
+      soc()?.offerExt?.(N.toUpperCase(), `(${N} leans over on ${p.his} way past your chair, close.) Come outside a minute. By the wall. Not in here.`, [
+        ['Go outside with ' + p.him + '.', () => goOut(Pl.offer)], ['“Not now.”', () => notNow(Pl.offer)]
+      ], { timeout: 20, onTimeout: () => notNow(Pl.offer), leave: () => notNow(Pl.offer) });
+      return;
+    }
+    O.t += dt;
+    if (O.phase === 'wait') {
+      const n = X().npcOf(O.k); if (!n || !X().alive(O.k)) { Pl.offer = { done: true }; return; }
+      if (now() > O.until) { O.phase = 'stood-up'; X().affect(O.k, { g: .6 }, `${X().nm(O.k)} waited for you by the wall with something in ${pr3(O.k).his} hand, and you did not come.`); later(4, () => { const m = X().npcOf(O.k); if (m) X().walkTo(O.k, [[0, -6.8]], () => X().returnHome(m)); }); return; }
+      if (G.zoneName() !== 'road') return;
+      const a = anchor.position; if (Math.hypot(a.x - WALL.x, a.z - WALL.z) < 2.8 && G.canAct()) wallScene(O);
+    }
+  }
+  function notNow(O) {
+    if (!O || O.phase !== 'ask') return; const N = X().nm(O.k);
+    if (O.asks < 2) { O.asks++; O.phase = 'ask'; X().affect(O.k, { g: .3 }); G.line(`(${N} straightens up and goes on to the kitchen. A minute later ${pr3(O.k).he} is back behind your chair.)`);
+      later(50, () => { if (RITE.pills?.offer !== O || O.phase !== 'ask') return; soc()?.offerExt?.(N.toUpperCase(), `(Quieter.) Outside. Two minutes. It's for you, not for me.`, [['Go outside.', () => goOut(O)], ['“I said not now.”', () => refusePills(O, 'twice')]], { timeout: 20, onTimeout: () => refusePills(O, 'twice'), leave: () => refusePills(O, 'twice') }); });
+      return; }
+    refusePills(O, 'twice');
+  }
+  function goOut(O) {
+    if (!O || O.phase !== 'ask') return; O.phase = 'wait'; O.until = now() + 150; const N = X().nm(O.k);
+    G.line(`(${N} gets up first and goes out through the kitchen door. The door stays open a hand's width.)`);
+    later(3, () => { X().sendTo(O.k, 'road', WALL.x - .4, WALL.z - .5, Math.PI * .25); const n = X().npcOf(O.k); if (n) { n.hunting = false; n.lookAt = null; } });
+    G.toast?.('OUTSIDE — BY THE WALL IN THE YARD');
+  }
+  function wallScene(O) {
+    O.phase = 'offer'; const k = O.k, n = X().npcOf(k), N = X().nm(k), p = pr3(k);
+    G.attend?.(() => n.rig?.head?.getWorldPosition(V()) || n.object.position.clone().setY(1.6), { dur: 3.4, fov: 44, tag: 'pills-face', force: true });
+    // the bottle and two in the palm
+    const vial = amberVial(); vial.scale.setScalar(1.15); vial.rotation.z = .5; vial.position.set(.02, -.1, .03); n.rig?.arms[1].wr.add(vial); O.vial = vial;
+    const pa = pillMesh('oval'), pb = pillMesh('capsule'); [pa, pb].forEach((q, i) => { q.scale.setScalar(1.7); q.position.set(-.01 + i * .02, -.095, .04); n.rig?.arms[0].wr.add(q); }); O.palm = [pa, pb];
+    override(n, (P) => { const q = armAngles(0, 38, 6, 20, 92, -1.1, 0); P.arms[0].sh.rotation.set(q.shX, q.shY, q.shZ); P.arms[0].el.rotation.x = q.elX; const r = armAngles(1, 22, 4, 10, 70, -.2, 0); P.arms[1].sh.rotation.set(r.shX, r.shY, r.shZ); P.arms[1].el.rotation.x = r.elX; });
+    G.audio()?.mechanicalNoise(.06, 2200, 3, .04, 0);
+    G.line(`(${N} unscrews the amber bottle and shakes two into ${p.his} palm: a pink oval and a red-and-white capsule. On the label, typed: SATRAGNOSIUM.)`);
+    later(2.6, () => soc()?.offerExt?.(N.toUpperCase(), `For the nerves. Everybody in there takes them. You'll sleep tonight, for once. (${p.He} holds out ${p.his} hand, flat.)`, [
+      ['Take them.', () => swallow(O)], ['“No. I’m all right.”', () => refusePills(O, 'wall')]
+    ], { timeout: 25, onTimeout: () => refusePills(O, 'wall'), leave: () => refusePills(O, 'wall') }));
+  }
+  function clearHands(O) { const n = X().npcOf(O.k); O.vial?.parent?.remove(O.vial); O.palm?.forEach(q => q.parent?.remove(q)); if (n) release(n); }
+  function swallow(O) {
+    if (O.phase !== 'offer') return; O.phase = 'taken'; clearHands(O); const N = X().nm(O.k), A = G.audio();
+    X().affect(O.k, { t: 1 }, 'You took what was in the bottle, by the wall.'); X().truths().push(`Tobia swallowed the SATRAGNOSIUM ${N} gave him by the wall.`); BODY.implicated += .5;
+    G.line('(Dry. They catch, and go down. The yard is very quiet.)');
+    const fatal = Math.random() < (BODY.drank > 0 ? .42 : .3) + (RITE.pills.took ? .25 : 0); RITE.pills.took = (RITE.pills.took || 0) + 1;
+    later(7, () => {
+      G.mosh?.(.55, 10); A?.mechanicalNoise(1.2, 180, .6, .07, 0); G.peril?.shake?.(.15);
+      later(10, () => { if (fatal) { overdose(N); return; }
+        G.mosh?.(.82, 55); G.line('(The yard does not refresh. The wall stays where it was when you turn your head, and then slides after you.)');
+        for (let i = 0; i < 9; i++) later(i * 6 + Math.random() * 3, () => { A?.mechanicalNoise(.4 + Math.random() * .8, 120 + Math.random() * 3000, .5 + Math.random(), .05 + Math.random() * .06, (Math.random() - .5) * 1.6); if (Math.random() < .5) A?.mechanicalTone(40 + Math.random() * 90, 30, .9, 'sawtooth', .025, 0); });
+        later(30, () => G.line(`${N.toUpperCase()}: (from very far off) See? You'll sleep.`));
+        later(62, () => G.journal({ id: 'satragnosium-taken', title: 'By the wall', description: `${N} gave me two, by the wall in the yard. A pink one and a capsule. For an hour the picture would not change when I moved: the yard stayed, in blocks, and slid after me, and everything hissed. I took them so that I would be one of them. It worked, for an hour.`, kind: 'witness account', zone: 'road' }));
+        later(64, () => { const n = X().npcOf(O.k); if (n) X().walkTo(O.k, [[0, -6.8]], () => X().returnHome(n)); RITE.pills.offer = { done: true }; });
+      });
+    });
+  }
+  // he does not take it: what was offered as a kindness is now a thing Tobia knows. Either the one who offered
+  // settles it himself, or he takes it to the others and they settle it together.
+  function refusePills(O, how) {
+    if (!O || (O.phase !== 'offer' && O.phase !== 'ask')) return; const atWall = O.phase === 'offer'; O.phase = 'refused'; clearHands(O);
+    const k = O.k, N = X().nm(k), p = pr3(k);
+    X().affect(k, { g: atWall ? 2.6 : 1.6, f: .3 }, atWall ? `You refused the pills ${N} held out to you by the wall.` : `You would not go outside with ${N}.`);
+    X().truths().push(atWall ? `${N} offered Tobia SATRAGNOSIUM by the wall and he refused it.` : `Tobia would not go outside with ${N}.`);
+    G.line(atWall ? `(${N} closes ${p.his} hand. ${p.He} puts the two back in the bottle one at a time and screws the cap down hard.) ${pick(['Right. Right. So now you know what we take.', 'Fine. You go and sleep, then. If you can.'])}` : `(${N} says nothing. Later you see ${p.him} talking to Walter by the stove, and Walter looking at you.)`);
+    const why = `Tobia would not take what ${N} offered. Now he knows what is in the bottles, and he is not one of us.`;
+    if (Math.random() < .5) { later(atWall ? 6 : 40, () => { soc()?._motive?.(k, 'stalk', why); if (atWall) soc()?._hunt?.(k); }); }
+    else {
+      const allies = (X().present() || []).map(q => q.key).filter(q => q !== k && q !== 'primo' && X().alive(q) && X().circle(q) === X().circle(k)).slice(0, 2);
+      [k, ...allies].forEach((q, i) => later(20 + i * 25, () => soc()?._motive?.(q, i === 0 ? 'knife' : 'stalk', why, true)));
+      later(90, () => { if (G.zoneName() === 'home') soc()?._plot?.(); });
+      if (atWall) later(5, () => { const n = X().npcOf(k); if (n) X().walkTo(k, [[0, -6.8]], () => X().returnHome(n)); });
+    }
+    RITE.pills.offer = { done: true };
+  }
+  // too many: the picture stops, the heart does what it likes, and the ground comes up
+  function overdose(N) {
+    const A = G.audio(); G.block(true); G.mosh?.(1, 40); G.clearLines?.();
+    G.line('(Something in the chest, a long way down. The yard comes apart in squares.)');
+    let beat = .7; const thump = () => { if (!RITE.od) return; A?.mechanicalTone(52, 38, .18, 'sine', .14, 0); beat = Math.max(.22, beat * .86); if (RITE.od.t < 9) later(beat, thump); };
+    RITE.od = { t: 0 }; thump();
+    G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, skippable: false, update: (s, dt) => {
+      const u = RITE.od; u.t += dt; const k = Math.min(1, Math.max(0, (u.t - 3) / 3.2));
+      cam.position.y = 1.63 - 1.38 * k * k; cam.rotation.order = 'YXZ'; cam.rotation.z = 1.35 * k; cam.rotation.x = -.05 - .3 * k;
+      if (u.t > 6.4 && !u.black) { u.black = true; veilTo('#000', 1, 2.6); A?.mechanicalNoise(2.6, 90, .5, .08, 0); }
+      if (u.t > 10 && !u.end) { u.end = true; RITE.od = null; G.endStory?.();
+        G.end({ id: 'satragnosium', title: 'Satragnosium', copy: `Two, by the wall, because ${N} held them out and everybody in the house takes them. It was not the two. It was the two on top of everything else in you that evening, and a heart that was already tired. They found you in the wet grass by the wall in the morning. Ines put a blanket over you before anybody called anyone, and the bottle was back in the dresser by then.`, small: 'THE YARD, BY THE WALL', voice: 'He was given something for his nerves. It worked.',
+          ledger: [`${N} gave you two SATRAGNOSIUM by the wall.`, 'You took them, dry.', 'Your heart stopped in the yard.', 'What would have stopped it: “No.” — and knowing that “no” also has a price in this house.'] });
+        later(2.4, () => veilTo('#000', 0, 2.4)); } } });
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // when the game may start by itself: in the house, at the table, a while after he arrived
   // ---------------------------------------------------------------------------------------------
   let armedAt = null, fewT = 0;
@@ -1498,10 +1650,11 @@ export function createEmptying(G) {
   function onEnterZone(name) { if (name === 'home') { buildAurelio(); buildTapes(); if (RITE.hospital?.phase === 'report-due') RITE.hospital.reportAt = now() + 1.5; } TP.snap = true; }
 
   return {
-    update: (dt) => { update(dt); spurtTick(dt); autoTick(); carryTick(); fewTick(dt); if (RITE.aurelio && !RITE.aurelio.whole && X()?.has('skull-given')) completeAurelio(); },
+    update: (dt) => { update(dt); spurtTick(dt); pillTick(dt); autoTick(); carryTick(); fewTick(dt); if (RITE.aurelio && !RITE.aurelio.whole && X()?.has('skull-given')) completeAurelio(); },
     renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept,
     get third() { return TP.on; }, get busy() { return !!(RITE.game && RITE.game.phase !== 'offer' && RITE.game.phase !== 'gabri'); }, get mode() { return TP.mode; },
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
+    _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
     _start: startGame, _canal: (live = true) => startCanal(live), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
     _now: () => now(), _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)

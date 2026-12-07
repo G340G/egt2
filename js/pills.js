@@ -89,13 +89,14 @@ export function labelTexture(variant = 'compresse', w = 512, h = 256) {
 // ---- the containers -------------------------------------------------------------------------------
 function wrapLabel(r, h, tex, arc = Math.PI * 1.3) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, h, 24, 1, true, -arc / 2 + Math.PI / 2, arc), std(0xffffff, .8, { map: tex })); return m; }
 // the amber dispensing vial, child-resistant push-and-turn cap, a typed pharmacy label
-export function amberVial() {
+export function amberVial({ empty = false, open = false } = {}) {
   const g = new THREE.Group(), r = .016, h = .07;
   { const m_ = new THREE.Mesh(new THREE.CylinderGeometry(r, r * .97, h, 20), std(0xb05a10, .2, { transparent: true, opacity: .72 })); m_.position.set(0, h / 2, 0); g.add(m_); }
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.12, .016, 20), std(0xf2f0ea, .5)); cap.position.y = h + .008; g.add(cap);
-  for (let i = 0; i < 24; i++) { const rib = new THREE.Mesh(new THREE.BoxGeometry(.0012, .014, .0016), cap.material); const a = i / 24 * Math.PI * 2; rib.position.set(Math.cos(a) * r * 1.13, h + .008, Math.sin(a) * r * 1.13); rib.rotation.y = -a; g.add(rib); }
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.12, .016, 20), std(0xf2f0ea, .5)); cap.position.y = h + .008; g.add(cap); g.userData.cap = cap;
+  if (open) { g.remove(cap); cap.position.set(0, 0, 0); }
+  if (!open) for (let i = 0; i < 24; i++) { const rib = new THREE.Mesh(new THREE.BoxGeometry(.0012, .014, .0016), cap.material); const a = i / 24 * Math.PI * 2; rib.position.set(Math.cos(a) * r * 1.13, h + .008, Math.sin(a) * r * 1.13); rib.rotation.y = -a; g.add(rib); }
   const lab = wrapLabel(r, h * .62, labelTexture('vial')); lab.position.y = h * .48; g.add(lab);
-  for (let i = 0; i < 9; i++) { const p = pillMesh('round'); p.position.set((Math.random() - .5) * r, .006 + i * .0035, (Math.random() - .5) * r); p.rotation.set(Math.random(), Math.random() * 6, Math.random()); g.add(p); }
+  if (!empty) for (let i = 0; i < 9; i++) { const p = pillMesh('round'); p.position.set((Math.random() - .5) * r, .006 + i * .0035, (Math.random() - .5) * r); p.rotation.set(Math.random(), Math.random() * 6, Math.random()); g.add(p); }
   return g;
 }
 // brown glass bottle for drops (flacone), aluminium screw cap

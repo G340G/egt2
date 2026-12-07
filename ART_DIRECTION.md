@@ -90,3 +90,15 @@ The drive to the hospital is built from the flat country of the lower Po valley 
 | Regolamento di attuazione del Codice della Strada, art. 173 (delineators) — [motorimagazine](https://www.motorimagazine.it/regolamento-codice-della-strada/articolo-173/); [leggeinchiaro](https://leggeinchiaro.it/articolo-173-regolamento-codice-strada/) | Delineator posts, their spacing on straights and bends, white on the left and amber on the right; chevron boards on bends. | The posts and chevrons, which are how you read the road in the fog. |
 
 Rules: the road is the brightest thing on screen and the only thing you can rely on. Everything off it (fields, ditch, trees) is grey-on-grey and swallowed by fog within 60 m. Red light only at the shrines.
+
+## 8. SATRAGNOSIUM and the wardrobe (v50)
+
+| Source | What it gives | Used for |
+|---|---|---|
+| FDA, SPL [shape](https://www.fda.gov/drugs/data-standards-manual-monographs/data-standards-manual-monographs-spl-shape-drugs) and [colour](https://www.fda.gov/drugs/data-standards-manual-monographs/data-standards-manual-monographs-spl-color) standards; NLM Pillbox data; [Drugs.com on imprint codes](https://www.drugs.com/article/imprint-codes.html) | The shapes, colours, sizes, score lines and imprints that real tablets and capsules have. | The eight pill kinds in `js/pills.js`. |
+| [Drug packaging (Wikipedia)](https://en.wikipedia.org/wiki/Drug_packaging); [StatPearls NBK559201](https://ncbi.nlm.nih.gov/books/NBK559201); [CPSC Poison Prevention Packaging Act guide](https://www.cpsc.gov/s3fs-public/384.pdf) | Blister packs and cartons, brown pharmacy bottles, child-resistant caps. | The dresser's contents and the bottle at the wall. |
+| [Sony TPS-L2 (walkman.land)](https://walkman.land/id/1); [Cooper Hewitt collection](https://collection.cooperhewitt.org/objects/1141960831) | The first personal cassette player: 133.5 × 88 × 29 mm, blue and silver, light on-ear headphones. | The intruder's tape player. |
+| Feuerhand Baby Special 276 ([SCP listing](https://www.scp.co.uk/products/hurricane-lantern-baby-special-276)) | The tubular hurricane lantern, 265 × 150 × 135 mm: globe, side tubes, guard and bail. | The lantern, which hangs upright from the hand and swings. |
+| Wardrobe depth guides ([Tint Tone & Shade](https://tinttoneandshade.com/resources/standard-wardrobe-depth)) | A carcass depth of about 600 mm, for hangers about 450 mm wide. | The proportions of the louvred armadio. |
+
+Rule: when he is in the room, his flame is the only light. Everything you see of him, you see through louvres, in bands.
