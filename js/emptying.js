@@ -1121,11 +1121,12 @@ export function createEmptying(G) {
       const sw = steeringOf(c.car); if (sw) { sw.position.set(-.42, 1.0, .06); sw.rotation.x = .5; sw.material = sw.material.clone(); sw.material.color.set(0x4a4038); sw.material.roughness = .4; }
       if (!c.car.userData.dashLight) { const dl = new THREE.PointLight(0xd88a2a, 0, 1.8, 2); dl.position.set(-.3, .98, -.28); c.car.add(dl); c.car.userData.dashLight = dl; }   // the wheel where a driver's hands are, not at arm's length and more
       const fog = G.scene.fog, A = G.audio();
-      Object.assign(H, { phase: 'drive', road: RD, pos: V(p0.x, 0, p0.z), h: h0, s: RD.start, lat: ROAD.lane, steer: 0, pitch: 0, roll: 0, crash: null, P: Pp, v: 0, x: 0, drift: 0, yaw: 0, dist: 0, nextBreath: 1.5, breaths: 0, dead: null, stillT: 0, shot: null, shots: [[9, 'face'], [17, 'hands'], [24, 'face'], [33, 'hands'], [41, 'face'], [58, 'face']], fog0: fog?.density ?? .017, fov0: cam.fov, eng: null, verge: 0, wraps: 0 });
+      Object.assign(H, { phase: 'drive', road: RD, pos: V(p0.x, 0, p0.z), h: h0, s: RD.start, lat: ROAD.lane, steer: 0, pitch: 0, roll: 0, crash: null, P: Pp, v: 0, x: 0, drift: 0, yaw: 0, dist: 0, nextBreath: 1.5, breaths: 0, dead: null, stillT: 0, shot: null, shots: [], fog0: fog?.density ?? .017, fov0: cam.fov, eng: null, verge: 0, wraps: 0 });
       G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, skippable: false, update: (s, dt) => driveTick(s, dt) }); document.getElementById('skip-hint')?.classList.remove('visible');   // v48: the drive is not skipped
       veilTo('#000', 0, 1.6);
       later(.4, () => { A?.mechanicalNoise(.18, 900, 2, .2, -.3); });
       later(1.1, () => { if (dead) G.line('(Pino puts the rotor arm in your hand. He does not look at you.)'); A?.starter?.(); });
+      later(5, () => { if (H.phase === 'drive') G.toast?.('W / S  SPEED  ·  A / D  STEER  ·  HOLD E  LOOK ACROSS AT ' + X().nm(k).toUpperCase()); });
       later(2.4, () => { if (H.phase !== 'drive') return; H.eng = A?.engineStart?.() || null; c.heads.forEach(h => { h.intensity = 1100; h.distance = 90; h.angle = .5; h.penumbra = .55; h.decay = 1.15; h.target.position.z = -28; h.target.position.y = -1.2; h.visible = true; }); headBeams(c.car).forEach(b => b.visible = true); c.dashGlow.material.color.set(0xd88a2a); if (c.car.userData.dashLight) c.car.userData.dashLight.intensity = 2.2; G.toast?.('W / ↑ ACCELERATE · S / ↓ BRAKE · A D / ← → STEER · E LOOK ACROSS — STAY ON THE ROAD'); });
       G.block(false);
     });
@@ -1206,13 +1207,13 @@ export function createEmptying(G) {
       if (t > 30 && !H.said) { H.said = true; G.line(`(${X().nm(H.k)} says something. It is not a word.)`); }
       if (t > 18 && !H.saidB) { H.saidB = true; G.line(`(In ${pr3(H.k).his} lap, the amber bottle, the cap off. It rolls when you brake. Nothing rattles in it.)`); }
       if (t > 48 && !H.saidC) { H.saidC = true; G.line(`(The streetlight goes across ${pr3(H.k).his} face. The pupils are pinpoints. They do not move for the light.)`); }
-      if (t >= 72) { H.dead = t; dropOut(2.6); H.shot = { until: t + 4.8, kind: 'still' }; raise(.18); BODY.implicated += .5; }
+      if (t >= 72) { H.dead = t; dropOut(2.6); raise(.18); BODY.implicated += .5; G.line(`(The breathing beside you has stopped. You do not need to look. You look anyway.)`); }
     } else if (t - H.dead > 6) {
       // he keeps driving; it is over when he stops the car
       H.stillT = H.v < .4 ? H.stillT + dt : 0;
       if (H.stillT > 2.4 || t - H.dead > 32) endHospital(s);
     }
-    // the picture: his eyes on the road; a few times, her face from the dashboard; and after, the stillness
+    // v51: the picture stays on the road. Nothing cuts away from it; E (held) is a look across at the passenger seat
     while (H.shots.length && t - H.shots[0][0] > 3) H.shots.shift();   // a shot that is late (after a skip) is not taken
     if (!H.shot && H.shots.length && t >= H.shots[0][0]) { const [, kind] = H.shots.shift(); H.shot = { until: t + 2.4, kind }; }
     if (H.shot && t > H.shot.until) H.shot = null;
@@ -1627,6 +1628,19 @@ export function createEmptying(G) {
     ['plugs', () => RITE.plugsDone, 'THE EARPLUGS — GO BACK TO THE TABLE. LISTEN TO THE ROOM.']
   ];
   function pending() { return MISSIONS.filter(([, done]) => !done()).map(([id, , hint]) => ({ id, hint })); }
+  // v51: what the house needs from Tobia this minute, if anything is under way (for the objective panel)
+  function urgent() {
+    const H = RITE.hospital, N = (k) => X()?.nm(k)?.toUpperCase() || '';
+    if (H?.phase === 'down') return `${N(H.k)} IS ON THE FLOOR BY THE TABLE. CARRY ${pr3(H.k).him.toUpperCase()} OUT TO YOUR CAR.`;
+    if (H?.phase === 'carry' || H?.phase === 'drive') return 'DRIVE TO THE HOSPITAL. KEEP TO THE ROAD. HOLD E TO LOOK ACROSS.';
+    if (H?.phase === 'report-due') return 'GO BACK INTO THE HOUSE. THEY ARE AT THE TABLE.';
+    if (RITE.game) return RITE.game.phase === 'offer' ? 'THE KNIFE IS ON THE CLOTH. STEP UP AND LAY YOUR HAND DOWN (E), OR WALK AWAY.' : 'THE KNIFE AND THE TAPE. STAY AT THE TABLE.';
+    if (RITE.canal && !RITE.canalDone) return 'THE CANAL — OUT ON THE ROAD, BY THE POPLARS AND THE WATER.';
+    if (RITE.canalTold === 'asking') return 'THEY ARE ASKING WHAT YOU SAW AT THE CANAL. ANSWER THEM.';
+    if (RITE.plugs) return 'AT THE TABLE. LISTEN TO THE ROOM.';
+    const O = RITE.pills?.offer; if (O?.phase === 'wait') return `${N(O.k)} IS WAITING FOR YOU BY THE WALL IN THE YARD.`;
+    return null;
+  }
   function hasten() {
     const nx = pending()[0]; if (!nx) return;
     if (nx.id === 'game' && armedAt !== null) armedAt = Math.min(armedAt, now() + 8);
@@ -1655,6 +1669,7 @@ export function createEmptying(G) {
     renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept,
     get third() { return TP.on; }, get busy() { return !!(RITE.game && RITE.game.phase !== 'offer' && RITE.game.phase !== 'gabri'); }, get mode() { return TP.mode; },
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
+    urgent: () => urgent(),
     _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
     _start: startGame, _canal: (live = true) => startCanal(live), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
