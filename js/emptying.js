@@ -175,11 +175,14 @@ export function createEmptying(G) {
       if (walking || Math.abs(dy) > .7) Pb.root.rotation.y += dy * Math.min(1, dt * (walking ? 7 : 3));
       TP.idleT = walking ? 0 : TP.idleT + dt;
       // the sceptic stands with his arms folded; once he has taken part, his arms hang
-      Pb.pose = now() < (TP.reachUntil || 0) ? 'reach' : TP.idleT > 1.6 && BODY.implicated < 1 && !BODY.hand ? 'fold' : 'stand';
+      Pb.pose = now() < (TP.reachUntil || 0) ? 'reach' : TP.idleT > 1.6 && BODY.implicated < 1 && !BODY.hand && TORCH.k < .01 && !TORCH.want ? 'fold' : 'stand';
     }
     Pb.extWalk = { on: !s && !drv && moved / Math.max(dt, 1e-3) > .3, dist: s || drv ? 0 : moved };
     Pb.tremble = BODY.hand ? .5 : (BODY.sick > 0 ? 1 : 0);
+    torchWant(!!(s || drv));
+    Pb.holdArm = TORCH.k > .3 ? 0 : -1; Pb.holdShape = 'grip';
     updatePerson(Pb, dt, now(), cam.getWorldPosition(V()));
+    torchArm(Pb, dt);
     if (RITE.game?.tobiaArms) RITE.game.tobiaArms(Pb, dt);
     if (drv) driveArms(Pb, drv);
     if (BODY.sickT > 0) { const k = Math.sin(Math.min(1, (6 - BODY.sickT) / 1.2) * Math.PI / 2) * (BODY.sickT < 1 ? BODY.sickT : 1); Pb.spine.rotation.x += .95 * k; Pb.head.rotation.x = Pb.head.rotation.x * (1 - k) + .35 * k; }
@@ -196,13 +199,80 @@ export function createEmptying(G) {
     biancoTick(dt); bodyTick(dt); gameTick(dt); canalTick(dt); smirkTick(); canalReportTick(); hospitalTick(dt); plugsTick(dt);
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // v52: Tobia's torch. A 1970s two-D-cell metal torch, in his right hand when it is on and in his
+  // jacket pocket when it is off. Switching on: the hand goes to the pocket, comes out with it, raises it,
+  // and only then does it light. Switching off: the light goes, then the torch goes back in the pocket.
+  // Anything that needs both hands (sitting at the table, the wheel, the knife game, carrying Lorenzo,
+  // being sick) puts it away first, and it comes back out after.
+  // ---------------------------------------------------------------------------------------------
+  const TORCH = { k: 0, want: false, lit: 0, mesh: null, lens: null, beam: null, glass: null, hidden: false };
+  // carried low at his side the way a torch is carried: arm down and a little forward, thumb forward, the barrel
+  // coming out of the fist on the thumb side
+  const POCKET = { shX: .12, shZ: -.02, elX: -.62, wrX: .25, wrY: 0, wrZ: 0 }, HELD = { shX: -.3, shZ: .08, elX: -.55, wrX: 0, wrY: 1.5, wrZ: .9 }; TORCH.HELD = HELD; TORCH.POCKET = POCKET;
+  function torchMesh() {
+    if (TORCH.mesh) return TORCH.mesh;
+    const g = new THREE.Group();
+    const chrome = new THREE.MeshStandardMaterial({ color: 0x8c8a84, roughness: .32, metalness: .85 }), black = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: .55, metalness: .4 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .17, 14), chrome); body.rotation.x = Math.PI / 2; body.position.z = -.015; g.add(body);
+    for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.0185, .0022, 4, 14), black); r.position.z = -.07 + i * .014; g.add(r); }   // the knurled grip
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(.019, .017, .016, 14), black); cap.rotation.x = Math.PI / 2; cap.position.z = -.108; g.add(cap);
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(.009, .007, .022), black); sw.position.set(0, .019, .03); g.add(sw);   // the slide switch, under the thumb
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(.027, .018, .035, 14), chrome); neck.rotation.x = Math.PI / 2; neck.position.z = .087; g.add(neck);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .022, 16), chrome); head.rotation.x = Math.PI / 2; head.position.z = .115; g.add(head);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(.024, 18), new THREE.MeshBasicMaterial({ color: 0x2a2a26, toneMapped: false })); glass.position.z = .1265; g.add(glass);
+    const lens = new THREE.Object3D(); lens.position.z = .135; g.add(lens);
+    // the beam you can see in the damp night air: a faint cone out of the lens
+    const cone = (r, L) => { const q = new THREE.ConeGeometry(r, L, 24, 6, true); q.translate(0, -L / 2, 0);   // brightest at the lens, nothing at the far end (additive: black is clear)
+      const P = q.attributes.position, col = []; for (let i = 0; i < P.count; i++) { const f = Math.pow(1 - Math.min(1, -P.getY(i) / L), 2.2); col.push(f, f * .95, f * .85); }
+      q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); q.rotateX(-Math.PI / 2); return q; };
+    const bm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const beam = new THREE.Mesh(cone(.55, 3.4), bm), beam2 = new THREE.Mesh(cone(.28, 2.6), bm); beam.add(beam2);
+    beam.position.z = .13; beam.renderOrder = 3; g.add(beam);
+    g.traverse(o => { if (o.isMesh && o !== beam) o.castShadow = true; });
+    g.visible = false; G.scene.add(g);
+    Object.assign(TORCH, { mesh: g, lens, beam, glass }); return g;
+  }
+  function torchWant(seatedOrDriving) {
+    const H = RITE.hospital?.phase, busy = seatedOrDriving || !!RITE.game || H === 'carry' || H === 'left' || H === 'drive' || BODY.sickT > 0 || !!G.wardInside?.();
+    TORCH.want = !!G.torchOn?.() && !busy;
+  }
+  const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  function torchArm(Pb, dt) {
+    const m = torchMesh(), on = !!G.torchOn?.();
+    // off first, then away; out first, then on
+    if (TORCH.want) TORCH.k = Math.min(1, TORCH.k + dt / .75); else if (TORCH.lit < .05) TORCH.k = Math.max(0, TORCH.k - dt / .65);
+    const tl = TORCH.want && on && TORCH.k > .97 ? 1 : 0;
+    TORCH.lit += (tl - TORCH.lit) * Math.min(1, dt * (tl ? 9 : 30)); if (TORCH.lit < .01) TORCH.lit = 0;
+    const k = TORCH.k;
+    if (k <= 0) { m.visible = false; return; }
+    const A = Pb.arms[0], a = sm(k / .38), b = sm((k - .38) / .62);
+    // the gaze pitch: the torch goes where he looks
+    cam.getWorldDirection(F); const pitch = Math.asin(Math.max(-1, Math.min(1, F.y)));
+    const H2 = { ...HELD, shX: HELD.shX - Math.max(-.5, Math.min(.6, pitch)) * .6 };
+    const tgt = k <= .38 ? POCKET : Object.fromEntries(Object.keys(POCKET).map(q => [q, POCKET[q] + (H2[q] - POCKET[q]) * b]));
+    const w = k <= .38 ? a : 1, mx = (c, t) => c + (t - c) * w;
+    A.sh.rotation.x = mx(A.sh.rotation.x, tgt.shX); A.sh.rotation.z = mx(A.sh.rotation.z, tgt.shZ); A.sh.rotation.y = mx(A.sh.rotation.y, 0);
+    A.el.rotation.x = mx(A.el.rotation.x, tgt.elX); A.wr.rotation.x = mx(A.wr.rotation.x, tgt.wrX); A.wr.rotation.y = mx(A.wr.rotation.y, tgt.wrY); A.wr.rotation.z = mx(A.wr.rotation.z, tgt.wrZ);
+    // in the hand (out of the pocket from a third of the way), the barrel through the fist
+    m.visible = k > .3;
+    Pb.root.updateMatrixWorld(true);
+    const grip = V(-A.sd * .012, -.078 * (Pb.k || 1), -.028).applyMatrix4(A.wr.matrixWorld);
+    const down = V(0, -1, 0).transformDirection(A.wr.matrixWorld), across = V(-A.sd, 0, 0).transformDirection(A.wr.matrixWorld);   // out of the thumb side of the fist
+    const aim = cam.getWorldPosition(V()).addScaledVector(F, 9).sub(grip).normalize();
+    const dir = down.lerp(across.lerp(aim, TORCH.aimW ?? .3), b).normalize();
+    m.position.copy(grip); m.lookAt(grip.clone().add(dir));
+    TORCH.glass.material.color.setHex(TORCH.lit > .5 ? 0xfff4dc : 0x2a2a26);
+    TORCH.beam.material.opacity = .05 * TORCH.lit;
+  }
+
   // render-time only: the eye (the game's camera) stays where it is for every system; only the
   // picture is taken from somewhere else, and everything is put back after the frame
   function renderPre() {
     const mode = TP.mode, Pb = body();
     TP.saved = null;
     if (mode === 'fp') {
-      Pb.root.visible = false;
+      Pb.root.visible = false; if (TORCH.mesh) TORCH.mesh.visible = false;   // the eye's own torch is the camera's
       const Hd = RITE.hospital;
       if (Hd?.phase === 'drive') {   // his own body at the wheel: from his eyes, no head; in the held shots, all of him
         Pb.root.visible = true; Pb.head.visible = !!Hd.shot;
@@ -218,7 +288,7 @@ export function createEmptying(G) {
       }
       return;
     }
-    const D = desired(mode); if (!D) return;
+    const D = TP.debugCam ? { ...TP.debugCam, key: 'dbg' } : desired(mode); if (!D) return;   // debugCam: a test's fixed lens
     const key = mode + (D.key || '');
     if (TP.snap || key !== TP.key || TP.pos.distanceTo(D.pos) > 6) { TP.pos.copy(D.pos); TP.look.copy(D.look); TP.fov = D.fov; TP.snap = false; }
     else { const k = 1 - Math.exp(-TP.dt * D.rate); TP.pos.lerp(D.pos, k); TP.look.lerp(D.look, k); TP.fov += (D.fov - TP.fov) * k; }
@@ -237,7 +307,8 @@ export function createEmptying(G) {
       sv.kids.push([c, c.position.clone(), c.visible]);
       if (L.hide.includes(c)) { c.visible = false; continue; }
       if (TP.key === 'gamegameplay' && (c === L.torch || c === L.fill || c.isLight)) { c.visible = false; continue; }   // v50: no torch or lens fill a hand's length from the fingers
-      if (c === L.torch) { c.position.copy(cam.worldToLocal(hand.clone().addScaledVector(fwd, .1))); continue; }
+      if (c === L.torch) { sv.torchI = c.intensity; c.intensity *= TORCH.lit; c.position.copy(cam.worldToLocal(TORCH.mesh?.visible ? TORCH.lens.getWorldPosition(V()) : hand.clone().addScaledVector(fwd, .1))); continue; }   // v52: the beam comes out of the torch in his hand, or not at all
+      if (c === L.fill && !TORCH.lit) { sv.fillI = c.intensity; c.intensity *= .45; continue; }
       if (c === L.torch.target) { c.position.copy(cam.worldToLocal(E.clone().addScaledVector(F, 8))); continue; }
       if (c === L.fill) continue;   // the soft fill stays with the lens: it lets his back read in the dark
       c.position.copy(cam.worldToLocal(hand.clone().addScaledVector(fwd, .12)));
@@ -281,6 +352,7 @@ export function createEmptying(G) {
     cam.position.copy(sv.pos); cam.quaternion.copy(sv.q);
     if (cam.fov !== sv.fov) { cam.fov = sv.fov; cam.updateProjectionMatrix(); }
     for (const [c, pos, vis] of sv.kids) { c.position.copy(pos); c.visible = vis; }
+    { const L = G.camKids(); if (sv.torchI !== undefined) L.torch.intensity = sv.torchI; if (sv.fillI !== undefined) L.fill.intensity = sv.fillI; }
     for (const [mat, tr, op, dw] of sv.faded || []) { mat.transparent = tr; mat.opacity = op; mat.depthWrite = dw; delete mat._occ; }
     body().head.visible = true;
   }
@@ -848,20 +920,79 @@ export function createEmptying(G) {
   // THE CANAL. Two of them on the bank of the drainage canal, in the fog, close, a hand at the back
   // of the neck. Then it is over in the time it takes to put a sack down. Il Primo on the bridge.
   // ---------------------------------------------------------------------------------------------
-  const SPOT = { x: -23.6, z: -31 };
+  // v52: the canal is a scolo di bonifica beside the lane, west of the road, where Tobia walks past it: a ditch
+  // of still dark water between low grass banks, a big black poplar on the near bank, a row of cipressini
+  // (Lombardy poplars) along the far one, a concrete footbridge, a sodium lamp on a wooden pole where a cart
+  // track leaves the road, and a Consorzio di Bonifica plate. In the Bassa these drains run beside every lane.
+  const SPOT = { x: -15.2, z: 21 };
+  const CANAL = { x0: SPOT.x - .55, w: 3.4, z0: -18, z1: 60 };   // the near water line, the width, the run
   let poplars = null, primoFig = null;
   function buildCanal() {
     const Z = G.zones()?.road; if (!Z || poplars) return; poplars = new THREE.Group(); Z.group.add(poplars);
-    const bark = new THREE.MeshStandardMaterial({ color: 0x4d4b42, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x3b4334, roughness: 1 });
-    for (let i = 0; i < 9; i++) { const z = -48 + i * 3.4, x = -21.4 + (i % 2) * .3, h = 13 + (i * 37 % 5);   // a row of poplars along the bank (Guidi's Po Valley)
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.09, .16, h, 6), bark); tr.position.set(x, h / 2, z); poplars.add(tr);
-      const cr = new THREE.Mesh(new THREE.ConeGeometry(1.1, h * .62, 7), leaf); cr.position.set(x, h * .66, z); cr.scale.set(1, 1, .8); poplars.add(cr); }
+    const xw = CANAL.x0 - CANAL.w / 2, len = CANAL.z1 - CANAL.z0, zc = (CANAL.z0 + CANAL.z1) / 2;
+    // clear the trees that grew where the ditch runs
+    Z.group.children.forEach(o => { if (o.userData?.tree && o.position.x > CANAL.x0 - CANAL.w - 4 && o.position.x < SPOT.x + 3.5 && o.position.z > CANAL.z0 - 3 && o.position.z < CANAL.z1 + 3) o.visible = false; });
+    // the water: dark, still, a little sheen; duckweed at the edges
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(CANAL.w, len), new THREE.MeshStandardMaterial({ color: 0x223034, emissive: 0x3a4648, roughness: .1, metalness: .3 }));
+    water.rotation.x = -Math.PI / 2; water.position.set(xw, .025, zc); poplars.add(water);
+    // the lamp's long broken reflection on the water
+    { const c = document.createElement('canvas'); c.width = 32; c.height = 128; const g = c.getContext('2d');
+      for (let y = 0; y < 128; y += 3) { const f = 1 - y / 128, w = 4 + Math.random() * 18 * f; g.fillStyle = `rgba(255,${150 + 60 * f | 0},70,${.75 * f * f})`; g.fillRect(16 - w / 2 + (Math.random() - .5) * 6, y, w, 2); }
+      const t = new THREE.CanvasTexture(c), r = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 5.5), new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      r.rotation.x = -Math.PI / 2; r.rotation.z = Math.PI / 2; r.position.set(xw, .03, SPOT.z + 3.1); poplars.add(r); }
+    const weed = new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: .9 });
+    for (let i = 0; i < 70; i++) { const d = new THREE.Mesh(new THREE.CircleGeometry(.05 + Math.random() * .18, 6), weed); d.rotation.x = -Math.PI / 2; d.position.set(xw + (Math.random() < .5 ? -1 : 1) * (CANAL.w / 2 - .15 - Math.random() * .35), .03, CANAL.z0 + Math.random() * len); poplars.add(d); }
+    // the banks: grass going down to the water on both sides, and a strip of wet mud at the waterline
+    const grass = new THREE.MeshStandardMaterial({ color: 0x3e4630, roughness: 1 }), mud = new THREE.MeshStandardMaterial({ color: 0x2c2620, roughness: .7 });
+    for (const s of [1, -1]) {
+      const e = xw + s * CANAL.w / 2;
+      const bank = new THREE.Mesh(new THREE.BoxGeometry(1.1, .5, len), grass); bank.position.set(e + s * .48, .02, zc); bank.rotation.z = s * .38; poplars.add(bank);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(.25, .06, len), mud); m.position.set(e + s * .08, .03, zc); poplars.add(m);
+    }
+    Z.solids.push({ minX: xw - CANAL.w / 2, maxX: xw + CANAL.w / 2, minZ: CANAL.z0, maxZ: CANAL.z1 });   // you do not walk into it
+    // reeds along both waterlines, thicker near the spot
     const reed = new THREE.MeshStandardMaterial({ color: 0x6a6448, roughness: 1 });
-    for (let i = 0; i < 40; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(.025, 1 + Math.random() * .7, .025), reed); r.position.set(-24.3 + Math.random() * .9, .5, SPOT.z - 6 + Math.random() * 12); r.rotation.z = (Math.random() - .5) * .3; poplars.add(r); }
+    for (let i = 0; i < 150; i++) { const near = i < 50, z = near ? SPOT.z - 7 + Math.random() * 5 : CANAL.z0 + Math.random() * len; if (!near && Math.abs(z - SPOT.z) < 2.2) continue;
+      const r = new THREE.Mesh(new THREE.BoxGeometry(.02, 1 + Math.random() * .8, .02), reed); r.position.set(xw + (Math.random() < .5 ? -1 : 1) * (CANAL.w / 2 - .05 - Math.random() * .25), .45, z); r.rotation.z = (Math.random() - .5) * .35; r.rotation.x = (Math.random() - .5) * .2; poplars.add(r); }
+    // the big poplar (Populus nigra): a thick ridged trunk, heavy limbs, a broad ragged crown, 24 m
+    const bark = new THREE.MeshStandardMaterial({ color: 0x4a463c, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x2f3a2a, roughness: 1 });
+    const big = new THREE.Group(); big.position.set(SPOT.x + 1.9, 0, SPOT.z - 3.2); poplars.add(big);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.42, .62, 11, 10), bark); trunk.position.y = 5.5; big.add(trunk);
+    const flare = new THREE.Mesh(new THREE.CylinderGeometry(.62, .95, .7, 10), bark); flare.position.y = .35; big.add(flare);
+    [[.4, 8.6, .2, .9], [-.5, 9.4, -.3, -.8], [.1, 10.2, .6, .2], [-.2, 10.6, -.6, -.1]].forEach(([x, y, z, a]) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(.12, .26, 6.5, 7), bark); l.position.set(x * 3, y + 2.6, z * 3); l.rotation.set(z * .7, 0, -x * .9 + a * .1); big.add(l); });
+    for (let i = 0; i < 16; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2 + Math.random() * 1.6, 0), leaf); const a = i / 16 * Math.PI * 2, r = 1.5 + Math.random() * 3; c.position.set(Math.cos(a) * r, 13 + Math.random() * 9, Math.sin(a) * r * .8); c.scale.set(1, 1.25, 1); c.rotation.set(Math.random(), Math.random(), Math.random()); big.add(c); }
+    Z.solids.push({ minX: big.position.x - .7, maxX: big.position.x + .7, minZ: big.position.z - .7, maxZ: big.position.z + .7 });
+    // the row of Lombardy poplars on the far bank
+    for (let z = CANAL.z0 + 2; z < CANAL.z1; z += 4.2) { const h = 15 + ((z * 7) % 5), x = xw - CANAL.w / 2 - 1.4;
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.1, .2, h, 6), bark); tr.position.set(x, h / 2, z); poplars.add(tr);
+      const cr = new THREE.Mesh(new THREE.ConeGeometry(1.05, h * .7, 7), leaf); cr.position.set(x, h * .62, z); cr.scale.z = .85; poplars.add(cr); }
+    // the footbridge: a concrete slab on two abutments, an iron rail on one side
+    const conc = new THREE.MeshStandardMaterial({ color: 0x6b6a64, roughness: .95 }), iron = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: .6, metalness: .6 });
+    const bz = SPOT.z + 9.5, slab = new THREE.Mesh(new THREE.BoxGeometry(CANAL.w + 1.6, .18, 1.3), conc); slab.position.set(xw, .32, bz); poplars.add(slab);
+    for (const s of [1, -1]) { const ab = new THREE.Mesh(new THREE.BoxGeometry(.5, .5, 1.5), conc); ab.position.set(xw + s * (CANAL.w / 2 + .5), .2, bz); poplars.add(ab); }
+    for (let i = 0; i < 5; i++) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .95, 6), iron); post.position.set(xw - CANAL.w / 2 - .5 + i * (CANAL.w + 1) / 4, .85, bz + .6); poplars.add(post); }
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, CANAL.w + 1.1, 6), iron); rail.rotation.z = Math.PI / 2; rail.position.set(xw, 1.3, bz + .6); poplars.add(rail);
+    // the cart track from the road, the lamp on its wooden pole, the plate
+    const tw = (-6.2) - (SPOT.x + .6), track = new THREE.Mesh(new THREE.PlaneGeometry(tw, 2.4), new THREE.MeshStandardMaterial({ color: 0x5d564a, roughness: 1 }));
+    track.rotation.x = -Math.PI / 2; track.position.set((SPOT.x + .6 - 6.2) / 2, .012, SPOT.z + 1.5); poplars.add(track);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, 6.5, 7), new THREE.MeshStandardMaterial({ color: 0x3a3026, roughness: 1 })); pole.position.set(-7.4, 3.25, SPOT.z + 3.1); poplars.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.3, .06, .06), iron); arm.position.set(-8, 6.3, SPOT.z + 3.1); poplars.add(arm);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(.26, .2, 12, 1, true), iron); shade.position.set(-8.6, 6.15, SPOT.z + 3.1); poplars.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb24a, toneMapped: false })); bulb.position.set(-8.6, 6.05, SPOT.z + 3.1); poplars.add(bulb);
+    const lamp = new THREE.SpotLight(0xff9a3a, 260, 26, .75, .7, 1.6); lamp.position.set(-8.6, 6.0, SPOT.z + 3.1); lamp.target.position.set(xw + .6, 0, SPOT.z - .5); poplars.add(lamp); poplars.add(lamp.target);
+    Z.solids.push({ minX: -7.55, maxX: -7.25, minZ: SPOT.z + 2.95, maxZ: SPOT.z + 3.25 });
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(.6, .4), new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: .6 })); plate.position.set(-7.4, 1.6, SPOT.z + 3.19); poplars.add(plate);
     // Il Primo is a shape on the bridge, nothing more
     primoFig = new THREE.Group(); const dk = new THREE.MeshStandardMaterial({ color: 0x0d0c0b, roughness: 1 });
-    const bd = new THREE.Mesh(new THREE.CapsuleGeometry(.24, 1.1, 4, 8), dk); bd.position.y = .85 + .62; primoFig.add(bd); const hd = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), dk); hd.position.y = 1.95 + .62; primoFig.add(hd);
-    primoFig.position.set(-27.5, 0, -7.6); primoFig.visible = false; Z.group.add(primoFig);
+    const bd = new THREE.Mesh(new THREE.CapsuleGeometry(.24, 1.1, 4, 8), dk); bd.position.y = .85 + .42; primoFig.add(bd); const hd = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), dk); hd.position.y = 1.95 + .42; primoFig.add(hd);
+    primoFig.position.set(xw, 0, bz); primoFig.visible = false; Z.group.add(primoFig);
+  }
+  function plateTexture() {
+    const c = document.createElement('canvas'); c.width = 240; c.height = 160; const g = c.getContext('2d');
+    g.fillStyle = '#e8e2cf'; g.fillRect(0, 0, 240, 160); g.strokeStyle = '#2a4a7a'; g.lineWidth = 8; g.strokeRect(6, 6, 228, 148);
+    g.fillStyle = '#2a4a7a'; g.textAlign = 'center'; g.font = 'bold 19px sans-serif'; g.fillText('CONSORZIO', 120, 46); g.fillText('DI BONIFICA', 120, 70);
+    g.font = 'bold 26px sans-serif'; g.fillText('SCOLO', 120, 108); g.font = '15px sans-serif'; g.fillText('CAVO FOSSETTA', 120, 136);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   function canalPair() {
     const alive = (k) => X()?.alive(k) && X().npcOf(k);
@@ -878,8 +1009,8 @@ export function createEmptying(G) {
     if (!C) {
       if (!RITE.gameDone || RITE.canalDone || now() - RITE.gameDoneAt < 40 || X()?.busy()) return;
       const onRoad = G.zoneName() === 'road', p = anchor.position, d = Math.hypot(p.x - SPOT.x, p.z - SPOT.z);
-      if (onRoad && d > 12 && d < 75 && G.canAct()) startCanal(true);
-      else if (!onRoad && now() - RITE.gameDoneAt > 240) startCanal(false);
+      if (onRoad && d < 75 && G.canAct()) startCanal(true);   // v52: at the spot too, not only from a distance
+      else if (now() - RITE.gameDoneAt > 240 && !(onRoad && d < 75)) startCanal(false);   // v52: it happens whether he goes or not
       return;
     }
     const A = X().npcOf(C.a), B = X().npcOf(C.b); if (!A || !B) { RITE.canal = null; return; }
@@ -1623,7 +1754,7 @@ export function createEmptying(G) {
   // early only brings the next one closer. A mission that can no longer happen (too few left alive) is passed.
   const MISSIONS = [
     ['game', () => !!RITE.gameDone, 'THE KNIFE AND THE TAPE — SIT AT THE TABLE IN THE HOUSE. WAIT FOR THE RECORDER.'],
-    ['canal', () => RITE.canalDone, 'THE CANAL — GO OUT ON THE ROAD, TOWARD THE POPLARS AND THE WATER.'],
+    ['canal', () => RITE.canalDone, 'THE CANAL — GO OUT TO THE ROAD. WEST OF THE LANE, PAST THE LAMP ON THE WOODEN POLE: THE DITCH OF WATER AND THE BIG POPLAR.'],
     ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.'],
     ['plugs', () => RITE.plugsDone, 'THE EARPLUGS — GO BACK TO THE TABLE. LISTEN TO THE ROOM.']
   ];
@@ -1635,7 +1766,7 @@ export function createEmptying(G) {
     if (H?.phase === 'carry' || H?.phase === 'drive') return 'DRIVE TO THE HOSPITAL. KEEP TO THE ROAD. HOLD E TO LOOK ACROSS.';
     if (H?.phase === 'report-due') return 'GO BACK INTO THE HOUSE. THEY ARE AT THE TABLE.';
     if (RITE.game) return RITE.game.phase === 'offer' ? 'THE KNIFE IS ON THE CLOTH. STEP UP AND LAY YOUR HAND DOWN (E), OR WALK AWAY.' : 'THE KNIFE AND THE TAPE. STAY AT THE TABLE.';
-    if (RITE.canal && !RITE.canalDone) return 'THE CANAL — OUT ON THE ROAD, BY THE POPLARS AND THE WATER.';
+    if (RITE.canal && !RITE.canalDone) return 'THE CANAL — WEST OF THE LANE, BY THE BIG POPLAR AND THE WATER.';
     if (RITE.canalTold === 'asking') return 'THEY ARE ASKING WHAT YOU SAW AT THE CANAL. ANSWER THEM.';
     if (RITE.plugs) return 'AT THE TABLE. LISTEN TO THE ROOM.';
     const O = RITE.pills?.offer; if (O?.phase === 'wait') return `${N(O.k)} IS WAITING FOR YOU BY THE WALL IN THE YARD.`;
@@ -1671,7 +1802,7 @@ export function createEmptying(G) {
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
     urgent: () => urgent(),
     _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
-    _start: startGame, _canal: (live = true) => startCanal(live), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _audio: () => G.audio(), _occ: () => occ,
+    _start: startGame, _canal: (live = true) => startCanal(live), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
     _now: () => now(), _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
   };

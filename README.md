@@ -44,6 +44,20 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 52 — a canal you can find; a torch in his hand
+
+- **The canal is where the hint says.** The spot used to be behind the farmhouse, with no water you could see, and it only started if you stood *between 12 and 75 m* from it — so standing right there did nothing. Now:
+  - It is a Bassa drainage ditch (*scolo di bonifica*) just west of the main road, a short walk up the lane from the farmhouse. It is a band of still dark water about 3.4 m wide with duckweed at the edges, grass banks, a mud line and reeds. You can't walk into it.
+  - Beside it stand one big black poplar, about 24 m tall with a thick ridged trunk, and a row of Lombardy poplars along the far bank.
+  - There is also a concrete footbridge with an iron rail.
+  - A cart track leaves the road at a warm sodium lamp on a wooden pole. The lamp carries a blue-and-white *CONSORZIO DI BONIFICA — SCOLO CAVO FOSSETTA* plate.
+  - The scene now starts anywhere on the road within 75 m, including at the water's edge. If you never go out, it happens without you after four minutes, wherever you are.
+  - The objective reads: *west of the lane, past the lamp on the wooden pole: the ditch of water and the big poplar.*
+- **Tobia carries a real torch in third person.** It is a 1970s two-D-cell metal torch with a knurled grip, slide switch and reflector head, held low at his side with the barrel out of the thumb side of his fist. The light and a faint beam in the night air come from its lens.
+  - **Switching on:** his hand goes to the jacket pocket, comes out with the torch and raises it. Only then does it light.
+  - **Switching off:** the light goes first, then the torch goes back in the pocket. When it's off there is nothing in his hand.
+  - **When he needs both hands:** sitting at the table, driving, the knife game, carrying Lorenzo, the wardrobe or being sick, he puts it away the same way. He takes it out again afterwards.
+
 ## Version 51 — the drive stays on the road; the objective panel tells the truth
 
 - **The hospital drive no longer cuts away.** The camera never leaves the road on its own: the shots of the passenger's face and of the hands on the wheel are gone. **Hold E** to look across at them yourself. What you would have seen is given in short lines instead: the empty bottle in their lap, the pinpoint pupils, and the breathing stopping. A hint at the start lists the controls.
