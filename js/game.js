@@ -2525,16 +2525,7 @@ function updateProgress() {
   const n = collected.size; $('evidence-count').textContent = `${n} / ${clueCount} CLUES`;
   $('inventory-count').textContent = String(n);
   $('progress-fill').style.width = `${n / clueCount * 100}%`;
-  if (n === 0) $('objective-text').textContent = 'Find the farmhouse. Look for the place where the animals are hung.';
-  else if (n < 7) $('objective-text').textContent = 'Collect 7 clues to open the House of Beasts. Follow the boardwalk east.';
-  else if (n === 7) $('objective-text').textContent = currentZone === 'abattoir'
-    ? '7 / 8 CLUES — Find the slaughterhouse ledger on the north-west side.'
-    : '7 / 8 CLUES — The House of Beasts lies east, beyond the boardwalk. The slaughterhouse ledger is the final clue.';
-  else $('objective-text').textContent = currentZone === 'cellar'
-    ? '8 / 8 CLUES — Approach the black platter and press E to listen to The White.'
-    : currentZone === 'home'
-      ? '8 / 8 CLUES — The kitchen hatch is uncovered. Descend to the cellar.'
-      : '8 / 8 CLUES — Return to the farmhouse and descend through the kitchen hatch.';
+  updateMissions();   // v51: the objective comes from one place
   if (abattoirEntrance) {
     const unlocked = n >= (abattoirEntrance.requiredClues || 7);
     abattoirEntrance.locked = !unlocked;
@@ -3476,39 +3467,61 @@ const MISSIONS=[
   {id:'pastorale',text:'After the forest, follow the waterline and recover three pastoral intervals.',when:()=>storyFlags.has('escaped-forest'),done:()=>storyFlags.has('pastorale-complete')},
   {id:'carcasses',text:'Inspect the suspended carcasses. Decide whether to release them or leave them hanging.',when:()=>currentZone==='abattoir',done:()=>storyFlags.has('carcasses-decided')}
 ];
-function currentMissionText(){
- { const left=emptying?.pending?.()||[]; if(left.length&&storyFlags.has('first-tea')&&!storyFlags.has('listened-to-white'))return left[0].hint+(left.length>1?` (${left.length} LEFT BEFORE THE RECORD)`:''); }
- if(storyFlags.has('altar-lit')&&collected.size>=7&&!storyFlags.has('church-collapsed'))return currentZone==='road'?'STAND IN THE ROAD AND LOOK AT THE CHURCH.':'GO OUT TO THE ROAD. SOMETHING IS GOING TO HAPPEN TO THE CHURCH, AND YOU HAVE TO SEE IT.';
- if(storyFlags.has('escaped-forest')&&!storyFlags.has('pastorale-complete')&&currentZone==='road')return 'FOLLOW THE WATERLINE. FIND THE THREE PASTORAL INTERVALS — '+['water','grain','reeds'].filter(k=>storyFlags.has('pastorale-'+k)).length+' / 3.';
- if(storyFlags.has('pino-sent')&&!storyFlags.has('pino-collapsed')&&currentZone==='road')return 'PINO WENT TOWARD THE WHEAT FIELD. FOLLOW THE ENGINE.';
-  if(currentZone==='church'&&storyFlags.has('station-dario')&&storyFlags.has('talked-remo')&&!storyFlags.has('dario-bell-death'))return 'THE BELL ROPE HANGS BY THE LEFT WALL OF THE NAVE. IL PRIMO SAYS YOUR HANDS ARE STEADY.';
- if(currentZone==='abattoir'&&!storyFlags.has('carcasses-decided'))return 'DECIDE WHAT TO DO WITH THE HANGING BODIES.';
- if(currentZone==='darkroom'&&!storyFlags.has('darkroom-cleared'))return 'SEARCH THE DARK ROOM — '+darkroomFindCount()+' / 6. Listen for the hatch.';
- if(storyFlags.has('altar-lit')&&!storyFlags.has('darkroom-cleared'))return currentZone==='cellar'?'THE SIDE DOOR IS OPEN. SEARCH THE DARK ROOM FOR THE SIX RECORDS.':'RETURN TO THE CELLAR. THE SIDE DOOR HAS OPENED.';
- if(storyFlags.has('darkroom-cleared')&&!storyFlags.has('escaped-forest'))return currentZone==='forest'?'WALK BACK TO THE LAMP IN THE CLEARING. DO NOT STOP.':'GO TO THE SLAUGHTERHOUSE. IL PRIMO IS WAITING WITH THE CAR. IT IS NOT A REQUEST.';
- if(storyFlags.has('darkroom-cleared')&&!storyFlags.has('first-tea'))return currentZone==='abattoir'?'SPEAK WITH IL PRIMO AGAIN. ASK HIM ABOUT THE SOUND HE REFUSED TO HEAR.':'RETURN TO THE SLAUGHTERHOUSE. IL PRIMO IS WAITING BESIDE THE HOOKS.';
-  if(storyFlags.has('first-tea')&&!storyFlags.has('listened-to-white'))return currentZone==='cellar'?'RETURN TO THE BLANK PLATTER. THE ROOM HAS BEEN RECORDED.':'THE BLANK PLATTER IS WAITING IN THE CELLAR.';
- if(currentZone==='home'&&!storyFlags.has('talked-ines'))return 'Speak with Ines before examining the Seating List.';
- if(currentZone==='home'&&!storyFlags.has('talked-ottavio'))return 'Speak with Ottavio before examining the Tuning Fork.';
- if(currentZone==='church'&&!storyFlags.has('talked-remo'))return 'Speak with Don Remo before examining the Mass Register.';
- if(currentZone==='ruin'&&!storyFlags.has('talked-widow'))return 'Speak with the Widow before examining the Burned Photograph.';
- if(storyFlags.has('cemetery-bait')&&!storyFlags.has('cemetery-shot')&&collected.size<clueCount)return 'IL PRIMO’S INSTRUCTION — THE CEMETERY: east of the road, past the CIMITERO signpost, follow the red grave lights to the iron gate. (Look at the factory roof before you go in.)';
- if(collected.size===7)return currentZone==='abattoir'
-   ?'7 / 8 CLUES — The slaughterhouse ledger is on the north-west side, near the back wall.'
-   :'7 / 8 CLUES — Follow the boardwalk east. The House of Beasts contains the final ledger.';
- if(collected.size>=clueCount&&!storyFlags.has('altar-lit'))return '8 / 8 CLUES — Return to the church and light all three altar candles.';
- if(collected.size>=2&&!storyFlags.has('altar-lit'))return 'LIGHT ALL THREE ALTAR CANDLES — The flames are part of the way forward.';
- if(collected.size>=clueCount){
-   if(currentZone==='cellar')return '8 / 8 CLUES — Approach the black platter and press E to listen to The White.';
-   if(currentZone==='home')return '8 / 8 CLUES — The kitchen hatch is uncovered. Descend to the cellar.';
-   return '8 / 8 CLUES — Return to the farmhouse and descend through the kitchen hatch.';
- }
- for(const m of MISSIONS)if(!m.done()&&(!m.when||m.when()))return m.text;
- return null;
+// v51 — the objective panel always names the next thing that is actually blocking the game: the steps
+// of the one road to the record, in order, each checked against what has already happened (in whatever
+// order it happened). Inside a phase where several things can be done in any order, the one in the room
+// Tobia is standing in comes first. Things under way (a scene, a mission in progress) come before all.
+const WHERE={home:'IN THE FARMHOUSE',road:'ON THE ROAD',church:'IN THE CHURCH',ruin:'IN THE EMPTY HOUSE',abattoir:'IN THE SLAUGHTERHOUSE (THE HOUSE OF BEASTS, EAST ALONG THE BOARDWALK)',cellar:'IN THE CELLAR (THE KITCHEN HATCH IN THE FARMHOUSE)',darkroom:'IN THE DARK ROOM (THE SIDE DOOR IN THE CELLAR)'};
+const GO={home:'GO TO THE FARMHOUSE',road:'GO OUT TO THE ROAD',church:'GO TO THE CHURCH',ruin:'GO TO THE EMPTY HOUSE',abattoir:'GO TO THE SLAUGHTERHOUSE — EAST ALONG THE BOARDWALK',cellar:'GO DOWN TO THE CELLAR — THE KITCHEN HATCH IN THE FARMHOUSE',darkroom:'GO TO THE DARK ROOM — THE SIDE DOOR IN THE CELLAR'};
+const has=(f)=>storyFlags.has(f), got=(id)=>collected.has(id);
+function clueStep(id,zoneName,talkFlag,talkText,text){return[
+  ...(talkFlag?[{id:'talk-'+id,zone:zoneName,done:()=>has(talkFlag)||got(id),text:talkText}]:[]),
+  {id:'clue-'+id,zone:zoneName,done:()=>got(id),text}];}
+function missionSteps(){
+  const house=emptying?.pending?.()||[];
+  return [
+    {phase:0,id:'house',zone:'road',done:()=>has('visited-home'),text:'WALK UP THE LANE TO THE FARMHOUSE PORCH. A MAN IS WAITING UNDER THE LAMP.'},
+    // the seven clues outside the slaughterhouse, the talks that open them, and the altar: any order
+    ...clueStep('list','home','talked-ines','SPEAK WITH INES, BY THE DINING TABLE.','TAKE THE SEATING LIST FROM THE TABLE.').map(o=>({...o,phase:1})),
+    ...clueStep('fork','home','talked-ottavio','SPEAK WITH OTTAVIO, AT THE HARPSICHORD.','TAKE THE TUNING FORK FROM THE SIDE TABLE.').map(o=>({...o,phase:1})),
+    ...clueStep('beam','home',null,'','LOOK AT THE CARVED BEAM ON THE FLOOR BY THE TABLE.').map(o=>({...o,phase:1})),
+    ...clueStep('clipping','road',null,'','READ THE 1977 NEWSPAPER IN THE MAILBOX BY THE ROAD.').map(o=>({...o,phase:1})),
+    ...clueStep('mass','church','talked-remo','SPEAK WITH DON REMO.','READ THE MASS REGISTER ON THE LECTERN.').map(o=>({...o,phase:1})),
+    ...clueStep('photo','ruin','talked-widow','SPEAK WITH THE WIDOW.','TAKE THE BURNED PHOTOGRAPH FROM THE TABLE.').map(o=>({...o,phase:1})),
+    ...clueStep('voicemail','ruin','talked-widow','SPEAK WITH THE WIDOW.','PLAY THE ANSWERING MACHINE.').map(o=>({...o,phase:1})),
+    {phase:1,id:'candles',zone:'church',done:()=>has('altar-lit'),text:'LIGHT THE THREE CANDLES ON THE ALTAR ('+candlesLit+' / 3).'},
+    // then the slaughterhouse opens (seven clues) for the eighth; the cellar's side door is open (the candles)
+    {phase:2,id:'clue-butcher-ledger',zone:'abattoir',done:()=>got('butcher-ledger'),text:'THE EIGHTH CLUE: THE LEDGER ON THE TABLE BY THE NORTH-WEST WALL.'},
+    {phase:2,id:'darkroom',zone:'darkroom',done:()=>has('darkroom-cleared'),text:'SEARCH THE DARK ROOM — '+darkroomFindCount()+' / 6 RECORDS FOUND. LISTEN FOR THE HATCH.'},
+    {phase:3,id:'church-collapse',zone:'road',done:()=>has('church-collapsed'),text:'STAND IN THE ROAD AND LOOK AT THE CHURCH. SOMETHING IS GOING TO HAPPEN TO IT.'},
+    {phase:4,id:'forest',zone:'abattoir',done:()=>CUT.forestCar||has('escaped-forest'),text:'IL PRIMO IS WAITING WITH THE CAR. GO OUT WITH HIM.'},
+    {phase:5,id:'tea',zone:'abattoir',done:()=>has('first-tea'),text:'SPEAK WITH IL PRIMO, BESIDE THE HOOKS. ASK HIM ABOUT THE SOUND HE REFUSED TO HEAR.'},
+    {phase:5,id:'carcasses',zone:'abattoir',done:()=>has('carcasses-decided'),text:'DECIDE WHAT TO DO WITH THE HANGING BODIES.'},
+    // the house's own four, in their order; they happen to you, at the table and on the road
+    ...house.map((m,i)=>({phase:6+i,id:'house-'+m.id,zone:m.id==='canal'?'road':'home',done:()=>false,text:m.hint.replace(/^[^—]*—\s*/,'')})),
+    {phase:20,id:'listen',zone:'cellar',done:()=>has('listened-to-white'),text:'THE BLACK PLATTER. PRESS E TO LISTEN TO THE WHITE.'}
+  ];
 }
-
+function currentMissionText(){
+  if(!gameStarted||gameEnded)return null;
+  // under way: the wardrobe, then whatever the house has started
+  const I=society?._intruderNow?.();
+  if(I&&I.v50&&currentZone==='darkroom'&&!['gone','rush','killing'].includes(I.phase))return wardHidden()?'KEEP STILL. DO NOT COME OUT WHILE YOU CAN STILL HEAR HIS STEPS — EVEN ABOVE YOU.':'HIDE: THE WARDROBE BY THE STEPS. GET IN (E), PULL THE DOORS SHUT (E), TORCH OFF (F).';
+  const u=emptying?.urgent?.();if(u)return u;
+  const steps=missionSteps().filter(st=>!st.done());if(!steps.length)return null;
+  const phase=steps[0].phase,now=steps.filter(st=>st.phase===phase);
+  const NEAR={cellar:['darkroom','home'],darkroom:['cellar'],home:['cellar','road'],church:['road'],ruin:['road'],abattoir:['road'],road:['home','church','ruin']};
+  const st=now.find(x=>x.zone===currentZone)||now.find(x=>(NEAR[currentZone]||[]).includes(x.zone))||now[0];
+  if(st.zone===currentZone)return st.text;
+  // the dark room is reached through the cellar: say it in two steps
+  if(st.zone==='darkroom'&&currentZone==='cellar')return 'THE SIDE DOOR IS OPEN. '+st.text;
+  return GO[st.zone]+'. '+st.text;
+}
+function missionsLeft(){return missionSteps().filter(st=>!st.done()).length;}
+let missionsPrimed = false, missionTick = 0; const seenSteps = new Set();
 function updateMissions() {
-  for (const m of MISSIONS) if (!seenMissions.has(m.id) && m.done()) { seenMissions.add(m.id); showToast('OBJECTIVE COMPLETE'); }
+  if (gameStarted) for (const m of missionSteps()) if (m.done() && !seenSteps.has(m.id)) { seenSteps.add(m.id); if (missionsPrimed) showToast('OBJECTIVE COMPLETE'); }
+  missionsPrimed = gameStarted;
   const el = $('objective-text'); const text = currentMissionText();
   if (text && el.textContent !== text) el.textContent = text;
   applyHouseHand();
@@ -4343,7 +4356,7 @@ function paintingTexture(kind) {
   for (let i = 0; i < 80; i++) { g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3 + Math.random() * 5; const x = Math.random() * 256; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (Math.random() - .5) * 20, 320); g.stroke(); }
   PAINT_TEX[kind] = new THREE.CanvasTexture(c); PAINT_TEX[kind].colorSpace = THREE.SRGBColorSpace; return PAINT_TEX[kind];
 }
-function difficultyTier() { return Math.min(6, seenMissions.size); }
+function difficultyTier() { for (const m of MISSIONS) if (m.done()) seenMissions.add(m.id); return Math.min(6, seenMissions.size); }
 function primoSpeedBonus() { return difficultyTier() * .13; }
 // Choices lead to small rewards or penalties; the table is keyed by speaker and choice index.
 function applyChoiceEffect(key,index,npc=null){
@@ -7335,7 +7348,7 @@ function skullKiss(n, { onEnd } = {}) {
 
 // ---- The church comes down: Crollo (v10 §8.12) --------------------------------
 const crollo = { pieces: [], dust: [], extras: [], done: false };
-function crolloReady() { return !crollo.done && storyRef.churchExt && storyFlags.has('altar-lit') && (storyFlags.has('station-walter') || collected.size >= 7); }
+function crolloReady() { return !crollo.done && storyRef.churchExt && storyFlags.has('altar-lit') && collected.has('mass') && (storyFlags.has('station-walter') || collected.size >= 7); }   // v51: never before the register is read: the church is shut after
 function prepareCollapse() {
   const g = storyRef.churchExt; g.updateMatrixWorld(true); crollo.pieces = [];
   const add = (m, center) => {

@@ -44,6 +44,18 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 51 — the drive stays on the road; the objective panel tells the truth
+
+- **The hospital drive no longer cuts away.** The camera never leaves the road on its own: the shots of the passenger's face and of the hands on the wheel are gone. **Hold E** to look across at them yourself. What you would have seen is given in short lines instead: the empty bottle in their lap, the pinpoint pupils, and the breathing stopping. A hint at the start lists the controls.
+- **The objective panel now always names the next thing that actually blocks the game.**
+  - It works out the one path to the record, in order: the porch; the seven clues, each with the conversation that unlocks it; the altar candles; the eighth clue in the slaughterhouse; the dark room; the church; Il Primo and the hooks; the house's own four events; then the record.
+  - Anything already done, in whatever order you did it, is skipped.
+  - Where several steps can be done in any order, the one in the room you are in comes first, then one in a room next door.
+  - When you are elsewhere, it says where to go.
+  - Anything under way comes before everything else. Examples: someone on the floor waiting for the car, the knife on the cloth, the canal, the person waiting by the wall, hiding from the intruder.
+  - The old panel's false or out-of-date objectives are gone, such as the cemetery trap, optional side scenes, and "collect 7 clues" text written over the real objective.
+- **The church cannot collapse before the Mass Register has been read.** The church is closed after it collapses, so a collapse before the register would have made the game impossible to finish.
+
 ## Version 50 — SATRAGNOSIUM; the knife game is a minigame; the wardrobe in the dark room
 
 - **The knife game is a real minigame.** The camera sits low over the hand and the cloth, close to Tobia's knife. The candles and lamps over the table dim, and the subtitles move out of the way. The knife sweeps across the spread fingers; press **Space** to bring it down. A stab between the fingers counts. A stab on a finger opens it: the blood spurts in pulses with the heartbeat, lands on the cloth as stains, and stays on the blade. The knife is a chef's knife modelled from real parts (blade, bolster, wooden handle, three brass rivets).
