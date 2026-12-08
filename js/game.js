@@ -8746,7 +8746,7 @@ emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society:
   canAct: () => playerInputEnabled(), running: () => gameStarted && !gameEnded, introDone: () => !!society?.S?.introDone, block: (v) => { emptyBlock = !!v; if (v) keys.clear(); },
   subjective: () => (!!storyScene && storyScene.type !== 'hold') || !!docOpen || listeningPending || !!bench || !!PERIL.reflex || !!cultFateActive || gameEnded,
   bleeding: () => (blood.bleedT || 0) > 0, talkTarget: () => dialogueOpen ? dialogueNpc : (ES.open && ES.target?.type === 'npc' ? ES.target : null),
-  camKids: () => ({ torch: flashlight, fill: fillFlash, hide: [playerRig, directorOccluder] }), audio: () => audio, attend, line: storyLine, clearLines, toast: showToast, passNote: (id, o) => { passNote(id, o); openDocument(id); },
+  camKids: () => ({ torch: flashlight, fill: fillFlash, hide: [playerRig, directorOccluder] }), torchOn: () => flashlightOn, wardInside: () => WARD.inside, audio: () => audio, attend, line: storyLine, clearLines, toast: showToast, passNote: (id, o) => { passNote(id, o); openDocument(id); },
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); },
   skull: { state: skullState, place: placeSkull }, peril: { shake, shock, splat: bloodSplat, pose: setAttackPose },
   // v42: the hospital journey and the earplugs
