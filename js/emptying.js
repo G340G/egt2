@@ -179,7 +179,7 @@ export function createEmptying(G) {
     }
     Pb.extWalk = { on: !s && !drv && moved / Math.max(dt, 1e-3) > .3, dist: s || drv ? 0 : moved };
     Pb.tremble = BODY.hand ? .5 : (BODY.sick > 0 ? 1 : 0);
-    torchWant(!!(s || drv));
+    torchWant(!!(s || drv)); if (!s && !drv) wadeTick(dt, Pb); waterTick(dt); TORCH.walk = Pb.extWalk.on ? (TORCH.walk || 0) + moved : TORCH.walk;
     Pb.holdArm = TORCH.k > .3 ? 0 : -1; Pb.holdShape = 'grip';
     updatePerson(Pb, dt, now(), cam.getWorldPosition(V()));
     torchArm(Pb, dt);
@@ -249,7 +249,8 @@ export function createEmptying(G) {
     const A = Pb.arms[0], a = sm(k / .38), b = sm((k - .38) / .62);
     // the gaze pitch: the torch goes where he looks
     cam.getWorldDirection(F); const pitch = Math.asin(Math.max(-1, Math.min(1, F.y)));
-    const H2 = { ...HELD, shX: HELD.shX - Math.max(-.5, Math.min(.6, pitch)) * .6 };
+    const sway = Pb.extWalk?.on ? Math.sin((TORCH.walk || 0) / 1.12 * Math.PI) * .09 : 0;   // the arm still swings a little with the stride
+    const H2 = { ...HELD, shX: HELD.shX - Math.max(-.5, Math.min(.6, pitch)) * .6 + sway * b };
     const tgt = k <= .38 ? POCKET : Object.fromEntries(Object.keys(POCKET).map(q => [q, POCKET[q] + (H2[q] - POCKET[q]) * b]));
     const w = k <= .38 ? a : 1, mx = (c, t) => c + (t - c) * w;
     A.sh.rotation.x = mx(A.sh.rotation.x, tgt.shX); A.sh.rotation.z = mx(A.sh.rotation.z, tgt.shZ); A.sh.rotation.y = mx(A.sh.rotation.y, 0);
@@ -258,10 +259,13 @@ export function createEmptying(G) {
     m.visible = k > .3;
     Pb.root.updateMatrixWorld(true);
     const grip = V(-A.sd * .012, -.078 * (Pb.k || 1), -.028).applyMatrix4(A.wr.matrixWorld);
-    const down = V(0, -1, 0).transformDirection(A.wr.matrixWorld), across = V(-A.sd, 0, 0).transformDirection(A.wr.matrixWorld);   // out of the thumb side of the fist
-    const aim = cam.getWorldPosition(V()).addScaledVector(F, 9).sub(grip).normalize();
-    const dir = down.lerp(across.lerp(aim, TORCH.aimW ?? .3), b).normalize();
-    m.position.copy(grip); m.lookAt(grip.clone().add(dir));
+    const down = V(0, -1, 0).transformDirection(A.wr.matrixWorld), across = V(TORCH.side ?? A.sd, 0, 0).transformDirection(A.wr.matrixWorld);   // out of the thumb side of the fist, toward where he faces
+    const fwd = V(Math.sin(Pb.root.rotation.y), 0, Math.cos(Pb.root.rotation.y)); if (across.dot(fwd) < 0) across.negate();   // never back over his own wrist
+    const aim = cam.getWorldPosition(V()).addScaledVector(F, 9).sub(grip).normalize(); if (aim.dot(fwd) < .2) aim.copy(fwd);
+    const want = down.lerp(across.lerp(aim, TORCH.aimW ?? .35), b).normalize();
+    // a heavy metal thing in a loose hand: the beam lags a turn and settles, it does not snap
+    if (!TORCH.dir || k < .32) TORCH.dir = want.clone(); else TORCH.dir.lerp(want, 1 - Math.exp(-dt * 11)).normalize();
+    m.position.copy(grip); m.lookAt(grip.clone().add(TORCH.dir));
     TORCH.glass.material.color.setHex(TORCH.lit > .5 ? 0xfff4dc : 0x2a2a26);
     TORCH.beam.material.opacity = .05 * TORCH.lit;
   }
@@ -309,7 +313,7 @@ export function createEmptying(G) {
       if (TP.key === 'gamegameplay' && (c === L.torch || c === L.fill || c.isLight)) { c.visible = false; continue; }   // v50: no torch or lens fill a hand's length from the fingers
       if (c === L.torch) { sv.torchI = c.intensity; c.intensity *= TORCH.lit; c.position.copy(cam.worldToLocal(TORCH.mesh?.visible ? TORCH.lens.getWorldPosition(V()) : hand.clone().addScaledVector(fwd, .1))); continue; }   // v52: the beam comes out of the torch in his hand, or not at all
       if (c === L.fill && !TORCH.lit) { sv.fillI = c.intensity; c.intensity *= .45; continue; }
-      if (c === L.torch.target) { c.position.copy(cam.worldToLocal(E.clone().addScaledVector(F, 8))); continue; }
+      if (c === L.torch.target) { c.position.copy(cam.worldToLocal(TORCH.mesh?.visible && TORCH.dir ? TORCH.lens.getWorldPosition(V()).addScaledVector(TORCH.dir, 10) : E.clone().addScaledVector(F, 8))); continue; }   // v53: the light goes where the torch points
       if (c === L.fill) continue;   // the soft fill stays with the lens: it lets his back read in the dark
       c.position.copy(cam.worldToLocal(hand.clone().addScaledVector(fwd, .12)));
     }
@@ -920,72 +924,127 @@ export function createEmptying(G) {
   // THE CANAL. Two of them on the bank of the drainage canal, in the fog, close, a hand at the back
   // of the neck. Then it is over in the time it takes to put a sack down. Il Primo on the bridge.
   // ---------------------------------------------------------------------------------------------
-  // v52: the canal is a scolo di bonifica beside the lane, west of the road, where Tobia walks past it: a ditch
-  // of still dark water between low grass banks, a big black poplar on the near bank, a row of cipressini
-  // (Lombardy poplars) along the far one, a concrete footbridge, a sodium lamp on a wooden pole where a cart
-  // track leaves the road, and a Consorzio di Bonifica plate. In the Bassa these drains run beside every lane.
-  const SPOT = { x: -15.2, z: 21 };
-  const CANAL = { x0: SPOT.x - .55, w: 3.4, z0: -18, z1: 60 };   // the near water line, the width, the run
-  let poplars = null, primoFig = null;
+  // v53: the canal is a scolo di bonifica behind the farmhouse, sunk in the field the way the Bassa drains are:
+  // a trapezoid with 1:1 banks, about 4.4 m across at the top, 1.4 m deep, a metre-wide bed, knee-deep still water
+  // (cf. the Scolo Biache section: 4 m mouth, 1:1 banks, 1.8 m deep, 2 m bed; scoli run 0.6-1.3 m deep). It runs
+  // east-west and goes under the lane through a concrete culvert with two pipes (a tombino). On its near bank a
+  // single old black poplar (Populus nigra: 21-27 m, dark furrowed bark, a broad irregular crown); along the far
+  // bank a filare of cipressini (P. nigra 'Italica', the Lombardy poplar), and beyond them a pioppeto, hybrid poplars
+  // in a grid, bare trunks pruned high, standing in the fog. Three pollarded willows on the near bank. Mist lies on
+  // the water. You can climb down into it: the water slows you, splashes, and closes over your shins.
+  const CZ = -38, TOPH = 2.2, BED = -1.4, BOTH = .8, WY = -.82, X0 = -100, X1 = 26, ROADX = 6.6;
+  const SPOT = { x: -12, z: CZ + TOPH + .4 };
+  let poplars = null, primoFig = null, water = null, canalMist = [];
+  // the ground under a point: 0 on the field and the lane, the bank slope, the bed
+  function groundAt(x, z) {
+    if (x < X0 || x > X1 || Math.abs(x) < ROADX) return { h: 0, depth: 0 };
+    const d = Math.abs(z - CZ); if (d >= TOPH) return { h: 0, depth: 0 };
+    const h = -Math.min(-BED, TOPH - d); return { h, depth: Math.max(0, WY - h) };
+  }
   function buildCanal() {
     const Z = G.zones()?.road; if (!Z || poplars) return; poplars = new THREE.Group(); Z.group.add(poplars);
-    const xw = CANAL.x0 - CANAL.w / 2, len = CANAL.z1 - CANAL.z0, zc = (CANAL.z0 + CANAL.z1) / 2;
-    // clear the trees that grew where the ditch runs
-    Z.group.children.forEach(o => { if (o.userData?.tree && o.position.x > CANAL.x0 - CANAL.w - 4 && o.position.x < SPOT.x + 3.5 && o.position.z > CANAL.z0 - 3 && o.position.z < CANAL.z1 + 3) o.visible = false; });
-    // the water: dark, still, a little sheen; duckweed at the edges
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(CANAL.w, len), new THREE.MeshStandardMaterial({ color: 0x223034, emissive: 0x3a4648, roughness: .1, metalness: .3 }));
-    water.rotation.x = -Math.PI / 2; water.position.set(xw, .025, zc); poplars.add(water);
-    // the lamp's long broken reflection on the water
-    { const c = document.createElement('canvas'); c.width = 32; c.height = 128; const g = c.getContext('2d');
-      for (let y = 0; y < 128; y += 3) { const f = 1 - y / 128, w = 4 + Math.random() * 18 * f; g.fillStyle = `rgba(255,${150 + 60 * f | 0},70,${.75 * f * f})`; g.fillRect(16 - w / 2 + (Math.random() - .5) * 6, y, w, 2); }
-      const t = new THREE.CanvasTexture(c), r = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 5.5), new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-      r.rotation.x = -Math.PI / 2; r.rotation.z = Math.PI / 2; r.position.set(xw, .03, SPOT.z + 3.1); poplars.add(r); }
-    const weed = new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: .9 });
-    for (let i = 0; i < 70; i++) { const d = new THREE.Mesh(new THREE.CircleGeometry(.05 + Math.random() * .18, 6), weed); d.rotation.x = -Math.PI / 2; d.position.set(xw + (Math.random() < .5 ? -1 : 1) * (CANAL.w / 2 - .15 - Math.random() * .35), .03, CANAL.z0 + Math.random() * len); poplars.add(d); }
-    // the banks: grass going down to the water on both sides, and a strip of wet mud at the waterline
-    const grass = new THREE.MeshStandardMaterial({ color: 0x3e4630, roughness: 1 }), mud = new THREE.MeshStandardMaterial({ color: 0x2c2620, roughness: .7 });
-    for (const s of [1, -1]) {
-      const e = xw + s * CANAL.w / 2;
-      const bank = new THREE.Mesh(new THREE.BoxGeometry(1.1, .5, len), grass); bank.position.set(e + s * .48, .02, zc); bank.rotation.z = s * .38; poplars.add(bank);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(.25, .06, len), mud); m.position.set(e + s * .08, .03, zc); poplars.add(m);
+    // the field is cut: the floor gets a hole where the ditch runs, everything that was standing there goes
+    const floor = Z.group.children.find(o => o.isMesh && o.geometry?.type === 'PlaneGeometry' && Math.abs(o.position.y + .025) < 1e-4 && o.geometry.parameters.width > 200);
+    if (floor) {
+      const { width: W, height: H } = floor.geometry.parameters, fx = floor.position.x, fz = floor.position.z;
+      const sh = new THREE.Shape(); sh.moveTo(-W / 2, -H / 2); sh.lineTo(W / 2, -H / 2); sh.lineTo(W / 2, H / 2); sh.lineTo(-W / 2, H / 2); sh.lineTo(-W / 2, -H / 2);
+      const hole = new THREE.Path(), y0 = -(CZ + TOPH - fz), y1 = -(CZ - TOPH - fz);   // local y = -(world z)
+      for (const [a, b] of [[X0, -ROADX], [ROADX, X1]]) { const hp = new THREE.Path(); hp.moveTo(a - fx, y0); hp.lineTo(a - fx, y1); hp.lineTo(b - fx, y1); hp.lineTo(b - fx, y0); hp.lineTo(a - fx, y0); sh.holes.push(hp); }
+      const g = new THREE.ShapeGeometry(sh), P = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < P.count; i++) uv.setXY(i, (P.getX(i) + W / 2) / W, (P.getY(i) + H / 2) / H);
+      floor.geometry.dispose(); floor.geometry = g;
     }
-    Z.solids.push({ minX: xw - CANAL.w / 2, maxX: xw + CANAL.w / 2, minZ: CANAL.z0, maxZ: CANAL.z1 });   // you do not walk into it
-    // reeds along both waterlines, thicker near the spot
-    const reed = new THREE.MeshStandardMaterial({ color: 0x6a6448, roughness: 1 });
-    for (let i = 0; i < 150; i++) { const near = i < 50, z = near ? SPOT.z - 7 + Math.random() * 5 : CANAL.z0 + Math.random() * len; if (!near && Math.abs(z - SPOT.z) < 2.2) continue;
-      const r = new THREE.Mesh(new THREE.BoxGeometry(.02, 1 + Math.random() * .8, .02), reed); r.position.set(xw + (Math.random() < .5 ? -1 : 1) * (CANAL.w / 2 - .05 - Math.random() * .25), .45, z); r.rotation.z = (Math.random() - .5) * .35; r.rotation.x = (Math.random() - .5) * .2; poplars.add(r); }
-    // the big poplar (Populus nigra): a thick ridged trunk, heavy limbs, a broad ragged crown, 24 m
-    const bark = new THREE.MeshStandardMaterial({ color: 0x4a463c, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x2f3a2a, roughness: 1 });
-    const big = new THREE.Group(); big.position.set(SPOT.x + 1.9, 0, SPOT.z - 3.2); poplars.add(big);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.42, .62, 11, 10), bark); trunk.position.y = 5.5; big.add(trunk);
-    const flare = new THREE.Mesh(new THREE.CylinderGeometry(.62, .95, .7, 10), bark); flare.position.y = .35; big.add(flare);
-    [[.4, 8.6, .2, .9], [-.5, 9.4, -.3, -.8], [.1, 10.2, .6, .2], [-.2, 10.6, -.6, -.1]].forEach(([x, y, z, a]) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(.12, .26, 6.5, 7), bark); l.position.set(x * 3, y + 2.6, z * 3); l.rotation.set(z * .7, 0, -x * .9 + a * .1); big.add(l); });
-    for (let i = 0; i < 16; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2 + Math.random() * 1.6, 0), leaf); const a = i / 16 * Math.PI * 2, r = 1.5 + Math.random() * 3; c.position.set(Math.cos(a) * r, 13 + Math.random() * 9, Math.sin(a) * r * .8); c.scale.set(1, 1.25, 1); c.rotation.set(Math.random(), Math.random(), Math.random()); big.add(c); }
-    Z.solids.push({ minX: big.position.x - .7, maxX: big.position.x + .7, minZ: big.position.z - .7, maxZ: big.position.z + .7 });
-    // the row of Lombardy poplars on the far bank
-    for (let z = CANAL.z0 + 2; z < CANAL.z1; z += 4.2) { const h = 15 + ((z * 7) % 5), x = xw - CANAL.w / 2 - 1.4;
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.1, .2, h, 6), bark); tr.position.set(x, h / 2, z); poplars.add(tr);
-      const cr = new THREE.Mesh(new THREE.ConeGeometry(1.05, h * .7, 7), leaf); cr.position.set(x, h * .62, z); cr.scale.z = .85; poplars.add(cr); }
-    // the footbridge: a concrete slab on two abutments, an iron rail on one side
-    const conc = new THREE.MeshStandardMaterial({ color: 0x6b6a64, roughness: .95 }), iron = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: .6, metalness: .6 });
-    const bz = SPOT.z + 9.5, slab = new THREE.Mesh(new THREE.BoxGeometry(CANAL.w + 1.6, .18, 1.3), conc); slab.position.set(xw, .32, bz); poplars.add(slab);
-    for (const s of [1, -1]) { const ab = new THREE.Mesh(new THREE.BoxGeometry(.5, .5, 1.5), conc); ab.position.set(xw + s * (CANAL.w / 2 + .5), .2, bz); poplars.add(ab); }
-    for (let i = 0; i < 5; i++) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .95, 6), iron); post.position.set(xw - CANAL.w / 2 - .5 + i * (CANAL.w + 1) / 4, .85, bz + .6); poplars.add(post); }
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, CANAL.w + 1.1, 6), iron); rail.rotation.z = Math.PI / 2; rail.position.set(xw, 1.3, bz + .6); poplars.add(rail);
-    // the cart track from the road, the lamp on its wooden pole, the plate
-    const tw = (-6.2) - (SPOT.x + .6), track = new THREE.Mesh(new THREE.PlaneGeometry(tw, 2.4), new THREE.MeshStandardMaterial({ color: 0x5d564a, roughness: 1 }));
-    track.rotation.x = -Math.PI / 2; track.position.set((SPOT.x + .6 - 6.2) / 2, .012, SPOT.z + 1.5); poplars.add(track);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, 6.5, 7), new THREE.MeshStandardMaterial({ color: 0x3a3026, roughness: 1 })); pole.position.set(-7.4, 3.25, SPOT.z + 3.1); poplars.add(pole);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.3, .06, .06), iron); arm.position.set(-8, 6.3, SPOT.z + 3.1); poplars.add(arm);
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(.26, .2, 12, 1, true), iron); shade.position.set(-8.6, 6.15, SPOT.z + 3.1); poplars.add(shade);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb24a, toneMapped: false })); bulb.position.set(-8.6, 6.05, SPOT.z + 3.1); poplars.add(bulb);
-    const lamp = new THREE.SpotLight(0xff9a3a, 260, 26, .75, .7, 1.6); lamp.position.set(-8.6, 6.0, SPOT.z + 3.1); lamp.target.position.set(xw + .6, 0, SPOT.z - .5); poplars.add(lamp); poplars.add(lamp.target);
-    Z.solids.push({ minX: -7.55, maxX: -7.25, minZ: SPOT.z + 2.95, maxZ: SPOT.z + 3.25 });
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(.6, .4), new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: .6 })); plate.position.set(-7.4, 1.6, SPOT.z + 3.19); poplars.add(plate);
+    Z.group.children.forEach(o => {
+      if (o === poplars || !o.position) return; const q = o.position;
+      if ((o.userData?.tree || (o.isMesh && q.y < .2 && o.geometry?.type === 'PlaneGeometry' && o !== floor)) && q.x > X0 - 2 && q.x < X1 + 4 && Math.abs(q.z - CZ) < TOPH + (o.userData?.tree ? 4 : .4) && Math.abs(q.x) > ROADX) o.visible = false;
+      if (o.isMesh && Math.abs(q.x + 31) < .01 && Math.abs(q.z + 27) < .01 && q.y < 0) o.visible = false;   // the old flat canal plane
+    });
+    // the cut: two banks and a bed, the edge of the grass breaking a little, mud going down to the water
+    const len = X1 - X0, segs = Math.round(len), prof = [[TOPH, 0], [TOPH - .35, -.3], [BOTH + .25, BED + .2], [BOTH, BED], [-BOTH, BED], [-BOTH - .25, BED + .2], [-TOPH + .35, -.3], [-TOPH, 0]];
+    const pos = [], col = [], idx = [], grassC = new THREE.Color(0x3c4430), mudC = new THREE.Color(0x2a241d), wetC = new THREE.Color(0x1a1714);
+    for (let si = 0; si <= segs; si++) {
+      const x = X0 + len * si / segs, n1 = Math.sin(x * .73) * .5 + Math.sin(x * 1.91 + 2) * .5;
+      prof.forEach(([dz, y], k) => { const edge = k === 0 || k === prof.length - 1, wob = edge ? 0 : n1 * .12 * (k < 4 ? 1 : -1);
+        pos.push(x, y + (edge ? -.025 : 0), CZ + dz + wob);
+        const c = y > -.35 ? grassC : y > WY + .1 ? mudC : wetC; col.push(c.r, c.g, c.b); });
+    }
+    const np = prof.length; for (let si = 0; si < segs; si++) for (let k = 0; k < np - 1; k++) { const a = si * np + k, b = a + 1, c = a + np, d = c + 1; idx.push(a, b, c, b, d, c); }
+    const cutG = new THREE.BufferGeometry(); cutG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cutG.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cutG.setIndex(idx); cutG.computeVertexNormals();
+    const cut = new THREE.Mesh(cutG, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); cut.receiveShadow = true; poplars.add(cut);
+    for (const xe of [X0, X1]) { const wall = new THREE.Mesh(new THREE.PlaneGeometry(TOPH * 2, -BED), new THREE.MeshStandardMaterial({ color: 0x5f5e58, roughness: .95, side: THREE.DoubleSide })); wall.rotation.y = Math.PI / 2; wall.position.set(xe, BED / 2, CZ); poplars.add(wall); }
+    // the water: still, the pale night sky in it, a little see-through
+    water = new THREE.Mesh(new THREE.PlaneGeometry(len, (TOPH + BED - WY) * 2 + .5), new THREE.MeshStandardMaterial({ color: 0x223034, emissive: 0x36424a, roughness: .08, metalness: .3, transparent: true, opacity: .9 }));
+    water.rotation.x = -Math.PI / 2; water.position.set((X0 + X1) / 2, WY, CZ); water.renderOrder = 1; poplars.add(water);
+    const weed = new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: .9 }), wHalf = TOPH + WY - .05;
+    for (let i = 0; i < 160; i++) { const d = new THREE.Mesh(new THREE.CircleGeometry(.05 + Math.random() * .2, 6), weed); d.rotation.x = -Math.PI / 2; const x = X0 + Math.random() * len; if (Math.abs(x) < ROADX + .5) continue; d.position.set(x, WY + .004, CZ + (Math.random() < .5 ? -1 : 1) * (wHalf - Math.random() * .35)); poplars.add(d); }
+    // reeds (Phragmites) in the wet margin, in clumps
+    const reed = new THREE.MeshStandardMaterial({ color: 0x6a6448, roughness: 1 }), plume = new THREE.MeshStandardMaterial({ color: 0x5a4c3e, roughness: 1 });
+    for (let c = 0; c < 46; c++) { const cx = X0 + 6 + Math.random() * (len - 8); if (Math.abs(cx) < ROADX + 2 || Math.abs(cx - SPOT.x) < 2.5) continue; const sd = Math.random() < .5 ? -1 : 1;
+      for (let i = 0; i < 9; i++) { const hgt = 1.3 + Math.random() * .9, r = new THREE.Mesh(new THREE.BoxGeometry(.018, hgt, .018), reed); r.position.set(cx + (Math.random() - .5) * 1.4, WY + hgt / 2 - .05, CZ + sd * (wHalf - .1 - Math.random() * .3)); r.rotation.z = (Math.random() - .5) * .3; r.rotation.x = (Math.random() - .5) * .25; poplars.add(r);
+        if (i % 3 === 0) { const pl = new THREE.Mesh(new THREE.ConeGeometry(.04, .22, 5), plume); pl.position.set(0, hgt / 2 + .08, 0); pl.rotation.x = Math.PI; r.add(pl); } } }
+    // the culvert under the lane: a concrete box with two pipe mouths, low parapets either side of the asphalt
+    const conc = new THREE.MeshStandardMaterial({ color: 0x6b6a64, roughness: .95 }), dark = new THREE.MeshBasicMaterial({ color: 0x050505 });
+    const box = new THREE.Mesh(new THREE.BoxGeometry(ROADX * 2 - .2, -BED + .05, TOPH * 2 + .2), conc); box.position.set(0, BED / 2 - .035, CZ); poplars.add(box);
+    for (const sx of [-1, 1]) {
+      for (const dz of [-.55, .55]) { const m = new THREE.Mesh(new THREE.CircleGeometry(.42, 18), dark); m.position.set(sx * (ROADX - .09), WY + .12, CZ + dz); m.rotation.y = sx * Math.PI / 2; poplars.add(m); }
+      const par = new THREE.Mesh(new THREE.BoxGeometry(.3, .7, TOPH * 2 + 1.4), conc); par.position.set(sx * (ROADX - .35), .35, CZ); par.castShadow = true; poplars.add(par);
+      Z.solids.push({ minX: sx * (ROADX - .35) - .15, maxX: sx * (ROADX - .35) + .15, minZ: CZ - TOPH - .7, maxZ: CZ + TOPH + .7 });
+      Z.solids.push({ minX: sx > 0 ? ROADX - .1 : -ROADX - .4, maxX: sx > 0 ? ROADX + .4 : -ROADX + .1, minZ: CZ - 1.6, maxZ: CZ + 1.6 });   // you do not crawl into the pipes
+    }
+    // one lamp on the bridge, a sodium lamp on a wooden pole, its light on the water going west
+    const iron = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: .6, metalness: .6 }), lx = -ROADX - .9, lz = CZ + TOPH + 1.2;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, 6.5, 7), new THREE.MeshStandardMaterial({ color: 0x3a3026, roughness: 1 })); pole.position.set(lx, 3.25, lz); poplars.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, 1.4), iron); arm.position.set(lx, 6.3, lz - .65); poplars.add(arm);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(.26, .2, 12, 1, true), iron); shade.position.set(lx, 6.15, lz - 1.3); poplars.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb24a, toneMapped: false })); bulb.position.set(lx, 6.05, lz - 1.3); poplars.add(bulb);
+    const lamp = new THREE.SpotLight(0xff9a3a, 240, 30, .8, .7, 1.5); lamp.position.set(lx, 6.0, lz - 1.3); lamp.target.position.set(SPOT.x + 1, WY, CZ); poplars.add(lamp); poplars.add(lamp.target);
+    Z.solids.push({ minX: lx - .15, maxX: lx + .15, minZ: lz - .15, maxZ: lz + .15 });
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(.6, .4), new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: .6 })); plate.position.set(lx, 1.6, lz + .11); poplars.add(plate);
+    { const c = document.createElement('canvas'); c.width = 32; c.height = 128; const g = c.getContext('2d');
+      g.filter = 'blur(2.5px)'; for (let y = 0; y < 128; y += 2) { const f = 1 - y / 128, w = 3 + Math.random() * 14 * f; g.fillStyle = `rgba(255,${150 + 60 * f | 0},70,${.45 * f * f})`; g.fillRect(16 - w / 2 + (Math.random() - .5) * 5, y, w, 3); }
+      const r = new THREE.Mesh(new THREE.PlaneGeometry(.9, 6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      r.rotation.x = -Math.PI / 2; r.rotation.z = -Math.PI / 2; r.position.set(lx - 3.4, WY + .006, CZ + .3); r.renderOrder = 2; poplars.add(r); }
+    const bark = new THREE.MeshStandardMaterial({ color: 0x3e3a33, roughness: 1 }), barkPale = new THREE.MeshStandardMaterial({ color: 0x6d6a5f, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x2c3528, roughness: 1 }), leafPale = new THREE.MeshStandardMaterial({ color: 0x3d4536, roughness: 1 });
+    // the black poplar: a thick fluted bole with burrs, leaning a little toward the water, heavy low limbs, a ragged crown
+    const big = new THREE.Group(); big.position.set(SPOT.x - 3.4, 0, CZ + TOPH + 2.4); big.rotation.z = .05; big.rotation.x = -.04; poplars.add(big);
+    const trunkG = new THREE.CylinderGeometry(.5, .72, 10, 14, 6); { const P = trunkG.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 7) * .06 + Math.sin(a * 3 + P.getY(i) * .7) * .05; P.setX(i, x * k); P.setZ(i, z * k); } trunkG.computeVertexNormals(); }
+    const trunk = new THREE.Mesh(trunkG, bark); trunk.position.y = 5; trunk.castShadow = true; big.add(trunk);
+    const flare = new THREE.Mesh(new THREE.CylinderGeometry(.72, 1.05, .8, 14), bark); flare.position.y = .3; big.add(flare);
+    for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.2 + Math.random() * .15, 7, 5), bark); const a = Math.random() * 6.28; b.position.set(Math.cos(a) * .6, 1.5 + Math.random() * 6, Math.sin(a) * .6); b.scale.set(1, .7, 1); big.add(b); }   // the burrs
+    [[1, 9.5, .2, .8, 7], [-1, 10, -.2, .7, 7.5], [.3, 10.8, 1, .5, 6.5], [-.4, 11.2, -1, .55, 6], [.9, 7.5, -.7, 1.05, 6]].forEach(([dx, y, dz, tilt, L]) => {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(.11, .3, L, 7), bark); const a = Math.atan2(dz, dx); l.position.set(Math.cos(a) * Math.sin(tilt) * L / 2, y + Math.cos(tilt) * L / 2, Math.sin(a) * Math.sin(tilt) * L / 2); l.rotation.set(0, -a, 0); l.rotateZ(-tilt); big.add(l); });
+    for (let i = 0; i < 22; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.8 + Math.random() * 1.8, 0), i % 3 ? leaf : leafPale); const a = Math.random() * 6.28, r = 1 + Math.random() * 4.2; c.position.set(Math.cos(a) * r, 12.5 + Math.random() * 10 - r * .4, Math.sin(a) * r * .85); c.scale.set(1, 1.15, 1); c.rotation.set(Math.random(), Math.random(), Math.random()); big.add(c); }
+    Z.solids.push({ minX: big.position.x - .85, maxX: big.position.x + .85, minZ: big.position.z - .85, maxZ: big.position.z + .85 });
+    // the cipressini along the far bank
+    for (let x = X0 + 30; x < X1 - 2; x += 4.6) { if (Math.abs(x) < ROADX + 2) continue; const h = 16 + ((x * 7.3) % 1 + 1) % 1 * 6, zz = CZ - TOPH - 1.6;
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.12, .24, h * .5, 6), bark); tr.position.set(x, h * .25, zz); poplars.add(tr);
+      const cr = new THREE.Mesh(new THREE.CapsuleGeometry(1.05, h * .72, 3, 8), leaf); cr.position.set(x, h * .55, zz); cr.scale.set(1, 1, .9); poplars.add(cr);
+      Z.solids.push({ minX: x - .3, maxX: x + .3, minZ: zz - .3, maxZ: zz + .3 }); }
+    // the pioppeto beyond: hybrid poplars in a 6 m grid, trunks bare and straight to seven metres, pale bark
+    for (let x = -46; x <= -10; x += 6) for (let zz = -48; zz >= -62; zz -= 6) { const h = 19 + Math.random() * 3, j = (Math.random() - .5) * .3;
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.15, .24, h * .75, 7), barkPale); tr.position.set(x + j, h * .375, zz + j); poplars.add(tr);
+      const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4, 0), leaf); cr.position.set(x + j, h * .78, zz + j); cr.scale.set(1, 1.7, 1); cr.rotation.y = Math.random() * 3; poplars.add(cr);
+      Z.solids.push({ minX: x + j - .3, maxX: x + j + .3, minZ: zz + j - .3, maxZ: zz + j + .3 }); }
+    // pollarded white willows on the near bank: a short thick bole, a knuckled head, a crown of rods
+    const rod = new THREE.MeshStandardMaterial({ color: 0x5a5030, roughness: 1 });
+    for (const x of [-26, -33, -41]) { const w = new THREE.Group(); w.position.set(x, 0, CZ + TOPH + 1.3); poplars.add(w);
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 2.3, 9), bark); b.position.y = 1.15; b.rotation.z = (Math.random() - .5) * .15; w.add(b);
+      const hd = new THREE.Mesh(new THREE.IcosahedronGeometry(.62, 1), bark); hd.position.y = 2.4; hd.scale.set(1.2, .7, 1.1); w.add(hd);
+      for (let i = 0; i < 26; i++) { const L = 1.6 + Math.random() * 2.2, r = new THREE.Mesh(new THREE.CylinderGeometry(.012, .03, L, 4), rod); const a = Math.random() * 6.28, t = .15 + Math.random() * .6; r.position.set(Math.cos(a) * Math.sin(t) * L / 2, 2.55 + Math.cos(t) * L / 2, Math.sin(a) * Math.sin(t) * L / 2); r.rotation.set(0, -a, 0); r.rotateZ(-t); w.add(r); }
+      Z.solids.push({ minX: x - .5, maxX: x + .5, minZ: w.position.z - .5, maxZ: w.position.z + .5 }); }
+    // mist lying on the water and drifting east, thicker over the pioppeto
+    const mt = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const x = 20 + Math.random() * 88, y = 40 + Math.random() * 48, r = 14 + Math.random() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    for (let i = 0; i < 70; i++) { const over = i >= 52, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: 0x8d918c, transparent: true, depthWrite: false, opacity: 0 }));
+      const x = over ? -48 + Math.random() * 42 : X0 + 20 + Math.random() * (len - 20); if (!over && Math.abs(x) < ROADX) continue;
+      m.position.set(x, over ? 1 + Math.random() * 3 : WY + .25 + Math.random() * .7, over ? -46 - Math.random() * 16 : CZ + (Math.random() - .5) * 2.6);
+      const sc = over ? 11 + Math.random() * 7 : 5 + Math.random() * 4; m.scale.set(sc, sc * (over ? .3 : .22), 1); m.renderOrder = 4;
+      m.userData = { base: over ? .1 : .16, ph: Math.random() * 6.28, sp: .12 + Math.random() * .18, over }; poplars.add(m); canalMist.push(m); }
     // Il Primo is a shape on the bridge, nothing more
     primoFig = new THREE.Group(); const dk = new THREE.MeshStandardMaterial({ color: 0x0d0c0b, roughness: 1 });
-    const bd = new THREE.Mesh(new THREE.CapsuleGeometry(.24, 1.1, 4, 8), dk); bd.position.y = .85 + .42; primoFig.add(bd); const hd = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), dk); hd.position.y = 1.95 + .42; primoFig.add(hd);
-    primoFig.position.set(xw, 0, bz); primoFig.visible = false; Z.group.add(primoFig);
+    const bd = new THREE.Mesh(new THREE.CapsuleGeometry(.24, 1.1, 4, 8), dk); bd.position.y = .85; primoFig.add(bd); const hd = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), dk); hd.position.y = 1.95; primoFig.add(hd);
+    primoFig.position.set(-ROADX + .9, 0, CZ - .4); primoFig.visible = false; Z.group.add(primoFig);
+    G.setGround?.(groundAt);
+    splashInit();
   }
   function plateTexture() {
     const c = document.createElement('canvas'); c.width = 240; c.height = 160; const g = c.getContext('2d');
@@ -993,6 +1052,47 @@ export function createEmptying(G) {
     g.fillStyle = '#2a4a7a'; g.textAlign = 'center'; g.font = 'bold 19px sans-serif'; g.fillText('CONSORZIO', 120, 46); g.fillText('DI BONIFICA', 120, 70);
     g.font = 'bold 26px sans-serif'; g.fillText('SCOLO', 120, 108); g.font = '15px sans-serif'; g.fillText('CAVO FOSSETTA', 120, 136);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  // ---- the water when somebody goes into it: droplets thrown up and falling back, rings spreading, the sound ----
+  const SPL = { pts: null, n: 420, pos: null, vel: null, life: null, i: 0, rings: [], ri: 0, prevDepth: 0, stepAcc: 0, ys: 0 };
+  function splashInit() {
+    const g = new THREE.BufferGeometry(); SPL.pos = new Float32Array(SPL.n * 3).fill(-999); SPL.vel = new Float32Array(SPL.n * 3); SPL.life = new Float32Array(SPL.n);
+    g.setAttribute('position', new THREE.BufferAttribute(SPL.pos, 3));
+    SPL.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xaab4b2, size: .03, transparent: true, opacity: .8, depthWrite: false })); SPL.pts.frustumCulled = false; poplars.add(SPL.pts);
+    for (let i = 0; i < 14; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(.95, 1, 40), new THREE.MeshBasicMaterial({ color: 0x9aa39f, transparent: true, opacity: 0, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.visible = false; r.userData = { t: 9 }; r.renderOrder = 3; poplars.add(r); SPL.rings.push(r); }
+  }
+  function splash(x, z, k, loud = 1) {
+    if (!SPL.pts) return;
+    const n = Math.round(10 + k * 46);
+    for (let j = 0; j < n; j++) { const i = SPL.i = (SPL.i + 1) % SPL.n, a = Math.random() * 6.28, r = Math.random() * .18 * (.5 + k), sp = (.4 + Math.random() * 1.1) * (.5 + k);
+      SPL.pos.set([x + Math.cos(a) * r, WY + .02, z + Math.sin(a) * r], i * 3); SPL.vel.set([Math.cos(a) * sp, 1.1 + Math.random() * 2.6 * (.4 + k), Math.sin(a) * sp], i * 3); SPL.life[i] = 1; }
+    for (let q = 0; q < (k > .6 ? 2 : 1); q++) { const R = SPL.rings[SPL.ri = (SPL.ri + 1) % SPL.rings.length]; R.position.set(x, WY + .008, z); R.userData = { t: -q * .25, max: .5 + k * 1.3 }; R.visible = true; }
+    const A = G.audio(), v = (.05 + k * .12) * loud;
+    if (v > .005) { A?.mechanicalNoise(.18 + k * .25, 900 + Math.random() * 500, .7, v, 0); A?.mechanicalNoise(.35 + k * .3, 260, .5, v * .7, 0); }
+  }
+  function waterTick(dt) {
+    if (!poplars) return;
+    const t = now();
+    for (const m of canalMist) { const u = m.userData; m.position.x += u.sp * dt; if (!u.over && m.position.x > X1 - 4) m.position.x = X0 + 20; if (!u.over && Math.abs(m.position.x) < ROADX + 1) m.position.x = ROADX + 1.2; if (u.over && m.position.x > -4) m.position.x = -48;
+      const cd = cam.getWorldPosition(E).distanceTo(m.position), near = Math.min(1, Math.max(0, (cd - 2.5) / 5));   // it thins to nothing as you walk into it
+      m.material.opacity = u.base * near * (.65 + .35 * Math.sin(t * .2 + u.ph)) * (u.over ? 1 : Math.min(1, (X1 - m.position.x) / 8)); }
+    if (SPL.pts) {
+      const P = SPL.pos, Vv = SPL.vel; let any = false;
+      for (let i = 0; i < SPL.n; i++) { if (SPL.life[i] <= 0) continue; any = true; const o = i * 3; Vv[o + 1] -= 9.8 * dt; Vv[o] *= 1 - dt * .8; Vv[o + 2] *= 1 - dt * .8; P[o] += Vv[o] * dt; P[o + 1] += Vv[o + 1] * dt; P[o + 2] += Vv[o + 2] * dt;
+        if (P[o + 1] < WY) { SPL.life[i] = 0; P[o + 1] = -999; } }
+      if (any) SPL.pts.geometry.attributes.position.needsUpdate = true;
+      for (const R of SPL.rings) { const u = R.userData; if (!R.visible) continue; u.t += dt; if (u.t < 0) { R.material.opacity = 0; continue; } const f = u.t / 1.6; if (f >= 1) { R.visible = false; continue; } const s = .08 + u.max * (1 - Math.pow(1 - f, 2)); R.scale.set(s, s, s); R.material.opacity = .28 * (1 - f) * (1 - f); }
+    }
+  }
+  // Tobia in the ditch: down the bank, into the water up to the shins; a splash going in and at every step
+  function wadeTick(dt, Pb) {
+    const p = anchor.position, here = G.zoneName() === 'road', gnd = here ? groundAt(p.x, p.z) : { h: 0, depth: 0 };
+    SPL.ys += (gnd.h - SPL.ys) * Math.min(1, dt * 9); if (!here) SPL.ys = 0;
+    Pb.root.position.y = SPL.ys;
+    const jump = Math.hypot(p.x - (SPL.lx ?? p.x), p.z - (SPL.lz ?? p.z)); SPL.lx = p.x; SPL.lz = p.z;
+    if (gnd.depth > .04 && SPL.prevDepth <= .04 && jump < 1) splash(p.x, p.z, Math.min(1, .5 + jump / Math.max(dt, 1e-3) * .15), 1.3);
+    else if (gnd.depth > .04 && jump < 1) { SPL.stepAcc += jump; if (SPL.stepAcc > .55) { SPL.stepAcc = 0; splash(p.x + (Math.random() - .5) * .3, p.z + (Math.random() - .5) * .3, .25 + Math.min(.4, jump / Math.max(dt, 1e-3) * .1)); } }
+    SPL.prevDepth = gnd.depth;
   }
   function canalPair() {
     const alive = (k) => X()?.alive(k) && X().npcOf(k);
@@ -1029,8 +1129,10 @@ export function createEmptying(G) {
     }
     if (C.phase === 'act') {   // in the silence: he turns him to the water and puts him down into it
       const u = ease(C.t / .9);
-      B.object.rotation.y = -Math.PI / 2; B.object.rotation.x = -1.42 * u; B.object.position.set(C.from.x - .75 * u, .05 * u, C.from.z);
-      ap.x = C.from.x - .1 * u; A.object.rotation.y = -Math.PI / 2; A.object.rotation.x = .5 * u;
+      // v53: the water is to the south, down the bank: he goes in face first and lies under the surface
+      B.object.rotation.y = Math.PI; B.object.rotation.x = -1.42 * u; B.object.position.set(C.from.x, (WY - .02) * u, C.from.z - .95 * u);
+      ap.z = C.az - .25 * u; A.object.rotation.y = Math.PI; A.object.rotation.x = -.45 * u;
+      if (C.t > .75 && !C.splashed) { C.splashed = true; splash(C.from.x, CZ + .3, 1, here ? Math.max(.15, 1.4 - d * .02) : 0); splash(C.from.x - .4, CZ - .4, .7, 0); }
       B.raiseK = C.t < 3 ? .3 + Math.sin(C.t * 11) * .12 : 0;
       if (C.t > 1 && !C.splash) { C.splash = true; later(3.2, () => G.audio()?.mechanicalNoise(1.4, 520, .5, here ? Math.max(.04, .3 - d * .004) : .02, -.4)); }
       if (C.t > 4.2) { C.phase = 'still'; C.t = 0; B.raiseK = 0; }
@@ -1064,12 +1166,12 @@ export function createEmptying(G) {
     RITE.canalSeen = seen; RITE.canalNoticed = !!C.noticed;
     const how = seen === 'all' ? `I saw it from the road. They stood very close. ${nm(C.a)} had his hand on the back of ${nm(C.b)}'s neck, and then ${nm(C.b)} was in the water. ${nm(C.a)} looked up at me.` : seen === 'some' ? `From the road, in the fog: two shapes on the bank, very close, then one. Then nothing.` : `I was not there. Somebody was on the bank of the canal, and then nobody.`;
     const text = `${nm(C.a)} and ${nm(C.b)} went down to the canal. ${nm(C.a)} came back.` + ' ' + how;
-    X().killed({ a: C.a, b: C.b, why: 'the canal', witnessed: seen !== 'none', heard: false, spot: { x: SPOT.x - .8, z: SPOT.z }, text, quietMark: true,
+    X().killed({ a: C.a, b: C.b, why: 'the canal', witnessed: seen !== 'none', heard: false, spot: { x: SPOT.x, z: CZ }, text, quietMark: true,
       placeMark: { prompt: '[ E ] THE BANK', line: `(${nm(C.b)} is face down where the bank goes into the water. The water is not deep. It never was. One of his shoes is still on the grass, set straight, as if somebody had put it there.)` } });
     BODY.implicated += seen === 'all' ? .5 : .25;
     G.journal({ id: 'canal', title: 'The canal', description: (BODY.implicated < 1 ? 'There will be an explanation. A fight, drink, an accident on the bank. ' : '') + how, kind: 'witness account', zone: 'road' });
     // the killer goes back to the house the long way, by the road, as if from an errand
-    later(3, () => { const n = X().npcOf(C.a); if (!n) return; n.posed = false; X().walkTo(C.a, [[SPOT.x + 4, SPOT.z + 6], [-6, -12], [0, -6.8]], () => { const m = X().npcOf(C.a); if (m) { m.hunting = false; X().returnHome(m); } }); });
+    later(3, () => { const n = X().npcOf(C.a); if (!n) return; n.posed = false; X().walkTo(C.a, [[SPOT.x + 2, SPOT.z + 4], [-10, -24], [-9.5, -6.5], [0, -6.8]], () => { const m = X().npcOf(C.a); if (m) { m.hunting = false; X().returnHome(m); } }); });
     raise(.22); RITE.smirk = 'due';
   }
   // the next time he sits down at the table: Il Primo, from the dark end, the corner of the mouth
@@ -1754,7 +1856,7 @@ export function createEmptying(G) {
   // early only brings the next one closer. A mission that can no longer happen (too few left alive) is passed.
   const MISSIONS = [
     ['game', () => !!RITE.gameDone, 'THE KNIFE AND THE TAPE — SIT AT THE TABLE IN THE HOUSE. WAIT FOR THE RECORDER.'],
-    ['canal', () => RITE.canalDone, 'THE CANAL — GO OUT TO THE ROAD. WEST OF THE LANE, PAST THE LAMP ON THE WOODEN POLE: THE DITCH OF WATER AND THE BIG POPLAR.'],
+    ['canal', () => RITE.canalDone, 'THE CANAL — BEHIND THE FARMHOUSE. GO ROUND THE HOUSE TO THE DITCH WITH THE BIG POPLAR, WEST OF THE LITTLE BRIDGE WITH THE LAMP.'],
     ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.'],
     ['plugs', () => RITE.plugsDone, 'THE EARPLUGS — GO BACK TO THE TABLE. LISTEN TO THE ROOM.']
   ];
@@ -1766,7 +1868,7 @@ export function createEmptying(G) {
     if (H?.phase === 'carry' || H?.phase === 'drive') return 'DRIVE TO THE HOSPITAL. KEEP TO THE ROAD. HOLD E TO LOOK ACROSS.';
     if (H?.phase === 'report-due') return 'GO BACK INTO THE HOUSE. THEY ARE AT THE TABLE.';
     if (RITE.game) return RITE.game.phase === 'offer' ? 'THE KNIFE IS ON THE CLOTH. STEP UP AND LAY YOUR HAND DOWN (E), OR WALK AWAY.' : 'THE KNIFE AND THE TAPE. STAY AT THE TABLE.';
-    if (RITE.canal && !RITE.canalDone) return 'THE CANAL — WEST OF THE LANE, BY THE BIG POPLAR AND THE WATER.';
+    if (RITE.canal && !RITE.canalDone) return 'THE CANAL — BEHIND THE FARMHOUSE, BY THE BIG POPLAR AND THE WATER.';
     if (RITE.canalTold === 'asking') return 'THEY ARE ASKING WHAT YOU SAW AT THE CANAL. ANSWER THEM.';
     if (RITE.plugs) return 'AT THE TABLE. LISTEN TO THE ROOM.';
     const O = RITE.pills?.offer; if (O?.phase === 'wait') return `${N(O.k)} IS WAITING FOR YOU BY THE WALL IN THE YARD.`;
@@ -1802,7 +1904,7 @@ export function createEmptying(G) {
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
     urgent: () => urgent(),
     _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
-    _start: startGame, _canal: (live = true) => startCanal(live), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _audio: () => G.audio(), _occ: () => occ,
+    _start: startGame, _canal: (live = true) => startCanal(live), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
     _now: () => now(), _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
   };

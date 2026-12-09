@@ -44,6 +44,32 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 53 — the canal behind the farmhouse; a torch that points forward
+
+- **The canal has moved behind the farmhouse**, about 15 m past the back wall and away from the lane. From the front door it's a short walk round the house. It's a sunken drainage ditch (*scolo di bonifica*), built to the proportions of real ones in the Po plain:
+  - **The ditch:** trapezoidal, with 1:1 banks, about 4.4 m across at the top and 1.4 m deep, with a 1.6 m bed and knee-deep still water. Real *scoli* run 0.6–1.3 m deep; the Scolo Biache section has a 4 m mouth, 1:1 banks, a 1.8 m depth and a 2 m bed.
+  - **The banks:** the grass edge breaks a little, mud goes down to the waterline, and there are clumps of reeds and duckweed.
+  - **The water:** it reflects the pale night sky.
+  - **The culvert:** the ditch goes under the lane through a concrete culvert (*tombino*) with two pipe mouths and low parapets.
+  - **The lamp:** one sodium lamp on a wooden pole stands at the culvert, with its *Consorzio di Bonifica* plate. Its long broken reflection lies on the water.
+- **The poplars:**
+  - **The landmark:** one old black poplar (*Populus nigra*, 21–27 m at maturity, dark furrowed bark, a broad irregular crown). It has a fluted trunk with burrs and heavy low limbs, and leans slightly toward the water. You can see it from round the house.
+  - **Along the far bank:** a row of Lombardy poplars (*P. nigra* 'Italica', the *cipressino*).
+  - **Beyond them:** a grid plantation (*pioppeto*) of hybrid poplars with bare trunks pruned high, standing in the fog.
+  - **On the near bank:** three pollarded white willows (*capitozzati*).
+- **Mist** lies on the water and drifts slowly east, thicker over the plantation. It thins out as you walk into it.
+- **You can go into the water.**
+  - Tobia climbs down the bank, his legs disappear to the shin, and his head ends up just above the field. The camera goes down with him, and wading roughly halves his speed.
+  - Going in throws up a splash of droplets that fall back under gravity, with rings spreading on the surface and a slosh. Every step in the water makes a smaller one.
+  - The same splash marks the moment in the canal scene.
+- **The canal scene** now plays on the near bank. The second person goes face-first down into the water and lies just under the surface. The objective points behind the farmhouse to the ditch with the big poplar, west of the little bridge with the lamp.
+- **The torch points forward.** In v52 it pointed backward past his wrist.
+  - It always comes out of the fist in the direction he faces.
+  - Its light now follows the barrel instead of the camera's gaze.
+  - It has some weight: the beam lags a turn and settles, and swings a little with his stride.
+
+Sources: Regione Emilia-Romagna tree sheet for *Populus nigra*; Waldwissen, "Il pioppo nero"; Scolo Biache cross-section (Ministero dell'Ambiente EIA documents); Emilia-Romagna integrated-production rules for poplar (planting systems and trunk pruning).
+
 ## Version 52 — a canal you can find; a torch in his hand
 
 - **The canal is where the hint says.** The spot used to be behind the farmhouse, with no water you could see, and it only started if you stood *between 12 and 75 m* from it — so standing right there did nothing. Now:
