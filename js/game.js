@@ -3519,7 +3519,7 @@ function currentMissionText(){
   if(st.zone===currentZone)return st.text;
   // the dark room is reached through the cellar: say it in two steps
   if(st.zone==='darkroom'&&currentZone==='cellar')return 'THE SIDE DOOR IS OPEN. '+st.text;
-  return GO[st.zone]+'. '+st.text;
+  return /^GO /.test(st.text)?st.text:GO[st.zone]+'. '+st.text;   // the step already says where to go
 }
 function missionsLeft(){return missionSteps().filter(st=>!st.done()).length;}
 let missionsPrimed = false, missionTick = 0; const seenSteps = new Set();

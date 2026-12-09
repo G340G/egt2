@@ -933,7 +933,8 @@ export function createEmptying(G) {
   // in a grid, bare trunks pruned high, standing in the fog. Three pollarded willows on the near bank. Mist lies on
   // the water. You can climb down into it: the water slows you, splashes, and closes over your shins.
   const CZ = -38, TOPH = 2.2, BED = -1.4, BOTH = .8, WY = -.82, X0 = -100, X1 = 26, ROADX = 6.6;
-  const SPOT = { x: -12, z: CZ + TOPH + .4 };
+  const SPOT = { x: -12, z: CZ + TOPH + .4 };            // the big poplar and the stake with the rope
+  const KS = { x: -29.5, z: CZ + TOPH + .4 };            // where the two go down to the water: between the willows, west, in sight of the poplar
   let poplars = null, primoFig = null, water = null, canalMist = [];
   // the ground under a point: 0 on the field and the lane, the bank slope, the bed
   function groundAt(x, z) {
@@ -979,7 +980,7 @@ export function createEmptying(G) {
     for (let i = 0; i < 160; i++) { const d = new THREE.Mesh(new THREE.CircleGeometry(.05 + Math.random() * .2, 6), weed); d.rotation.x = -Math.PI / 2; const x = X0 + Math.random() * len; if (Math.abs(x) < ROADX + .5) continue; d.position.set(x, WY + .004, CZ + (Math.random() < .5 ? -1 : 1) * (wHalf - Math.random() * .35)); poplars.add(d); }
     // reeds (Phragmites) in the wet margin, in clumps
     const reed = new THREE.MeshStandardMaterial({ color: 0x6a6448, roughness: 1 }), plume = new THREE.MeshStandardMaterial({ color: 0x5a4c3e, roughness: 1 });
-    for (let c = 0; c < 46; c++) { const cx = X0 + 6 + Math.random() * (len - 8); if (Math.abs(cx) < ROADX + 2 || Math.abs(cx - SPOT.x) < 2.5) continue; const sd = Math.random() < .5 ? -1 : 1;
+    for (let c = 0; c < 46; c++) { const cx = X0 + 6 + Math.random() * (len - 8); if (Math.abs(cx) < ROADX + 2 || Math.abs(cx - SPOT.x) < 3 || Math.abs(cx - KS.x) < 2.5) continue; const sd = Math.random() < .5 ? -1 : 1;
       for (let i = 0; i < 9; i++) { const hgt = 1.3 + Math.random() * .9, r = new THREE.Mesh(new THREE.BoxGeometry(.018, hgt, .018), reed); r.position.set(cx + (Math.random() - .5) * 1.4, WY + hgt / 2 - .05, CZ + sd * (wHalf - .1 - Math.random() * .3)); r.rotation.z = (Math.random() - .5) * .3; r.rotation.x = (Math.random() - .5) * .25; poplars.add(r);
         if (i % 3 === 0) { const pl = new THREE.Mesh(new THREE.ConeGeometry(.04, .22, 5), plume); pl.position.set(0, hgt / 2 + .08, 0); pl.rotation.x = Math.PI; r.add(pl); } } }
     // the culvert under the lane: a concrete box with two pipe mouths, low parapets either side of the asphalt
@@ -1044,7 +1045,44 @@ export function createEmptying(G) {
     const bd = new THREE.Mesh(new THREE.CapsuleGeometry(.24, 1.1, 4, 8), dk); bd.position.y = .85; primoFig.add(bd); const hd = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), dk); hd.position.y = 1.95; primoFig.add(hd);
     primoFig.position.set(-ROADX + .9, 0, CZ - .4); primoFig.visible = false; Z.group.add(primoFig);
     G.setGround?.(groundAt);
-    splashInit();
+    splashInit(); buildRope(Z);
+  }
+  // ---- v54: the rope in the ditch, under the big poplar ----------------------------------------------
+  // A chestnut stake driven into the bank, its top painted white like the field markers, and a hemp rope
+  // tied to it going down into the water. Under the duckweed the other end is a running loop, pulled tight
+  // and cut. Looking into the water is the clue; the canal comes after it.
+  function buildRope(Z) {
+    const sx = SPOT.x + .6, sz = CZ + TOPH - .25, wood = new THREE.MeshStandardMaterial({ color: 0x4a3d2e, roughness: 1 });
+    const stake = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, 1.15, 7), wood); stake.position.set(sx, .2, sz); stake.rotation.z = .12; stake.rotation.x = -.18; poplars.add(stake);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(.047, .047, .16, 7), new THREE.MeshStandardMaterial({ color: 0xe8e4d8, emissive: 0x2a2924, roughness: .6 })); cap.position.set(sx + .09, .72, sz - .1); cap.rotation.copy(stake.rotation); poplars.add(cap);
+    const hemp = new THREE.MeshStandardMaterial({ color: 0xa8966c, roughness: 1 }), wet = new THREE.MeshStandardMaterial({ color: 0x4a4232, roughness: .45 });
+    // from the stake down the bank and under the surface, sagging
+    const pts = [V(sx + .04, .35, sz - .02), V(sx - .1, -.05, sz - .45), V(sx - .35, -.55, sz - .95), V(sx - .55, WY + .02, sz - 1.35), V(sx - .75, WY - .1, sz - 1.75)];
+    const above = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, .016, 6), hemp); poplars.add(above);
+    // the loop under the water: you see it as a paler ring through the duckweed
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(.17, .016, 6, 20), wet); loop.position.set(sx - .85, WY - .09, sz - 1.95); loop.rotation.x = -Math.PI / 2 + .3; poplars.add(loop);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 6), wet); knot.position.set(sx - .75, WY - .08, sz - 1.78); poplars.add(knot);
+    for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.CircleGeometry(.05 + Math.random() * .12, 6), new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: .9 })); d.rotation.x = -Math.PI / 2; d.position.set(sx - .9 + (Math.random() - .5) * .8, WY + .005, sz - 1.9 + (Math.random() - .5) * .6); poplars.add(d); }
+    Z.solids.push({ minX: sx - .12, maxX: sx + .12, minZ: sz - .12, maxZ: sz + .12 });
+    const at = V(sx - .8, WY, sz - 1.85);
+    const entry = { id: 'canal-rope', type: 'social', object: loop, point: at.clone().setY(WY + .1), radius: 4.2,
+      get prompt() { return RITE.ropeFound ? '[ E ] THE STAKE' : '[ E ] LOOK INTO THE WATER'; },
+      run: () => {
+        if (RITE.ropeFound) { G.line('(The rope is still tied to the stake. Somebody knew to tie it where it would not be seen from the road.)'); return; }
+        if (!RITE.gameDone) { G.attend?.(at.clone(), { dur: 2.2, fov: 40, tag: 'rope' }); G.line('(A rope tied to the stake on the bank, going down into the water. A boat, once, maybe. It is too cold to put your arm in.)'); return; }
+        takeRope(at, loop, knot);
+      } };
+    Z.interactables.push(entry); RITE.ropeEntry = entry;
+  }
+  function takeRope(at, loop, knot) {
+    RITE.ropeFound = true; RITE.ropeAt = now();
+    G.attend?.(at.clone(), { dur: 4.2, fov: 34, strength: 1, pri: 3, force: true, tag: 'rope' }); TP.reachUntil = now() + 2.4;
+    splash(at.x + .1, at.z + .1, .55);
+    later(1.1, () => { loop.position.y = WY + .06; loop.rotation.x = -.6; knot.position.y = WY + .07; splash(at.x, at.z, .35); G.audio()?.mechanicalNoise(.6, 420, .6, .08, 0); });
+    later(1.4, () => G.line('(You put your arm into the water to the elbow. Under the duckweed the rope ends in a running loop, the size of a neck, pulled tight and then cut. There is hair in the knot. Grey, and fine, and long.)'));
+    later(7.5, () => G.line('(Behind you, up by the house, a door. Two people coming down through the wet grass, not talking.)'));
+    G.journal({ id: 'canal-rope', title: 'The rope in the ditch', description: 'Behind the farmhouse, in the scolo under the big poplar: a hemp rope tied to a stake on the bank, going down into the water. Under the surface, a running loop the size of a neck, pulled tight and cut. Hair in the knot, grey and long. Somebody has been held under here before, and somebody tied it where it could be found again.', kind: 'evidence', zone: 'road' });
+    raise(.06); G.toast?.('THE ROPE IN THE DITCH — ADDED TO THE JOURNAL');
   }
   function plateTexture() {
     const c = document.createElement('canvas'); c.width = 240; c.height = 160; const g = c.getContext('2d');
@@ -1107,15 +1145,16 @@ export function createEmptying(G) {
     buildCanal();
     const C = RITE.canal;
     if (!C) {
-      if (!RITE.gameDone || RITE.canalDone || now() - RITE.gameDoneAt < 40 || X()?.busy()) return;
-      const onRoad = G.zoneName() === 'road', p = anchor.position, d = Math.hypot(p.x - SPOT.x, p.z - SPOT.z);
-      if (onRoad && d < 75 && G.canAct()) startCanal(true);   // v52: at the spot too, not only from a distance
-      else if (now() - RITE.gameDoneAt > 240 && !(onRoad && d < 75)) startCanal(false);   // v52: it happens whether he goes or not
+      // v54: it begins after he has found the rope in the ditch, a little way along the bank, in front of him
+      if (!RITE.ropeFound || RITE.canalDone || X()?.busy()) return;
+      const onRoad = G.zoneName() === 'road', p = anchor.position, d = Math.hypot(p.x - KS.x, p.z - KS.z), since = now() - RITE.ropeAt;
+      if (onRoad && d < 60 && since > 6 && G.canAct()) startCanal(true);
+      else if (since > 45 && !(onRoad && d < 60)) startCanal(false);   // he walked away: it happens without him
       return;
     }
     const A = X().npcOf(C.a), B = X().npcOf(C.b); if (!A || !B) { RITE.canal = null; return; }
     C.t += dt;
-    const p = anchor.position, d = Math.hypot(p.x - SPOT.x, p.z - SPOT.z), here = G.zoneName() === 'road';
+    const p = anchor.position, d = Math.hypot(p.x - KS.x, p.z - KS.z), here = G.zoneName() === 'road';
     const bp = B.object.position, ap = A.object.position;
     if (C.phase === 'close') {
       // tenderness first: the hand at the back of the neck, the foreheads nearly touching
@@ -1123,8 +1162,8 @@ export function createEmptying(G) {
       ap.x = C.ax + (bp.x + .42 - C.ax) * u * .6; ap.z = C.az + (bp.z - C.az) * u * .6;
       override(A, (P) => { const q = armAngles(0, 95, 22, 10, 70, .2, 0); P.arms[0].sh.rotation.set(q.shX, q.shY, q.shZ); P.arms[0].el.rotation.x = q.elX; P.head.rotation.x += .18; });
       B.talkT = C.t < 4 ? .4 : 0;
-      if (here && d < 70 && !C.seen0) { C.seen0 = true; TP.witness = { at: V(SPOT.x, 0, SPOT.z), fov: Math.max(22, 36 - d * .15), until: now() + 13 }; G.attend?.(V(SPOT.x, 1.1, SPOT.z), { dur: 6, strength: .55, fov: Math.max(26, 46 - d * .3), pri: 3, tag: 'canal' }); primoFig.visible = true; }
-      if (C.t > 7) { C.phase = 'act'; C.t = 0; C.from = bp.clone(); release(A); G.peril?.pose?.(A, 'gripBehind', 'gripBehind', 1); dropOut(3.2); C.dist = here ? d : 999; if (here && d < 60) { G.attend?.(V(SPOT.x - .6, .3, SPOT.z), { dur: 3.4, strength: .8, fov: Math.max(24, 40 - d * .25), pri: 3, force: true, tag: 'canal-act' }); G.peril?.shock?.(.3); } }
+      if (here && d < 70 && !C.seen0) { C.seen0 = true; TP.witness = { at: V(KS.x, 0, KS.z), fov: Math.max(22, 36 - d * .15), until: now() + 13 }; G.attend?.(V(KS.x, 1.1, KS.z), { dur: 6, strength: .55, fov: Math.max(26, 46 - d * .3), pri: 3, tag: 'canal' }); primoFig.visible = true; }
+      if (C.t > 7) { C.phase = 'act'; C.t = 0; C.from = bp.clone(); release(A); G.peril?.pose?.(A, 'gripBehind', 'gripBehind', 1); dropOut(3.2); C.dist = here ? d : 999; if (here && d < 60) { G.attend?.(V(KS.x - .6, .3, KS.z), { dur: 3.4, strength: .8, fov: Math.max(24, 40 - d * .25), pri: 3, force: true, tag: 'canal-act' }); G.peril?.shock?.(.3); } }
       return;
     }
     if (C.phase === 'act') {   // in the silence: he turns him to the water and puts him down into it
@@ -1154,10 +1193,10 @@ export function createEmptying(G) {
   function startCanal(live) {
     const pair = canalPair(); if (!pair) { RITE.canalDone = true; return; }
     const [a, b] = pair, ext = X();
-    ext.sendTo(b, 'road', SPOT.x, SPOT.z, Math.PI / 2); ext.sendTo(a, 'road', SPOT.x + 1.6, SPOT.z + .3, -Math.PI / 2);
+    ext.sendTo(b, 'road', KS.x, KS.z, Math.PI / 2); ext.sendTo(a, 'road', KS.x + 1.6, KS.z + .3, -Math.PI / 2);
     const A = ext.npcOf(a), B = ext.npcOf(b); for (const n of [A, B]) { n.hunting = true; n.posed = true; n.seated = false; n.lookAt = null; }
-    A.lookAt = V(SPOT.x, 1.55, SPOT.z); B.lookAt = V(SPOT.x + 1.6, 1.6, SPOT.z + .3);
-    RITE.canal = { a, b, phase: 'close', t: 0, ax: SPOT.x + 1.6, az: SPOT.z + .3, live };
+    A.lookAt = V(KS.x, 1.55, KS.z); B.lookAt = V(KS.x + 1.6, 1.6, KS.z + .3);
+    RITE.canal = { a, b, phase: 'close', t: 0, ax: KS.x + 1.6, az: KS.z + .3, live };
     if (!live) { RITE.canal.phase = 'act'; RITE.canal.t = 0; RITE.canal.from = B.object.position.clone(); }
   }
   function finishCanal(C, A, B, here, d) {
@@ -1166,12 +1205,12 @@ export function createEmptying(G) {
     RITE.canalSeen = seen; RITE.canalNoticed = !!C.noticed;
     const how = seen === 'all' ? `I saw it from the road. They stood very close. ${nm(C.a)} had his hand on the back of ${nm(C.b)}'s neck, and then ${nm(C.b)} was in the water. ${nm(C.a)} looked up at me.` : seen === 'some' ? `From the road, in the fog: two shapes on the bank, very close, then one. Then nothing.` : `I was not there. Somebody was on the bank of the canal, and then nobody.`;
     const text = `${nm(C.a)} and ${nm(C.b)} went down to the canal. ${nm(C.a)} came back.` + ' ' + how;
-    X().killed({ a: C.a, b: C.b, why: 'the canal', witnessed: seen !== 'none', heard: false, spot: { x: SPOT.x, z: CZ }, text, quietMark: true,
+    X().killed({ a: C.a, b: C.b, why: 'the canal', witnessed: seen !== 'none', heard: false, spot: { x: KS.x, z: CZ }, text, quietMark: true,
       placeMark: { prompt: '[ E ] THE BANK', line: `(${nm(C.b)} is face down where the bank goes into the water. The water is not deep. It never was. One of his shoes is still on the grass, set straight, as if somebody had put it there.)` } });
     BODY.implicated += seen === 'all' ? .5 : .25;
     G.journal({ id: 'canal', title: 'The canal', description: (BODY.implicated < 1 ? 'There will be an explanation. A fight, drink, an accident on the bank. ' : '') + how, kind: 'witness account', zone: 'road' });
     // the killer goes back to the house the long way, by the road, as if from an errand
-    later(3, () => { const n = X().npcOf(C.a); if (!n) return; n.posed = false; X().walkTo(C.a, [[SPOT.x + 2, SPOT.z + 4], [-10, -24], [-9.5, -6.5], [0, -6.8]], () => { const m = X().npcOf(C.a); if (m) { m.hunting = false; X().returnHome(m); } }); });
+    later(3, () => { const n = X().npcOf(C.a); if (!n) return; n.posed = false; X().walkTo(C.a, [[KS.x + 2, KS.z + 4], [-10, -24], [-9.5, -6.5], [0, -6.8]], () => { const m = X().npcOf(C.a); if (m) { m.hunting = false; X().returnHome(m); } }); });
     raise(.22); RITE.smirk = 'due';
   }
   // the next time he sits down at the table: Il Primo, from the dark end, the corner of the mouth
@@ -1856,7 +1895,7 @@ export function createEmptying(G) {
   // early only brings the next one closer. A mission that can no longer happen (too few left alive) is passed.
   const MISSIONS = [
     ['game', () => !!RITE.gameDone, 'THE KNIFE AND THE TAPE — SIT AT THE TABLE IN THE HOUSE. WAIT FOR THE RECORDER.'],
-    ['canal', () => RITE.canalDone, 'THE CANAL — BEHIND THE FARMHOUSE. GO ROUND THE HOUSE TO THE DITCH WITH THE BIG POPLAR, WEST OF THE LITTLE BRIDGE WITH THE LAMP.'],
+    ['canal', () => !!RITE.ropeFound, 'THE DITCH — BEHIND THE FARMHOUSE: THE DITCH UNDER THE BIG POPLAR. LOOK DOWN INTO THE WATER BY THE WHITE STAKE (E).'],
     ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.'],
     ['plugs', () => RITE.plugsDone, 'THE EARPLUGS — GO BACK TO THE TABLE. LISTEN TO THE ROOM.']
   ];
@@ -1868,7 +1907,8 @@ export function createEmptying(G) {
     if (H?.phase === 'carry' || H?.phase === 'drive') return 'DRIVE TO THE HOSPITAL. KEEP TO THE ROAD. HOLD E TO LOOK ACROSS.';
     if (H?.phase === 'report-due') return 'GO BACK INTO THE HOUSE. THEY ARE AT THE TABLE.';
     if (RITE.game) return RITE.game.phase === 'offer' ? 'THE KNIFE IS ON THE CLOTH. STEP UP AND LAY YOUR HAND DOWN (E), OR WALK AWAY.' : 'THE KNIFE AND THE TAPE. STAY AT THE TABLE.';
-    if (RITE.canal && !RITE.canalDone) return 'THE CANAL — BEHIND THE FARMHOUSE, BY THE BIG POPLAR AND THE WATER.';
+    if (RITE.canal && !RITE.canalDone) return 'ALONG THE BANK, BY THE WILLOWS: TWO OF THEM HAVE COME DOWN TO THE WATER.';
+    if (RITE.ropeFound && !RITE.canalDone) return 'STAY BY THE DITCH. SOMEBODY IS COMING DOWN FROM THE HOUSE.';
     if (RITE.canalTold === 'asking') return 'THEY ARE ASKING WHAT YOU SAW AT THE CANAL. ANSWER THEM.';
     if (RITE.plugs) return 'AT THE TABLE. LISTEN TO THE ROOM.';
     const O = RITE.pills?.offer; if (O?.phase === 'wait') return `${N(O.k)} IS WAITING FOR YOU BY THE WALL IN THE YARD.`;
@@ -1877,7 +1917,7 @@ export function createEmptying(G) {
   function hasten() {
     const nx = pending()[0]; if (!nx) return;
     if (nx.id === 'game' && armedAt !== null) armedAt = Math.min(armedAt, now() + 8);
-    if (nx.id === 'canal' && RITE.gameDoneAt != null) RITE.gameDoneAt = Math.min(RITE.gameDoneAt, now() - 150);
+    
     if (nx.id === 'hospital' && RITE.canalAt != null) RITE.canalAt = Math.min(RITE.canalAt, now() - 40);
     if (nx.id === 'plugs' && RITE.hospitalAt != null) RITE.hospitalAt = Math.min(RITE.hospitalAt, now() - 50);
   }
