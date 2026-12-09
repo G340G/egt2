@@ -44,6 +44,18 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 54 — the rope in the ditch
+
+- **The canal objective is now a clue you find.** After the knife game, the objective reads: *go round behind the farmhouse to the big poplar by the water; a rope is tied to the stake on the bank; look down into the water by the white stake (E).*
+  - Under the poplar a chestnut stake with a white-painted top is driven into the bank. A hemp rope tied to it runs down the bank into the water.
+  - Stand on the bank and look down into the ditch to get **[ E ] LOOK INTO THE WATER**. Tobia reaches in to the elbow and lifts the other end out of the duckweed: a running loop the size of a neck, pulled tight and cut, with grey hair in the knot.
+  - The rope goes into the journal as evidence, and the objective is complete.
+  - Before the knife game, looking at it gives only a line. The clue can't be taken early.
+- **The canal scene follows the rope.** A few seconds later two people come down from the house to the water about 18 m further west, between the willows, in plain sight from the poplar. While it plays, the panel says where to look.
+  - If Tobia walks away first, it happens without him after 45 s, so the story never stalls.
+  - The scene no longer starts by itself just because you are on the road.
+- The objective panel no longer says "go" twice (for example "GO TO THE FARMHOUSE. GO BACK TO THE HOUSE.").
+
 ## Version 53 — the canal behind the farmhouse; a torch that points forward
 
 - **The canal has moved behind the farmhouse**, about 15 m past the back wall and away from the lane. From the front door it's a short walk round the house. It's a sunken drainage ditch (*scolo di bonifica*), built to the proportions of real ones in the Po plain:
