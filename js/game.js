@@ -3045,6 +3045,8 @@ function footstepSurfaceForZone(name) {
   return 'stone';
 }
 let bobPhase = 0, bobAmount = 0, sprintBlend = 0, strafeRoll = 0;
+// v53: ground that is not flat (the canal behind the farmhouse): its height under the eye and the water depth
+const GROUND = { at: null, ys: 0, depth: 0 };
 function updatePlayer(dt) {
   if (!playerInputEnabled()) { velocity.multiplyScalar(Math.max(0, 1 - dt * 8)); bobAmount *= Math.max(0, 1 - dt * 6); return; }
   applyLook(dt);
@@ -3052,7 +3054,8 @@ function updatePlayer(dt) {
   if (WARD.inside && storyRef.wardrobe) { const W = storyRef.wardrobe, fw = ((keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : 0) - ((keys.has('KeyS') || keys.has('ArrowDown')) ? 1 : 0);
     WARD.lean = THREE.MathUtils.clamp(WARD.lean + fw * dt * .35, 0, W.closed() ? .09 : .14); const e = W.eye(), o = W.out(); playerAnchor.position.set(e.x + o.x * WARD.lean, 0, e.z + o.z * WARD.lean);
     velocity.set(0, 0, 0); bobAmount = 0; camera.position.y = 1.6 + Math.sin(elapsed * 1.1) * .004; camera.rotation.z *= .9; return; }
-  const sprinting=(keys.has('ShiftLeft') || keys.has('ShiftRight')) && PERIL.limp < .4; const speed = (sprinting ? 5.4 : 3.2) * PERIL.speedMul; if(sprinting&&wishVec.lengthSq()>.1)fear=Math.min(1,fear+dt*.012);
+  const sprinting=(keys.has('ShiftLeft') || keys.has('ShiftRight')) && PERIL.limp < .4; const gnd = currentZone === 'road' && GROUND.at ? GROUND.at(currentPosition().x, currentPosition().z) : null; GROUND.depth = gnd?.depth || 0;
+  const speed = (sprinting ? 5.4 : 3.2) * PERIL.speedMul * (1 - .55 * Math.min(1, GROUND.depth / .5));   // wading is slow if(sprinting&&wishVec.lengthSq()>.1)fear=Math.min(1,fear+dt*.012);
   const f = hiddenBreath ? 0 : ((keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : 0) - ((keys.has('KeyS') || keys.has('ArrowDown')) ? 1 : 0);
   const s = hiddenBreath ? 0 : ((keys.has('KeyD') || keys.has('ArrowRight')) ? 1 : 0) - ((keys.has('KeyA') || keys.has('ArrowLeft')) ? 1 : 0);
   controls.getDirection(forward); forward.y = 0; forward.normalize();
@@ -3077,12 +3080,13 @@ function updatePlayer(dt) {
     const before = Math.floor(bobPhase / Math.PI);
     bobPhase += moved / stride * Math.PI;
     const after = Math.floor(bobPhase / Math.PI);
-    if (after !== before && audio?.ready) audio.footstep(footstepSurface(), sprinting, footstepSide++);
+    if (after !== before && audio?.ready && GROUND.depth < .04) audio.footstep(footstepSurface(), sprinting, footstepSide++);   // in the water the splash is the step
   }
   sprintBlend += ((sprinting && planar > 3.6 ? 1 : 0) - sprintBlend) * (1 - Math.exp(-dt * 5));
   const side = rightVec.dot(velocity) / 5.4; strafeRoll += (-side * .018 - strafeRoll) * (1 - Math.exp(-dt * 6));
   const idle = Math.sin(elapsed * 1.3) * .006 * (1 - bobAmount);
-  camera.position.y = 1.63 - Math.abs(Math.sin(bobPhase)) * .045 * bobAmount + .02 * bobAmount + idle;
+  GROUND.ys += ((gnd?.h || 0) - GROUND.ys) * Math.min(1, dt * 9);
+  camera.position.y = 1.63 + GROUND.ys - Math.abs(Math.sin(bobPhase)) * .045 * bobAmount + .02 * bobAmount + idle;
   camera.rotation.z += (strafeRoll + Math.sin(bobPhase) * .004 * bobAmount - camera.rotation.z) * Math.min(1, dt * 10);
 }
 // Footstep surface by place: asphalt and gravel on the road, boards on the boardwalk, grass elsewhere.
@@ -8746,7 +8750,7 @@ emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society:
   canAct: () => playerInputEnabled(), running: () => gameStarted && !gameEnded, introDone: () => !!society?.S?.introDone, block: (v) => { emptyBlock = !!v; if (v) keys.clear(); },
   subjective: () => (!!storyScene && storyScene.type !== 'hold') || !!docOpen || listeningPending || !!bench || !!PERIL.reflex || !!cultFateActive || gameEnded,
   bleeding: () => (blood.bleedT || 0) > 0, talkTarget: () => dialogueOpen ? dialogueNpc : (ES.open && ES.target?.type === 'npc' ? ES.target : null),
-  camKids: () => ({ torch: flashlight, fill: fillFlash, hide: [playerRig, directorOccluder] }), torchOn: () => flashlightOn, wardInside: () => WARD.inside, audio: () => audio, attend, line: storyLine, clearLines, toast: showToast, passNote: (id, o) => { passNote(id, o); openDocument(id); },
+  camKids: () => ({ torch: flashlight, fill: fillFlash, hide: [playerRig, directorOccluder] }), torchOn: () => flashlightOn, wardInside: () => WARD.inside, setGround: (f) => { GROUND.at = f; }, audio: () => audio, attend, line: storyLine, clearLines, toast: showToast, passNote: (id, o) => { passNote(id, o); openDocument(id); },
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); },
   skull: { state: skullState, place: placeSkull }, peril: { shake, shock, splat: bloodSplat, pose: setAttackPose },
   // v42: the hospital journey and the earplugs
