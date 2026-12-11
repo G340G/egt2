@@ -1243,11 +1243,15 @@ export function createEmptying(G) {
     const here = G.zoneName() === 'road', p = anchor.position;
     if (D.phase === 'wait') {
       // a few seconds after the paper, once he has read it
-      if (now() - RITE.ropeAt > 10 && G.canAct() && !X()?.busy()) ditchStart();
+      // v58: only what really stops it: the paper still open, or a strike happening. The rest of the house being busy
+      // (a session at the table, a gathering, somebody's plot) must not hold it up: in play it never ends
+      const since = now() - RITE.ropeAt, rq = soc()?._req?.scene;
+      if (since > 10 && rq !== 'strike' && rq !== 'dead' && (G.canAct() || since > 30) && !G.docOpen?.()) ditchStart();
       return;
     }
     const ns = (D.who || []).map(k => X().npcOf(k)), alive = D.who.filter(k => X().alive(k) && X().npcOf(k));
     if (!alive.length) { ditchEnd('nobody'); return; }
+    if (D.phase === 'come' || D.phase === 'ask' || D.phase === 'attack') D.who.forEach((k, i) => { const n = ns[i]; if (n && (!n.object.visible || n.object.parent !== G.zoneGroup?.('road') && G.zoneGroup)) { X().sendTo(k, 'road', n.object.position.x, n.object.position.z, n.object.rotation.y); n.hunting = true; n.posed = true; } });
     if (D.phase === 'come') {
       // they come to him, wherever he is on this side of the house; if he has gone back in, they wait at the stake
       const tx = here ? p.x : SPOT.x + .6, tz = here ? Math.max(p.z + 1.8, CZ + TOPH + .6) : CZ + TOPH + 1;
@@ -1255,8 +1259,9 @@ export function createEmptying(G) {
       D.who.forEach((k, i) => { const n = ns[i]; if (!n) return; const side = i ? 1.3 : -.4;
         const d = stepN(n, tx + side, tz + i * .5, 1.7, dt); n.lookAt = here ? tobiaHead() : null;
         if (d < .3 || Math.hypot(n.object.position.x - p.x, n.object.position.z - p.z) < 2.6) { n.walking = false; faceTo(n, p.x, p.z, dt); near++; } });
-      if (here && near && Math.hypot(ns[0].object.position.x - p.x, ns[0].object.position.z - p.z) < 3.4 && G.canAct() && !soc()?.S?.ui) ditchAsk(D, ns);
-      else if (here && D.t > 70 && G.canAct()) ditchAsk(D, ns);
+      const free = (G.canAct() && !soc()?.S?.ui) || D.t > 60;   // v58: never wait on the rest of the house forever
+      if (here && near && Math.hypot(ns[0].object.position.x - p.x, ns[0].object.position.z - p.z) < 3.4 && free && !G.docOpen?.()) ditchAsk(D, ns);
+      else if (here && D.t > 70 && !G.docOpen?.()) { ns.forEach((n, i) => { if (n) { n.object.position.set(p.x + (i ? 1.6 : -.6), 0, Math.max(p.z + 2.2, CZ + TOPH + .8)); n.object.position.y = groundAt(n.object.position.x, n.object.position.z).h; } }); ditchAsk(D, ns); }
       return;
     }
     if (D.phase === 'ask') {

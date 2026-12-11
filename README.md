@@ -44,6 +44,14 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 58 — the ditch no longer stalls after the poem
+
+- **Fixed: after reading Aurelio's paper, nothing happened and the objective stayed on "read what was tied to the rope".** The two from the house waited until the rest of the house was idle: no session at the table, no gathering, nobody's plot under way. In real play that almost never happens, so they never came. The tests had those systems switched off, so they passed.
+  - Now they come about ten seconds after the rope comes up, as soon as the paper is closed. Only an attack in progress holds them back, and after 30 s nothing does.
+  - If something elsewhere pulls them back to the house while they walk, they are put back on the road.
+  - The question at the bank opens even if some other prompt is pending, after a minute at most.
+  - Tested with the house's social life running, and with the house forced to stay permanently busy. Both reach the question and hand over to the hospital.
+
 ## Version 57 — the ditch out of the frame
 
 - **The ditch is out of the farmhouse's frame.** It has moved about 18 m further south and 32 m further west, so it lies across the field to the south-west, about 60 m from the porch. It is no longer directly behind the house.
