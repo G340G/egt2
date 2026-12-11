@@ -226,7 +226,8 @@ export function buildProvinciale({ newZone, enterZone }) {
   // ---- one lorry coming the other way, in its own lane, lights first ---------------------------------
   const truck = new THREE.Group(); G.add(truck); truck.visible = false;
   { box(truck, 2.4, 2.8, 6.5, std({ color: 0x3a3e40 }), 0, 1.9, 0); box(truck, 2.3, 1.6, 1.8, std({ color: 0x6a1c18 }), 0, 1.4, -4); for (const x of [-.8, .8]) { const l = new THREE.Mesh(new THREE.CircleGeometry(.16, 12), new THREE.MeshBasicMaterial({ color: 0xfff4d0 })); l.position.set(x, 1.0, -4.92); l.rotation.y = Math.PI; truck.add(l); } const glare = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.4), new THREE.MeshBasicMaterial({ map: fogTexG(), color: 0xfff2d0, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); glare.position.set(0, 1.0, -5.1); glare.rotation.y = Math.PI; truck.add(glare); }
-  const T = { s: 0, on: false, v: 15, next: [520, 1380] };
+  const T = { s: 0, on: false, v: 15, next: [] };   // v55: no traffic for now (the lorries at 520 m and 1380 m are switched off while the drive is tuned)
+  const TRAFFIC = [520, 1380];
 
   function locate(x, zz, hint = 0) {
     let best = hint, bd = 1e9; const lo = Math.max(0, Math.floor(hint) - 40), hi = Math.min(L - 1, Math.floor(hint) + 40);

@@ -14,6 +14,7 @@ import { buildWardrobe } from './wardrobe.js';
 import { createSociety } from './society.js';
 import { createEmptying } from './emptying.js';
 import { buildProvinciale } from './drive.js';
+import * as TREES from './trees.js';
 let PROV = null;
 import { beefSide, bloodTexture, spaceFrame, shutterTexture, fleshMats, ghostTexture, boneTexture, paintMat, stainCloth, paintDrop, paintPool } from './flesh.js';
 
@@ -965,27 +966,28 @@ function inChurchSightline(x, z) {
   const wid = Math.asin(Math.min(1, 3.2 / Math.max(d, 3.2)));
   return ang > Math.min(...corners) - wid && ang < Math.max(...corners) + wid;
 }
+// v55: the trees of the field edges and hedgerows of the plain, after what they are (js/trees.js): farnia (Quercus
+// robur) with a low, broad, crooked crown; field maple, small and round; and black poplars, upright, with burrs.
+// Each crown is a few dark masses and leaf cards cut out against the fog, never a ball.
 function addTree(group, x, z, h = 8, seed = 1) {
   const root = new THREE.Group(); root.position.set(x, 0, z); group.add(root);
   root.userData.tree = true;
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.13, .38, h * .67, 9), M.darkWood);
-  trunk.position.y = h * .335; trunk.castShadow = true; root.add(trunk);
-  const crown=new THREE.Group(); crown.position.y=h*.43; root.add(crown);
-  const sway=[];
-  for(let i=0;i<5;i++){
-    const a=i*2.399+seed*.17, len=h*(.18+(i%3)*.035);
-    const base=[Math.cos(a)*.08,0,Math.sin(a)*.08];
-    const tip=[Math.cos(a)*len*.65,h*(.18+(i%2)*.06),Math.sin(a)*len*.65];
-    const limb=branchBetween(crown,base,tip,.09+(i%3)*.018,M.darkWood); sway.push(limb);
-    const leafGroup=new THREE.Group();leafGroup.position.set(...tip);crown.add(leafGroup);
-    for(let j=0;j<3;j++){
-      const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(.55+(j%2)*.16,0),TREE_MATERIALS[(i+j)%TREE_MATERIALS.length]);
-      leaf.position.set((Math.random()-.5)*1.25,(Math.random()-.5)*.75,(Math.random()-.5)*1.25);
-      leaf.scale.set(.9,1.25,.8);leaf.castShadow=false;leafGroup.add(leaf);
-    }
-    sway.push(leafGroup);
+  const rand = TREES.rng(seed * 7 + 3), kind = ['oak', 'maple', 'oak', 'poplar', 'maple'][Math.floor(rand() * 5)];
+  const bk = TREES.barkMat(kind === 'poplar' ? 'nigra' : kind, [1, 3]), leafK = kind;
+  const th = h * (kind === 'oak' ? .4 : kind === 'poplar' ? .55 : .45);
+  const trunk = new THREE.Mesh(TREES.trunkGeo(th, h * .02 + .06, h * .04 + .12, 6, .08, 5), bk); trunk.position.y = th / 2; trunk.castShadow = true; trunk.rotation.z = (rand() - .5) * .08; root.add(trunk);
+  const crown = new THREE.Group(); crown.position.y = th * .92; root.add(crown);
+  const sway = [], n = kind === 'oak' ? 6 : 5;
+  const spread = kind === 'oak' ? .62 : kind === 'poplar' ? .3 : .45, rise = kind === 'oak' ? .5 : kind === 'poplar' ? .9 : .65;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.399 + rand() * .6, len = h * (.32 + rand() * .12), tip = [Math.cos(a) * len * spread, len * rise, Math.sin(a) * len * spread];
+    const lg = new THREE.Group(); crown.add(lg);
+    TREES.limb(lg, [0, -.2, 0], tip, h * .016 + .05, .025, bk, kind === 'oak' ? .35 : .08);
+    const c = TREES.clump(leafK, h * (.15 + rand() * .05) * (kind === 'poplar' ? .85 : 1), rand, { sy: kind === 'poplar' ? 1.3 : .85, cards: 22 }); c.position.set(tip[0], tip[1] + .2, tip[2]); lg.add(c);
+    sway.push(lg);
   }
-  root.userData.windPhase=seed*.73;root.userData.swayParts=sway;windTrees.push(root);
+  const top = TREES.clump(leafK, h * .17, rand, { sy: kind === 'poplar' ? 1.5 : .8, cards: 20 }); top.position.y = h * (kind === 'poplar' ? .5 : .32); crown.add(top); sway.push(top);
+  root.userData.windPhase = seed * .73; root.userData.swayParts = sway; windTrees.push(root);
   return root;
 }
 function addCropRows(group, cx, cz, rows, length, spacing, kind='maize', seed=1) {
@@ -2595,12 +2597,13 @@ const HANDS = {
   pino: { font: '"Reenie Beanie",cursive', size: 38, color: '#4a3020', rot: -5 }, gabri: { font: '"Reenie Beanie",cursive', size: 28, color: '#3a3a8a', rot: 6 },
   marta: { font: '"IM Fell English",serif', size: 22, color: '#2b2b2b', rot: -1, caps: true }, walter: { font: '"IBM Plex Mono",monospace', size: 16, color: '#1a1a1a', rot: 0 },
   franco: { font: '"Pirata One",serif', size: 30, color: '#3a1810', rot: 2 }, dario: { font: '"IM Fell English",serif', size: 28, color: '#5a1410', rot: -3, italic: true },
-  ottavio: { font: '"IM Fell English",serif', size: 24, color: '#333', rot: 1 }, unknown: { font: '"IBM Plex Mono",monospace', size: 18, color: '#3a1810', rot: 3, caps: true }
+  ottavio: { font: '"IM Fell English",serif', size: 24, color: '#333', rot: 1 }, unknown: { font: '"IBM Plex Mono",monospace', size: 18, color: '#3a1810', rot: 3, caps: true },
+  aurelio: { font: '"IM Fell English",serif', size: 25, color: '#41454f', rot: -1.5, italic: true }   // v55: a priest's fountain pen, the ink gone grey-blue in the wet
 };
-function passNote(id, { hand = 'unknown', lines = [], sign = '' } = {}) {
+function passNote(id, { hand = 'unknown', lines = [], sign = '', worn = false } = {}) {
   const H = HANDS[hand] || HANDS.unknown, esc = (t) => String(t).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
   const body = lines.map(l => `<div class="nt-l">${esc(H.caps ? l.toUpperCase() : l)}</div>`).join('') + (sign ? `<div class="nt-s">${esc(sign)}</div>` : '');
-  DOCS[id] = { cls: 'note', html: `<div class="nt-folds"></div><div class="nt-ink" style="font-family:${H.font.replace(/"/g, "'")};font-size:${H.size}px;color:${H.color};transform:rotate(${H.rot}deg);font-style:${H.italic ? 'italic' : 'normal'}">${body}</div>` };
+  DOCS[id] = { cls: worn ? 'note worn' : 'note', html: `<div class="nt-folds"></div>${worn ? '<div class="nt-wet"></div>' : ''}<div class="nt-ink" style="font-family:${H.font.replace(/"/g, "'")};font-size:${H.size}px;color:${H.color};transform:rotate(${H.rot}deg);font-style:${H.italic ? 'italic' : 'normal'}">${body}</div>` };
   return id;
 }
 function openDocument(id) {
@@ -2645,6 +2648,9 @@ function openDocument(id) {
 #doc-reader .dk-photo-back{width:46%;min-width:260px;padding:5% 4%;background:linear-gradient(#e9e2cf,#d9ceb2);color:#2a3550;position:relative;box-shadow:0 6px 20px #000}
 #doc-reader .note{max-width:380px;min-height:220px;padding:9% 10%;background:linear-gradient(170deg,#ece3cc,#dccfae 60%,#cdbd98);clip-path:polygon(0 2%,8% 0,30% 3%,55% 0,80% 2%,100% 0,98% 30%,100% 62%,97% 100%,70% 97%,40% 100%,12% 97%,0 100%,2% 60%);transform-origin:50% 0;animation:ntUnfold 1.1s cubic-bezier(.2,.7,.2,1)}
 #doc-reader .note .nt-folds{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 32%,rgba(0,0,0,.12) 33%,rgba(255,255,255,.25) 34%,transparent 36%,transparent 65%,rgba(0,0,0,.12) 66%,rgba(255,255,255,.22) 67%,transparent 69%),linear-gradient(90deg,transparent 49%,rgba(0,0,0,.08) 50%,transparent 51%)}
+#doc-reader .note.worn{background:radial-gradient(ellipse at 78% 88%,rgba(90,70,40,.32),transparent 38%),radial-gradient(ellipse at 12% 18%,rgba(70,60,40,.22),transparent 30%),linear-gradient(175deg,#ddd3b8,#c9b88f 55%,#b8a57c);clip-path:polygon(0 4%,6% 0,22% 2%,31% 0,48% 3%,63% 0,86% 3%,100% 1%,97% 22%,100% 41%,96% 63%,99% 84%,94% 100%,77% 96%,58% 100%,36% 97%,19% 100%,3% 96%,1% 74%,4% 52%,0 30%)}
+#doc-reader .note .nt-wet{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 22% at 40% 100%,rgba(60,50,30,.35),transparent 70%),radial-gradient(ellipse 30% 18% at 85% 30%,rgba(80,60,30,.18),transparent 70%),repeating-linear-gradient(95deg,transparent 0 9px,rgba(0,0,0,.025) 9px 10px)}
+#doc-reader .note.worn .nt-ink{filter:blur(.35px);opacity:.82}
 #doc-reader .note .nt-l{line-height:1.15;margin:.15em 0}#doc-reader .note .nt-s{margin-top:.7em;text-align:right;opacity:.85}
 @keyframes ntUnfold{0%{transform:perspective(900px) rotateX(-88deg) scale(.6);opacity:0}45%{transform:perspective(900px) rotateX(-30deg) scale(.85);opacity:1}100%{transform:perspective(900px) rotateX(0) rotate(-.6deg) scale(1)}}
 #doc-reader .dk-hint{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);font:500 11px "IBM Plex Mono",monospace;letter-spacing:.3em;color:rgba(230,220,200,.55)}`;
@@ -8752,7 +8758,7 @@ emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society:
   bleeding: () => (blood.bleedT || 0) > 0, talkTarget: () => dialogueOpen ? dialogueNpc : (ES.open && ES.target?.type === 'npc' ? ES.target : null),
   camKids: () => ({ torch: flashlight, fill: fillFlash, hide: [playerRig, directorOccluder] }), torchOn: () => flashlightOn, wardInside: () => WARD.inside, setGround: (f) => { GROUND.at = f; }, audio: () => audio, attend, line: storyLine, clearLines, toast: showToast, passNote: (id, o) => { passNote(id, o); openDocument(id); },
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); },
-  skull: { state: skullState, place: placeSkull }, peril: { shake, shock, splat: bloodSplat, pose: setAttackPose },
+  skull: { state: skullState, place: placeSkull }, peril: { shake, shock, splat: bloodSplat, pose: setAttackPose, wield, unwield },
   // v42: the hospital journey and the earplugs
   newZone, enterZone: (n, sp) => enterZone(n, sp), setEarplugs, flags: () => storyFlags, car: () => storyRef.tobiaCar, carEntry: () => updateCarEntry(), keys: () => keys, resetLook,
   story: (o) => { cancelHold(); storyScene = o; setCinema(true); }, endStory: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); },
