@@ -278,7 +278,7 @@ export function createViolence(C) {
       if (k === 'wrench') { G.peril.pose(n, 'wrenchBack', 'wrenchThrough', 1); G.peril.impact('body'); }
       if (k === 'grip') G.peril.shake(.5);
       G.peril.shake(1.2);
-      setTimeout(() => { const kind = k === 'knife' ? 'butcher' : k === 'wrench' ? 'wrench' : k === 'blast' ? 'collapse' : (C.TOOL[sc.k]?.[0] || 'hands'); V.scene = null; R.scene = null; G.endScene(); n.armPose = null; C.kill(sc.k, kind); if (!S.ending) recovered(sc); }, 420);
+      setTimeout(() => { const kind = R.motives[sc.k]?.ditch ? (k === 'knife' ? 'ditch' : 'ditchHands') : k === 'knife' ? 'butcher' : k === 'wrench' ? 'wrench' : k === 'blast' ? 'collapse' : (C.TOOL[sc.k]?.[0] || 'hands'); V.scene = null; R.scene = null; G.endScene(); n.armPose = null; C.kill(sc.k, kind); if (!S.ending) recovered(sc); }, 420);
     }
   }
   function react(sc) {
@@ -324,9 +324,9 @@ export function createViolence(C) {
     affect(k, { g: after === 'humiliated' ? 1.6 : after === 'resentful' ? 1 : .3, f: after === 'afraid' ? 1.2 : .4 }, `${nm(k)} came at you with ${WEAPON[kind] || 'something'} ${PLACE_OF[inc.zone] || ''}, and you are still alive.`);
     note(k, `${nm(k)} came at you with ${WEAPON[kind] || 'something'} ${PLACE_OF[inc.zone] || ''}. You ${how === 'hurt' ? 'were hurt, and lived' : 'got out of the way'}.`);
     S.truths.push(`${nm(k)} tried to kill you with ${WEAPON[kind]}. You lived.`);
-    G.journal({ id: 'attack-' + inc.id, title: { knife: 'The board', thrust: 'From behind', wrench: 'The wrench', grip: 'Hands from behind', cup: 'The cup', pit: 'The yard', van: 'The headlights', blast: 'The lead' }[kind] || 'It happened', description: afterLine(k, kind, how, act), kind: 'what happened', zone: inc.zone });
+    G.journal({ id: 'attack-' + inc.id, title: m?.title || { knife: 'The board', thrust: 'From behind', wrench: 'The wrench', grip: 'Hands from behind', cup: 'The cup', pit: 'The yard', van: 'The headlights', blast: 'The lead' }[kind] || 'It happened', description: m?.afterText?.(how, act) || afterLine(k, kind, how, act), kind: 'what happened', zone: inc.zone });
     // the attacker's first moments afterwards: ordinary again too quickly
-    if (n && C.sameZone(n)) later(1.2, () => G.line(firstAfter(k, kind, how, act, after)));
+    if (n && C.sameZone(n)) later(1.2, () => G.line(m?.firstAfter?.(how, after) || firstAfter(k, kind, how, act, after)));   // v55: a motive can carry its own words (the ditch)
     // then they walk away, the way people leave a room: Franco back to the board, a stalker out of
     // sight (to come back later), Pino to his van. Nobody is put back in their chair by magic.
     later(2.5 + Math.random() * 1.5, () => {

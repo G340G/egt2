@@ -44,6 +44,29 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 55 — Aurelio's paper, the ones who come down, the trees of the plain
+
+- **No traffic for now on the hospital drive.** The two lorries on the provinciale are switched off while the drive is being tuned, so the ride can be tested. To switch them back on, set `next: TRAFFIC.slice()` in `js/drive.js`.
+- **A paper on the rope.** Tied to the rope in the ditch with cotton thread, just above the water, is a square of paper folded inside a cigarette cellophane. It is pale enough to catch the torch.
+  - When Tobia lifts the loop out, the grey hair in the knot is Aurelio's. The rope is the one Aurelio might have used on himself.
+  - The paper opens in Aurelio's hand: an old fountain pen, the ink gone grey-blue, on a worn, water-stained sheet:
+    > I sunk / As I levitate / Thanks to the friend / Stone I reconcile: / The milk of mine, water sundered!
+  - The rope and the paper both go into the journal.
+- **They come down to see what he is doing.** About ten seconds after the rope comes up, once the paper is closed, a door opens at the back of the house. Two of them (Dario and Walter, or whoever is still alive) come down through the wet grass. They come in at the corner Tobia has his back to and walk to him, even into the water.
+  - At the top of the bank they ask what he is doing with the rope. There are four answers and 16 seconds:
+    - *"It's nothing. A rope. I'll put it back where it was."* They watch him put it back, then walk up to the house.
+    - *"'The milk of mine, water sundered.' He went in by himself."* Aurelio's words said back to them. They take the rope from him as if it were holy, and trust him a little more.
+    - *"Somebody held him under. There's hair in the knot."* or *"I'm taking this to the carabinieri."* **They come at him.** The first comes with the knife from the kitchen (A / D to get out of the way, E for the wrist). Then the second comes with both hands, to put his head under where the rope was (S to drive back, E for the fingers). Either can kill him. The death has its own ending, *The Ditch*.
+    - Saying nothing lets them take it out of his hand. Walking away with it counts as a wrong answer.
+  - Tobia can run (Shift). They are faster than his walk and slower than his run. If he gets 26 m away, or leaves the road, they stop at the top of the bank. They don't need to chase him: they know where he sleeps.
+  - **The ditch objective ends here, and the hospital follows.** The old drowning on the bank further west no longer happens.
+- **The trees, rebuilt (`js/trees.js`).** No crown is a ball any more. Each is a few dark masses, with leaf cards cut out against the fog around them so the outline is ragged. Leaf and bark are drawn per species, and it is late October, so some leaves have turned.
+  - **The black poplar** (*Populus nigra*) under which the rope is tied is old and about 24 m tall. Its crown is broad and broken, made of several heads on heavy limbs that go out and then sweep up, with dead twigs at the top. Its bark is dark grey-brown and deeply fissured, with the burrs and bosses (and epicormic sprouts) that only the native tree has. Sources: EUFORGEN identification sheet; Trees and Shrubs Online; Woodland Trust; Emilia-Romagna *Populus nigra* sheet (v53).
+  - **The cipressini** (*P. nigra* 'Italica') are columns, with their branches upright from low down.
+  - **The pioppeto** is hybrid poplar (*P. × canadensis*, clone I-214, the clone Po-valley pruning practice is calibrated on). The boles are pruned clear to about 6 m and carry pruning scars. The bark is pale and smooth, with dark diamond lenticels, and fissured only at the foot. The crowns are narrow and open. Sources: Regione Piemonte poplar presentation; CNR study at Masi (Padua), with branch insertion around 5.6 m.
+  - **The willows** are *Salix alba*, kept *a capitozza* (pollarded) along the scolo: a short bole, a knuckled head from generations of cutting, a fan of straight rods, and the narrow grey-green leaves with silky white undersides. The bark is grey-olive with deep, long, interlacing fissures, and one head has gone hollow. Pollarded willow and white poplar rows along ditches are the traditional hedgerow of the plain, and their cavities shelter bats. A tall, uncut white willow leans over the water further west. Sources: Regione Piemonte hedgerow guides; Emilia-Romagna *Salix alba* sheet (23–30 m); Parco Foreste Casentinesi; University of Pavia study on *Salix alba* woods.
+  - **The trees of the fields and the forest** (the generic tree everywhere else) are now farnia (*Quercus robur*, low and broad, with crooked limbs), field maple (small and round), and black poplar, each with its own leaf and bark.
+
 ## Version 54 — the rope in the ditch
 
 - **The canal objective is now a clue you find.** After the knife game, the objective reads: *go round behind the farmhouse to the big poplar by the water; a rope is tied to the stake on the bank; look down into the water by the white stake (E).*

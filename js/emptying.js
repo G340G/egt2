@@ -11,6 +11,7 @@ import { poseHand } from './anatomy.js';
 import { bloodTexture, paintDrop, fleshMats } from './flesh.js';
 import { ROAD, headBeams } from './drive.js';
 import { pillMesh, amberVial, scatter as scatterPills } from './pills.js';
+import * as TREES from './trees.js';
 
 export function createEmptying(G) {
   const THREE = G.THREE, cam = G.camera, anchor = G.anchor;
@@ -330,6 +331,7 @@ export function createEmptying(G) {
     const sx = H.x - C.x, sz = H.z - C.z, L2 = sx * sx + sz * sz, Ln = Math.sqrt(L2); if (Ln < .3) return;
     const keep = new Set([talkTarget(), TP.speaker].filter(Boolean));
     if (RITE.canal) { const A = X()?.npcOf(RITE.canal.a), B = X()?.npcOf(RITE.canal.b); if (mode === 'witness') { keep.add(A); keep.add(B); } }
+    if (RITE.ditch?.who && RITE.ditch.phase !== 'done') for (const k of RITE.ditch.who) keep.add(X()?.npcOf(k));
     const tr = performance.now(), dt = Math.min(.1, (tr - (occlusion.last || tr)) / 1000); occlusion.last = tr;   // real time: a fade is for the eye
     for (const n of Z.interactables) {
       if (n.type !== 'npc' || !n.object?.visible || keep.has(n)) { if (occ.has(n)) occ.get(n).k = 1; continue; }
@@ -1006,33 +1008,22 @@ export function createEmptying(G) {
       const r = new THREE.Mesh(new THREE.PlaneGeometry(.9, 6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
       r.rotation.x = -Math.PI / 2; r.rotation.z = -Math.PI / 2; r.position.set(lx - 3.4, WY + .006, CZ + .3); r.renderOrder = 2; poplars.add(r); }
     const bark = new THREE.MeshStandardMaterial({ color: 0x3e3a33, roughness: 1 }), barkPale = new THREE.MeshStandardMaterial({ color: 0x6d6a5f, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x2c3528, roughness: 1 }), leafPale = new THREE.MeshStandardMaterial({ color: 0x3d4536, roughness: 1 });
-    // the black poplar: a thick fluted bole with burrs, leaning a little toward the water, heavy low limbs, a ragged crown
-    const big = new THREE.Group(); big.position.set(SPOT.x - 3.4, 0, CZ + TOPH + 2.4); big.rotation.z = .05; big.rotation.x = -.04; poplars.add(big);
-    const trunkG = new THREE.CylinderGeometry(.5, .72, 10, 14, 6); { const P = trunkG.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 7) * .06 + Math.sin(a * 3 + P.getY(i) * .7) * .05; P.setX(i, x * k); P.setZ(i, z * k); } trunkG.computeVertexNormals(); }
-    const trunk = new THREE.Mesh(trunkG, bark); trunk.position.y = 5; trunk.castShadow = true; big.add(trunk);
-    const flare = new THREE.Mesh(new THREE.CylinderGeometry(.72, 1.05, .8, 14), bark); flare.position.y = .3; big.add(flare);
-    for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.2 + Math.random() * .15, 7, 5), bark); const a = Math.random() * 6.28; b.position.set(Math.cos(a) * .6, 1.5 + Math.random() * 6, Math.sin(a) * .6); b.scale.set(1, .7, 1); big.add(b); }   // the burrs
-    [[1, 9.5, .2, .8, 7], [-1, 10, -.2, .7, 7.5], [.3, 10.8, 1, .5, 6.5], [-.4, 11.2, -1, .55, 6], [.9, 7.5, -.7, 1.05, 6]].forEach(([dx, y, dz, tilt, L]) => {
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(.11, .3, L, 7), bark); const a = Math.atan2(dz, dx); l.position.set(Math.cos(a) * Math.sin(tilt) * L / 2, y + Math.cos(tilt) * L / 2, Math.sin(a) * Math.sin(tilt) * L / 2); l.rotation.set(0, -a, 0); l.rotateZ(-tilt); big.add(l); });
-    for (let i = 0; i < 22; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1.8 + Math.random() * 1.8, 0), i % 3 ? leaf : leafPale); const a = Math.random() * 6.28, r = 1 + Math.random() * 4.2; c.position.set(Math.cos(a) * r, 12.5 + Math.random() * 10 - r * .4, Math.sin(a) * r * .85); c.scale.set(1, 1.15, 1); c.rotation.set(Math.random(), Math.random(), Math.random()); big.add(c); }
-    Z.solids.push({ minX: big.position.x - .85, maxX: big.position.x + .85, minZ: big.position.z - .85, maxZ: big.position.z + .85 });
-    // the cipressini along the far bank
+    // v55: the trees rebuilt from what they are (js/trees.js; sources in the README)
+    // the black poplar: old, broad, burred, a crown of several heads on heavy limbs, leaning a little toward the water
+    const big = TREES.blackPoplar(7, { h: 24, lean: .05 }); big.position.set(SPOT.x - 3.4, 0, CZ + TOPH + 2.4); big.rotation.x = -.04; poplars.add(big);
+    Z.solids.push({ minX: big.position.x - .95, maxX: big.position.x + .95, minZ: big.position.z - .95, maxZ: big.position.z + .95 });
+    // the cipressini along the far bank: Lombardy poplars, columns of leaves
     for (let x = X0 + 30; x < X1 - 2; x += 4.6) { if (Math.abs(x) < ROADX + 2) continue; const h = 16 + ((x * 7.3) % 1 + 1) % 1 * 6, zz = CZ - TOPH - 1.6;
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.12, .24, h * .5, 6), bark); tr.position.set(x, h * .25, zz); poplars.add(tr);
-      const cr = new THREE.Mesh(new THREE.CapsuleGeometry(1.05, h * .72, 3, 8), leaf); cr.position.set(x, h * .55, zz); cr.scale.set(1, 1, .9); poplars.add(cr);
+      const t = TREES.lombardy(Math.round(x * 13) + 900, { h }); t.position.set(x, 0, zz); t.rotation.y = x; poplars.add(t);
       Z.solids.push({ minX: x - .3, maxX: x + .3, minZ: zz - .3, maxZ: zz + .3 }); }
-    // the pioppeto beyond: hybrid poplars in a 6 m grid, trunks bare and straight to seven metres, pale bark
+    // the pioppeto beyond: hybrid poplars (I-214) in a 6 m grid, boles pruned clear to six metres
     for (let x = -46; x <= -10; x += 6) for (let zz = -48; zz >= -62; zz -= 6) { const h = 19 + Math.random() * 3, j = (Math.random() - .5) * .3;
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(.15, .24, h * .75, 7), barkPale); tr.position.set(x + j, h * .375, zz + j); poplars.add(tr);
-      const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4, 0), leaf); cr.position.set(x + j, h * .78, zz + j); cr.scale.set(1, 1.7, 1); cr.rotation.y = Math.random() * 3; poplars.add(cr);
+      const t = TREES.hybridPoplar(Math.round(x * 31 - zz * 7), { h }); t.position.set(x + j, 0, zz + j); t.rotation.y = Math.random() * 6; poplars.add(t);
       Z.solids.push({ minX: x + j - .3, maxX: x + j + .3, minZ: zz + j - .3, maxZ: zz + j + .3 }); }
-    // pollarded white willows on the near bank: a short thick bole, a knuckled head, a crown of rods
-    const rod = new THREE.MeshStandardMaterial({ color: 0x5a5030, roughness: 1 });
-    for (const x of [-26, -33, -41]) { const w = new THREE.Group(); w.position.set(x, 0, CZ + TOPH + 1.3); poplars.add(w);
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 2.3, 9), bark); b.position.y = 1.15; b.rotation.z = (Math.random() - .5) * .15; w.add(b);
-      const hd = new THREE.Mesh(new THREE.IcosahedronGeometry(.62, 1), bark); hd.position.y = 2.4; hd.scale.set(1.2, .7, 1.1); w.add(hd);
-      for (let i = 0; i < 26; i++) { const L = 1.6 + Math.random() * 2.2, r = new THREE.Mesh(new THREE.CylinderGeometry(.012, .03, L, 4), rod); const a = Math.random() * 6.28, t = .15 + Math.random() * .6; r.position.set(Math.cos(a) * Math.sin(t) * L / 2, 2.55 + Math.cos(t) * L / 2, Math.sin(a) * Math.sin(t) * L / 2); r.rotation.set(0, -a, 0); r.rotateZ(-t); w.add(r); }
-      Z.solids.push({ minX: x - .5, maxX: x + .5, minZ: w.position.z - .5, maxZ: w.position.z + .5 }); }
+    // pollarded white willows on the near bank, a capitozza; and one old willow never cut, leaning over the water
+    [[-26, 2.3, 2], [-33, 2.1, 1], [-41, 2.5, 3]].forEach(([x, bole, cut], i) => { const w = TREES.pollardWillow(40 + i * 17, { bole, cut }); w.position.set(x, 0, CZ + TOPH + 1.3); w.rotation.y = i * 2.1; poplars.add(w);
+      Z.solids.push({ minX: x - .55, maxX: x + .55, minZ: w.position.z - .55, maxZ: w.position.z + .55 }); });
+    { const w = TREES.whiteWillow(77, { h: 17, lean: .2 }); w.position.set(-52, 0, CZ + TOPH + 1.6); w.rotation.y = -Math.PI / 2; poplars.add(w); Z.solids.push({ minX: -52.7, maxX: -51.3, minZ: w.position.z - .7, maxZ: w.position.z + .7 }); }
     // mist lying on the water and drifting east, thicker over the pioppeto
     const mt = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const x = 20 + Math.random() * 88, y = 40 + Math.random() * 48, r = 14 + Math.random() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     for (let i = 0; i < 70; i++) { const over = i >= 52, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: 0x8d918c, transparent: true, depthWrite: false, opacity: 0 }));
@@ -1058,7 +1049,15 @@ export function createEmptying(G) {
     const hemp = new THREE.MeshStandardMaterial({ color: 0xa8966c, roughness: 1 }), wet = new THREE.MeshStandardMaterial({ color: 0x4a4232, roughness: .45 });
     // from the stake down the bank and under the surface, sagging
     const pts = [V(sx + .04, .35, sz - .02), V(sx - .1, -.05, sz - .45), V(sx - .35, -.55, sz - .95), V(sx - .55, WY + .02, sz - 1.35), V(sx - .75, WY - .1, sz - 1.75)];
-    const above = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, .016, 6), hemp); poplars.add(above);
+    const curve = new THREE.CatmullRomCurve3(pts), above = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, .016, 6), hemp); poplars.add(above);
+    // v55: tied to it with cotton thread, just above the water, a square of paper folded small in a cigarette cellophane
+    const pp = curve.getPoint(.66), paper = new THREE.Group(); paper.position.copy(pp).add(V(0, -.07, 0)); poplars.add(paper);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(.075, .095), new THREE.MeshStandardMaterial({ color: 0xd6ccb0, emissive: 0x2c2a22, roughness: .95, side: THREE.DoubleSide }));
+    sheet.rotation.set(-.35, .5, .12); paper.add(sheet);
+    const cello = new THREE.Mesh(new THREE.PlaneGeometry(.088, .108), new THREE.MeshStandardMaterial({ color: 0xe8eef0, transparent: true, opacity: .22, roughness: .15, side: THREE.DoubleSide, depthWrite: false }));
+    cello.rotation.copy(sheet.rotation); cello.position.set(.002, .002, .004); paper.add(cello);
+    const thread = new THREE.Mesh(new THREE.CylinderGeometry(.002, .002, .07, 3), new THREE.MeshStandardMaterial({ color: 0xe2dccb })); thread.position.set(0, .06, 0); paper.add(thread);
+    RITE.ropePaper = paper;
     // the loop under the water: you see it as a paler ring through the duckweed
     const loop = new THREE.Mesh(new THREE.TorusGeometry(.17, .016, 6, 20), wet); loop.position.set(sx - .85, WY - .09, sz - 1.95); loop.rotation.x = -Math.PI / 2 + .3; poplars.add(loop);
     const knot = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 6), wet); knot.position.set(sx - .75, WY - .08, sz - 1.78); poplars.add(knot);
@@ -1069,7 +1068,7 @@ export function createEmptying(G) {
       get prompt() { return RITE.ropeFound ? '[ E ] THE STAKE' : '[ E ] LOOK INTO THE WATER'; },
       run: () => {
         if (RITE.ropeFound) { G.line('(The rope is still tied to the stake. Somebody knew to tie it where it would not be seen from the road.)'); return; }
-        if (!RITE.gameDone) { G.attend?.(at.clone(), { dur: 2.2, fov: 40, tag: 'rope' }); G.line('(A rope tied to the stake on the bank, going down into the water. A boat, once, maybe. It is too cold to put your arm in.)'); return; }
+        if (!RITE.gameDone) { G.attend?.(at.clone(), { dur: 2.2, fov: 40, tag: 'rope' }); G.line('(A rope tied to the stake on the bank, going down into the water, and something pale tied to it, just above the surface. It is too cold to put your arm in. Not yet.)'); return; }
         takeRope(at, loop, knot);
       } };
     Z.interactables.push(entry); RITE.ropeEntry = entry;
@@ -1079,10 +1078,16 @@ export function createEmptying(G) {
     G.attend?.(at.clone(), { dur: 4.2, fov: 34, strength: 1, pri: 3, force: true, tag: 'rope' }); TP.reachUntil = now() + 2.4;
     splash(at.x + .1, at.z + .1, .55);
     later(1.1, () => { loop.position.y = WY + .06; loop.rotation.x = -.6; knot.position.y = WY + .07; splash(at.x, at.z, .35); G.audio()?.mechanicalNoise(.6, 420, .6, .08, 0); });
-    later(1.4, () => G.line('(You put your arm into the water to the elbow. Under the duckweed the rope ends in a running loop, the size of a neck, pulled tight and then cut. There is hair in the knot. Grey, and fine, and long.)'));
-    later(7.5, () => G.line('(Behind you, up by the house, a door. Two people coming down through the wet grass, not talking.)'));
-    G.journal({ id: 'canal-rope', title: 'The rope in the ditch', description: 'Behind the farmhouse, in the scolo under the big poplar: a hemp rope tied to a stake on the bank, going down into the water. Under the surface, a running loop the size of a neck, pulled tight and cut. Hair in the knot, grey and long. Somebody has been held under here before, and somebody tied it where it could be found again.', kind: 'evidence', zone: 'road' });
+    later(1.4, () => G.line('(You put your arm into the water to the elbow. Under the duckweed the rope ends in a running loop, the size of a neck, pulled tight and then cut. There is hair in the knot: grey, fine, long. Aurelio wore his long.)'));
+    // v55: the paper tied to it. Aurelio's hand; the house says he did it himself, here, with this
+    later(4.6, () => { if (RITE.ropePaper) RITE.ropePaper.visible = false; G.paper?.(true); G.line('(Tied to the rope with cotton thread, a square of paper folded small inside a cigarette cellophane. It has been wet and dried many times.)'); });
+    later(6.4, () => {
+      G.passNote('aurelio-poem', { hand: 'aurelio', lines: POEM, sign: '', worn: true });
+      G.journal({ id: 'aurelio-poem', title: 'The paper on the rope', description: 'Folded in cellophane, tied to the rope in the ditch with cotton thread. Aurelio’s hand, the ink gone grey-blue: “' + POEM.join(' / ') + '” They say at the table that he did it himself. This could be what he left. Or what somebody left for him.', kind: 'recovered document', zone: 'road' });
+    });
+    G.journal({ id: 'canal-rope', title: 'The rope in the ditch', description: 'Behind the farmhouse, in the scolo under the big poplar: a hemp rope tied to a stake on the bank, going down into the water. Under the surface, a running loop the size of a neck, pulled tight, then cut. Grey hair in the knot, long, like Aurelio’s. The rope he might have used on himself, if he did it himself. Somebody tied it where it could be found again.', kind: 'evidence', zone: 'road' });
     raise(.06); G.toast?.('THE ROPE IN THE DITCH — ADDED TO THE JOURNAL');
+    RITE.ropeLoop = loop; RITE.ditch = { phase: 'wait', t: 0 };
   }
   function plateTexture() {
     const c = document.createElement('canvas'); c.width = 240; c.height = 160; const g = c.getContext('2d');
@@ -1145,11 +1150,8 @@ export function createEmptying(G) {
     buildCanal();
     const C = RITE.canal;
     if (!C) {
-      // v54: it begins after he has found the rope in the ditch, a little way along the bank, in front of him
-      if (!RITE.ropeFound || RITE.canalDone || X()?.busy()) return;
-      const onRoad = G.zoneName() === 'road', p = anchor.position, d = Math.hypot(p.x - KS.x, p.z - KS.z), since = now() - RITE.ropeAt;
-      if (onRoad && d < 60 && since > 6 && G.canAct()) startCanal(true);
-      else if (since > 45 && !(onRoad && d < 60)) startCanal(false);   // he walked away: it happens without him
+      // v55: after the rope, nobody is killed on the bank any more: two of them come down from the house to see what he is doing
+      ditchTick(dt);
       return;
     }
     const A = X().npcOf(C.a), B = X().npcOf(C.b); if (!A || !B) { RITE.canal = null; return; }
@@ -1189,6 +1191,178 @@ export function createEmptying(G) {
       if (primoFig.visible && (C.t > 6 || (here && Math.hypot(p.x - primoFig.position.x, p.z - primoFig.position.z) < 22))) primoFig.visible = false;
       C.t += 0;
     }
+  }
+  // ---------------------------------------------------------------------------------------------
+  // v55 — the ones who come down to the ditch. A few seconds after the rope comes out of the water,
+  // a door at the back of the house, and two of them on the grass. They ask what he is doing. What
+  // he says decides whether they walk back up, or come at him: the knife first, then the hands,
+  // to put him in the water where the rope was. The ditch ends here; the hospital follows.
+  // ---------------------------------------------------------------------------------------------
+  const POEM = ['I sunk', 'As I levitate', 'Thanks to the friend', 'Stone I reconcile:', 'The milk of mine, water sundered!'];
+  function ditchPair() {
+    const ok = (k) => X()?.alive(k) && X().npcOf(k) && !X().dead?.()?.has?.(k);
+    const a = ['dario', 'walter', 'franco', 'sergio', 'pino'].find(ok);
+    const b = ['walter', 'franco', 'sergio', 'pino', 'ottavio', 'dario'].find(k => k !== a && ok(k));
+    return a ? [a, b].filter(Boolean) : [];
+  }
+  const UPN = (k) => (X()?.nm(k) || k).toUpperCase();
+  function ditchSay(k, t) { G.line(`${UPN(k)}: ${t}`); }
+  function faceTo(n, x, z, dt, k = 6) { const o = n.object.position; let r = Math.atan2(x - o.x, z - o.z) - n.object.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r)); n.object.rotation.y += r * Math.min(1, dt * k); }
+  // a step toward (x, z) at sp m/s, slowed in the water like he is, the body down the bank with the ground
+  function stepN(n, x, z, sp, dt) {
+    const o = n.object.position, dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), g = groundAt(o.x, o.z);
+    const v = sp * (1 - .55 * Math.min(1, g.depth / .5)), st = Math.min(d, v * dt);
+    if (d > .05) { o.x += dx / d * st; o.z += dz / d * st; }
+    n.walking = d > .08; faceTo(n, x, z, dt, 8);
+    o.y = groundAt(o.x, o.z).h;
+    if (g.depth > .04 && Math.random() < dt * 2.2 * sp) splash(o.x, o.z, .25, .6);
+    return d;
+  }
+  function ditchStart() {
+    const D = RITE.ditch, pair = ditchPair();
+    if (!pair.length) { ditchEnd('nobody'); return; }
+    // through the back door, where he is not looking: the corner of the house he has his back to
+    const dir = cam.getWorldDirection(V()), p = anchor.position;
+    const spots = [[-8.6, -22.4], [8.6, -22.4], [0, -22.6]].map(([x, z]) => ({ x, z, see: ((x - p.x) * dir.x + (z - p.z) * dir.z) / Math.max(.1, Math.hypot(x - p.x, z - p.z)) }));
+    spots.sort((u, w) => u.see - w.see); const S0 = spots[0];
+    D.who = pair; D.phase = 'come'; D.t = 0;
+    pair.forEach((k, i) => {
+      X().sendTo(k, 'road', S0.x + i * .9, S0.z - i * .6, Math.PI);
+      const n = X().npcOf(k); if (!n) return;
+      n.hunting = true; n.posed = true; n.seated = false; n.lookAt = null; n.walking = true; n.forceEmo = null;
+    });
+    G.audio()?.mechanicalNoise(.5, 180, .8, .1, -.3);
+    G.line(`(Behind you, up by the house, a door. ${pair.length > 1 ? 'Two of them' : X().nm(pair[0])} coming down through the wet grass, not talking.)`);
+  }
+  function ditchTick(dt) {
+    const D = RITE.ditch; if (!D || D.phase === 'done' || RITE.canalDone) return;
+    D.t += dt;
+    const here = G.zoneName() === 'road', p = anchor.position;
+    if (D.phase === 'wait') {
+      // a few seconds after the paper, once he has read it
+      if (now() - RITE.ropeAt > 10 && G.canAct() && !X()?.busy()) ditchStart();
+      return;
+    }
+    const ns = (D.who || []).map(k => X().npcOf(k)), alive = D.who.filter(k => X().alive(k) && X().npcOf(k));
+    if (!alive.length) { ditchEnd('nobody'); return; }
+    if (D.phase === 'come') {
+      // they come to him, wherever he is on this side of the house; if he has gone back in, they wait at the stake
+      const tx = here ? p.x : SPOT.x + .6, tz = here ? Math.max(p.z + 1.8, CZ + TOPH + .6) : CZ + TOPH + 1;
+      let near = 0;
+      D.who.forEach((k, i) => { const n = ns[i]; if (!n) return; const side = i ? 1.3 : -.4;
+        const d = stepN(n, tx + side, tz + i * .5, 1.35, dt); n.lookAt = here ? tobiaHead() : null;
+        if (d < .3 || Math.hypot(n.object.position.x - p.x, n.object.position.z - p.z) < 2.6) { n.walking = false; faceTo(n, p.x, p.z, dt); near++; } });
+      if (here && near && Math.hypot(ns[0].object.position.x - p.x, ns[0].object.position.z - p.z) < 3.4 && G.canAct() && !soc()?.S?.ui) ditchAsk(D, ns);
+      else if (here && D.t > 40 && G.canAct()) ditchAsk(D, ns);
+      return;
+    }
+    if (D.phase === 'ask') {
+      ns.forEach(n => { if (n) { n.walking = false; faceTo(n, p.x, p.z, dt); n.lookAt = tobiaHead(); } });
+      return;
+    }
+    if (D.phase === 'attack') { ditchAttackTick(D, ns, dt); return; }
+    if (D.phase === 'after' && D.t > 3.5 && !soc()?._req?.scene) ditchEnd(D.how);
+  }
+  function ditchAsk(D, ns) {
+    D.phase = 'ask'; D.t = 0;
+    const [a, b] = D.who, A = X().nm(a);
+    G.attend?.(() => headOf(ns[0]), { dur: 2.4, fov: 34, strength: .7, pri: 3, tag: 'ditch' });
+    ditchSay(a, pick([`(a little out of breath from the bank) What are you doing down there, Tobia? (${pr3(a).His} eyes go to the rope in your hand, and stay there.)`, `Tobia. (${pr3(a).He} looks at the rope. At the paper.) Where did you find that?`]));
+    later(2.4, () => {
+      if (RITE.ditch !== D || D.phase !== 'ask') return;
+      soc().offerExt('THE DITCH', `${A}${b ? ' and ' + X().nm(b) : ''}, at the top of the bank. They are looking at the rope.`, [
+        ['“It’s nothing. A rope. I’ll put it back where it was.”', () => ditchCalm(D, 'back')],
+        ['“‘The milk of mine, water sundered.’ He went in by himself.”', () => ditchCalm(D, 'faith')],
+        ['“Somebody held him under. There’s hair in the knot.”', () => ditchWrong(D, 'accuse')],
+        ['“I’m taking this to the carabinieri.”', () => ditchWrong(D, 'police')]
+      ], { timeout: 16, onTimeout: () => ditchCalm(D, 'silent'), leave: () => ditchWrong(D, 'walked') });
+    });
+  }
+  function ditchCalm(D, how) {
+    const [a, b] = D.who, A = X().nm(a);
+    D.phase = 'after'; D.t = 0; D.how = how;
+    if (how === 'back') {
+      ditchSay(a, 'Put it back, then. (He watches you do it, all the way down into the water.) Nobody needs to find things twice.');
+      later(.8, () => { const L = RITE.ropeLoop; if (L) { L.position.y = WY - .09; L.rotation.x = -Math.PI / 2 + .3; } splash(SPOT.x - .2, CZ + TOPH - 2.1, .3); });
+      D.who.forEach(k => X().affect(k, { t: .25 }, 'You put the rope back in the ditch when you were asked.'));
+    } else if (how === 'faith') {
+      ditchSay(a, `(${pr3(a).His} face opens.) You read it. (To ${b ? X().nm(b) : 'nobody'}, quietly:) He read it.`);
+      if (b) later(2.6, () => ditchSay(b, 'Nobody held him. He went down to be completed. Give it to me now, Tobia. Gently.'));
+      D.who.forEach(k => X().affect(k, { t: .45, g: -.3 }, 'At the ditch you said Aurelio’s words back to them.'));
+      D.t = -2.5;
+    } else {
+      ditchSay(a, `(${pr3(a).He} takes the rope out of your hand without asking, and the paper with it.) Give it here. You’re cold. Go inside.`);
+      D.who.forEach(k => X().affect(k, { g: .3 }, 'At the ditch you said nothing, and let them take the rope.'));
+    }
+    G.journal({ id: 'ditch-who', title: 'Who came down to the ditch', description: `${A}${b ? ' and ' + X().nm(b) : ''} came down from the house while I had the rope in my hand. ` + ({ back: 'I said it was nothing and put it back in the water. They watched me do it.', faith: 'I said Aurelio’s words back to them. They took the rope from me as if it were something holy.', silent: 'I said nothing. They took it out of my hand.' }[how]), kind: 'what happened', zone: 'road' });
+  }
+  function ditchWrong(D, how) {
+    const [a, b] = D.who;
+    D.phase = 'attack'; D.t = 0; D.how = how; D.i = 0; D.far = 0; D.wait = 1.6;
+    const why = { accuse: 'At the ditch, with the rope in his hand, he said that somebody held Aurelio under.', police: 'At the ditch he said he was taking the rope to the carabinieri.', walked: 'At the ditch he walked away from us with the rope.' }[how];
+    ditchSay(a, { accuse: '(Very quietly.) Say it again. Say who.', police: '(Something goes out of ' + pr3(a).his + ' face.) No. No, you’re not.', walked: 'Where are you going with that? Tobia. TOBIA.' }[how]);
+    if (b) later(1.1, () => ditchSay(b, pick(['Not him too. Not another one asking.', 'Put him in. Like the other one. Put him in.', 'Hold him. Hold him and it’s quick.'])));
+    G.peril?.shock?.(.35); raise(.12);
+    D.who.forEach((k, i) => {
+      const n = X().npcOf(k); if (!n) return;
+      soc()?._motive?.(k, 'ditch', why);
+      const m = soc()?._req?.motives?.[k]; if (m) { m.ditch = true; m.title = 'The ditch'; m.afterText = (h) => ditchAfterText(k, i, h); m.firstAfter = (h) => ditchFirstAfter(k, i, h); }
+      n.forceEmo = { anger: 1, contempt: .4 }; n.stareUntil = now() + 99;
+      if (i === 0) G.peril?.wield?.(n, 'knife');
+      X().affect(k, { g: 1.4 }, why);
+    });
+  }
+  function ditchAfterText(k, i, how) {
+    const N = X().nm(k);
+    if (i === 0) return how === 'hurt' ? `${N} came down the bank at me with a knife from the kitchen. It went into my side before I understood what the hand was doing. I got away from the water.` : `${N} came down the bank at me with a knife from the kitchen. I was not where the blade went. The water was behind me the whole time.`;
+    return how === 'hurt' ? `Then ${N}, with both hands, trying to put my head under where the rope had been. I came up. I do not remember how.` : `Then ${N}, with both hands, trying to put my head under where the rope had been. I drove ${pr3(k).him} off into the reeds.`;
+  }
+  function ditchFirstAfter(k, i, how) {
+    const N = X().nm(k);
+    return i === 0 ? `(${N} stands in the wet grass with the knife hanging from ${pr3(k).his} hand, breathing, looking at the water and not at you.)` : `(${N} lets go. ${pr3(k).He} wipes ${pr3(k).his} hands on ${pr3(k).his} trousers, slowly, one and then the other.)`;
+  }
+  function ditchAttackTick(D, ns, dt) {
+    const p = anchor.position, here = G.zoneName() === 'road', Rq = soc()?._req, V2 = soc()?.violence?.();
+    if (Rq?.scene || V2?.busy?.()) { D.wait = 2.2; return; }   // a strike is happening: nobody else moves
+    if (!here) { D.far += dt; if (D.far > 1) { D.how = 'fled'; ditchEnd('fled'); } return; }
+    D.wait -= dt;
+    const k = D.who[D.i], n = ns[D.i];
+    if (!k || !n || !X().alive(k)) { D.i++; if (D.i >= D.who.length) { D.phase = 'after'; D.t = 0; D.how = 'attacked'; } return; }
+    // the other one waits at the top of the bank, watching
+    ns.forEach((o, j) => { if (o && j !== D.i) { o.walking = false; faceTo(o, p.x, p.z, dt); o.lookAt = tobiaHead(); o.object.position.y = groundAt(o.object.position.x, o.object.position.z).h; } });
+    const d = Math.hypot(n.object.position.x - p.x, n.object.position.z - p.z);
+    n.lookAt = tobiaHead();
+    if (D.i === 0) G.peril?.pose?.(n, 'knifeHold', 'knifeRaise', Math.min(1, D.t / 1.2));
+    if (D.wait > 0) { n.walking = false; faceTo(n, p.x, p.z, dt); return; }
+    // he runs: faster than Tobia walks, slower than Tobia runs
+    if (d > 1.35) stepN(n, p.x, p.z, d > 6 ? 4.1 : 3.4, dt); else n.walking = false;
+    D.far = d > 26 ? D.far + dt : 0;
+    if (D.far > 4) {   // he got away: they stop at the top of the bank
+      G.line('(They stop at the top of the bank. They do not run after you any more. They do not need to: you live in the same house.)');
+      D.how = 'fled'; ditchEnd('fled'); return;
+    }
+    if (d < 1.45 && n.object.visible && G.canAct()) {
+      const m = Rq?.motives?.[k]; if (!m) { D.i++; return; }
+      faceTo(n, p.x, p.z, 1, 99); n.walking = false;
+      V2?.strike?.(m, D.i === 0 ? 'knife' : 'grip');
+      D.i++; D.wait = 2.4; D.t = 0;
+      if (D.i >= D.who.length) { D.phase = 'after'; D.t = -6; D.how = 'attacked'; }
+    }
+  }
+  function ditchEnd(how) {
+    const D = RITE.ditch || (RITE.ditch = {}); if (D.phase === 'done') return;
+    D.phase = 'done'; D.how = how;
+    RITE.canalDone = true; RITE.canalAt = now(); RITE.ditchHow = how;
+    for (const k of D.who || []) {
+      const n = X().npcOf(k); if (!n) continue;
+      const m = soc()?._req?.motives?.[k]; if (m?.ditch) { m.alive = false; delete m.afterText; delete m.firstAfter; delete m.title; }
+      n.forceEmo = null; n.stareUntil = 0; n.lookAt = null; G.peril?.pose?.(n, null);
+      if (!X().alive(k)) continue;
+      later(2 + Math.random(), () => { const q = X().npcOf(k); if (!q) return; G.peril?.unwield?.(q); q.posed = false; q.walking = false;
+        X().walkTo(k, [[q.object.position.x, Math.max(q.object.position.z, CZ + TOPH + 1)], [-10, -24], [-9.5, -6.5], [0, -6.8]], () => { const r = X().npcOf(k); if (r) { r.hunting = false; X().returnHome(r); } }); });
+    }
+    if (how === 'attacked' || how === 'fled') G.journal({ id: 'ditch-who', title: 'Who came down to the ditch', description: `${(D.who || []).map(k => X().nm(k)).join(' and ')} came down from the house while I had the rope in my hand. I said the wrong thing. They came at me by the water where Aurelio was found.` + (how === 'fled' ? ' I ran. They let me go: they know where I sleep.' : ''), kind: 'what happened', zone: 'road' });
+    raise(.08);
   }
   function startCanal(live) {
     const pair = canalPair(); if (!pair) { RITE.canalDone = true; return; }
@@ -1895,7 +2069,7 @@ export function createEmptying(G) {
   // early only brings the next one closer. A mission that can no longer happen (too few left alive) is passed.
   const MISSIONS = [
     ['game', () => !!RITE.gameDone, 'THE KNIFE AND THE TAPE — SIT AT THE TABLE IN THE HOUSE. WAIT FOR THE RECORDER.'],
-    ['canal', () => !!RITE.ropeFound, 'THE DITCH — BEHIND THE FARMHOUSE: THE DITCH UNDER THE BIG POPLAR. LOOK DOWN INTO THE WATER BY THE WHITE STAKE (E).'],
+    ['canal', () => !!RITE.canalDone, 'THE DITCH — BEHIND THE FARMHOUSE: THE DITCH UNDER THE BIG POPLAR. LOOK DOWN INTO THE WATER BY THE WHITE STAKE (E).'],
     ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.'],
     ['plugs', () => RITE.plugsDone, 'THE EARPLUGS — GO BACK TO THE TABLE. LISTEN TO THE ROOM.']
   ];
@@ -1907,8 +2081,14 @@ export function createEmptying(G) {
     if (H?.phase === 'carry' || H?.phase === 'drive') return 'DRIVE TO THE HOSPITAL. KEEP TO THE ROAD. HOLD E TO LOOK ACROSS.';
     if (H?.phase === 'report-due') return 'GO BACK INTO THE HOUSE. THEY ARE AT THE TABLE.';
     if (RITE.game) return RITE.game.phase === 'offer' ? 'THE KNIFE IS ON THE CLOTH. STEP UP AND LAY YOUR HAND DOWN (E), OR WALK AWAY.' : 'THE KNIFE AND THE TAPE. STAY AT THE TABLE.';
-    if (RITE.canal && !RITE.canalDone) return 'ALONG THE BANK, BY THE WILLOWS: TWO OF THEM HAVE COME DOWN TO THE WATER.';
-    if (RITE.ropeFound && !RITE.canalDone) return 'STAY BY THE DITCH. SOMEBODY IS COMING DOWN FROM THE HOUSE.';
+    const Dt = RITE.ditch;
+    if (Dt && !RITE.canalDone) {
+      if (Dt.phase === 'attack') return 'THEY ARE COMING AT YOU. WATCH FOR THE BLADE AND THE HANDS — OR RUN (SHIFT) AWAY FROM THE DITCH.';
+      if (Dt.phase === 'ask') return 'THEY WANT TO KNOW WHAT YOU ARE DOING WITH THE ROPE. ANSWER THEM.';
+      if (Dt.phase === 'come') return 'STAY BY THE DITCH. THEY HAVE COME DOWN FROM THE HOUSE TO SEE WHAT YOU ARE DOING.';
+      if (Dt.phase === 'after') return 'BY THE DITCH. LET THEM GO BACK UP TO THE HOUSE.';
+      return 'STAY BY THE DITCH. READ WHAT WAS TIED TO THE ROPE.';
+    }
     if (RITE.canalTold === 'asking') return 'THEY ARE ASKING WHAT YOU SAW AT THE CANAL. ANSWER THEM.';
     if (RITE.plugs) return 'AT THE TABLE. LISTEN TO THE ROOM.';
     const O = RITE.pills?.offer; if (O?.phase === 'wait') return `${N(O.k)} IS WAITING FOR YOU BY THE WALL IN THE YARD.`;
@@ -1944,7 +2124,7 @@ export function createEmptying(G) {
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
     urgent: () => urgent(),
     _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
-    _start: startGame, _canal: (live = true) => startCanal(live), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
+    _start: startGame, _canal: (live = true) => startCanal(live), _ditch: () => RITE.ditch, _ditchStart: () => ditchStart(), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
     _now: () => now(), _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
   };
