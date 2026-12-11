@@ -4031,7 +4031,7 @@ function endPinoCombineScene(){
 
 function buildStory() {
   addIndustry(zones.road.group, 56, -58, 1.1);
-  addIndustry(zones.road.group, -60, -62, 1);
+  addIndustry(zones.road.group, -98, -84, 1);   // v57: out of the ditch, far off in the fog
   addIndustry(zones.home.group, 14, -44, .9);
   addIndustry(zones.abattoir.group, 44, 0, .9);
   // A rusted combine rests in the wheat field, its header turned toward the road.

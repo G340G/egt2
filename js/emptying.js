@@ -934,9 +934,9 @@ export function createEmptying(G) {
   // bank a filare of cipressini (P. nigra 'Italica', the Lombardy poplar), and beyond them a pioppeto, hybrid poplars
   // in a grid, bare trunks pruned high, standing in the fog. Three pollarded willows on the near bank. Mist lies on
   // the water. You can climb down into it: the water slows you, splashes, and closes over your shins.
-  const CZ = -38, TOPH = 2.2, BED = -1.4, BOTH = .8, WY = -.82, X0 = -100, X1 = 26, ROADX = 6.6;
-  const SPOT = { x: -12, z: CZ + TOPH + .4 };            // the big poplar and the stake with the rope
-  const KS = { x: -29.5, z: CZ + TOPH + .4 };            // where the two go down to the water: between the willows, west, in sight of the poplar
+  const CZ = -56, TOPH = 2.2, BED = -1.4, BOTH = .8, WY = -.82, X0 = -100, X1 = 26, ROADX = 6.6;
+  const SPOT = { x: -44, z: CZ + TOPH + .4 };            // the big poplar and the stake with the rope
+  const KS = { x: -61, z: CZ + TOPH + .4 };            // where the two go down to the water: between the willows, west, in sight of the poplar
   let poplars = null, primoFig = null, water = null, canalMist = [];
   // the ground under a point: 0 on the field and the lane, the bank slope, the bed
   function groundAt(x, z) {
@@ -961,6 +961,8 @@ export function createEmptying(G) {
       if (o === poplars || !o.position) return; const q = o.position;
       if ((o.userData?.tree || (o.isMesh && q.y < .2 && o.geometry?.type === 'PlaneGeometry' && o !== floor)) && q.x > X0 - 2 && q.x < X1 + 4 && Math.abs(q.z - CZ) < TOPH + (o.userData?.tree ? 4 : .4) && Math.abs(q.x) > ROADX) o.visible = false;
       if (o.isMesh && Math.abs(q.x + 31) < .01 && Math.abs(q.z + 27) < .01 && q.y < 0) o.visible = false;   // the old flat canal plane
+      // v57: whatever else of the farmland stood where the ditch is cut (crop rows, fence bars, reeds) would float over the water
+      if (o !== floor && q.x > X0 - 2 && q.x < X1 + 4 && Math.abs(q.x) > ROADX && Math.abs(q.z - CZ) < TOPH + 1.2) { const R = o.isMesh ? (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere))?.radius ?? 0 : 1; if (R < 8) o.visible = false; }
     });
     // the cut: two banks and a bed, the edge of the grass breaking a little, mud going down to the water
     const len = X1 - X0, segs = Math.round(len), prof = [[TOPH, 0], [TOPH - .35, -.3], [BOTH + .25, BED + .2], [BOTH, BED], [-BOTH, BED], [-BOTH - .25, BED + .2], [-TOPH + .35, -.3], [-TOPH, 0]];
@@ -1010,26 +1012,26 @@ export function createEmptying(G) {
     const bark = new THREE.MeshStandardMaterial({ color: 0x3e3a33, roughness: 1 }), barkPale = new THREE.MeshStandardMaterial({ color: 0x6d6a5f, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x2c3528, roughness: 1 }), leafPale = new THREE.MeshStandardMaterial({ color: 0x3d4536, roughness: 1 });
     // v55: the trees rebuilt from what they are (js/trees.js; sources in the README)
     // the black poplar: old, broad, burred, a crown of several heads on heavy limbs, leaning a little toward the water
-    const big = TREES.blackPoplar(7, { h: 24, lean: .05 }); big.position.set(SPOT.x - 3.4, 0, CZ + TOPH + 2.4); big.rotation.x = -.04; poplars.add(big);
+    const big = TREES.blackPoplar(7, { h: 21, lean: .05 }); big.position.set(SPOT.x - 3.4, 0, CZ + TOPH + 2.4); big.rotation.x = -.04; poplars.add(big);
     Z.solids.push({ minX: big.position.x - .95, maxX: big.position.x + .95, minZ: big.position.z - .95, maxZ: big.position.z + .95 });
     // the cipressini along the far bank: Lombardy poplars, columns of leaves
     // v56: only a short stretch of them, west of the poplar, so the sky stays open behind the house from the lane
-    for (let x = X0 + 30; x < -24; x += 7.5) { if (Math.abs(x) < ROADX + 2) continue; const h = 16 + ((x * 7.3) % 1 + 1) % 1 * 6, zz = CZ - TOPH - 1.6;
+    for (let x = X0 + 30; x < SPOT.x - 9; x += 7.5) { if (Math.abs(x) < ROADX + 2) continue; const h = 16 + ((x * 7.3) % 1 + 1) % 1 * 6, zz = CZ - TOPH - 1.6;
       const t = TREES.lombardy(Math.round(x * 13) + 900, { h }); t.position.set(x, 0, zz); t.rotation.y = x; poplars.add(t);
       Z.solids.push({ minX: x - .3, maxX: x + .3, minZ: zz - .3, maxZ: zz + .3 }); }
     // the pioppeto beyond: hybrid poplars (I-214) in a 6 m grid, boles pruned clear to six metres
-    for (let x = -70; x <= -34; x += 6) for (let zz = -54; zz >= -60; zz -= 6) { const h = 19 + Math.random() * 3, j = (Math.random() - .5) * .3;   // v56: smaller, further off, half in the fog
+    for (let x = -70; x <= -34; x += 6) for (let zz = -67; zz >= -73; zz -= 6) { const h = 19 + Math.random() * 3, j = (Math.random() - .5) * .3;   // v56: smaller, further off, half in the fog
       const t = TREES.hybridPoplar(Math.round(x * 31 - zz * 7), { h }); t.position.set(x + j, 0, zz + j); t.rotation.y = Math.random() * 6; poplars.add(t);
       Z.solids.push({ minX: x + j - .3, maxX: x + j + .3, minZ: zz + j - .3, maxZ: zz + j + .3 }); }
     // pollarded white willows on the near bank, a capitozza; and one old willow never cut, leaning over the water
-    [[-26, 2.3, 2], [-33, 2.1, 1], [-41, 2.5, 3]].forEach(([x, bole, cut], i) => { const w = TREES.pollardWillow(40 + i * 17, { bole, cut }); w.position.set(x, 0, CZ + TOPH + 1.3); w.rotation.y = i * 2.1; poplars.add(w);
+    [[SPOT.x + 14, 2.3, 2], [SPOT.x + 21, 2.1, 1], [SPOT.x - 10, 2.5, 3]].forEach(([x, bole, cut], i) => { const w = TREES.pollardWillow(40 + i * 17, { bole, cut }); w.position.set(x, 0, CZ + TOPH + 1.3); w.rotation.y = i * 2.1; poplars.add(w);
       Z.solids.push({ minX: x - .55, maxX: x + .55, minZ: w.position.z - .55, maxZ: w.position.z + .55 }); });
-    { const w = TREES.whiteWillow(77, { h: 17, lean: .2 }); w.position.set(-52, 0, CZ + TOPH + 1.6); w.rotation.y = -Math.PI / 2; poplars.add(w); Z.solids.push({ minX: -52.7, maxX: -51.3, minZ: w.position.z - .7, maxZ: w.position.z + .7 }); }
+    { const w = TREES.whiteWillow(77, { h: 17, lean: .2 }); w.position.set(SPOT.x - 18, 0, CZ + TOPH + 1.6); w.rotation.y = -Math.PI / 2; poplars.add(w); Z.solids.push({ minX: SPOT.x - 18.7, maxX: SPOT.x - 17.3, minZ: w.position.z - .7, maxZ: w.position.z + .7 }); }
     // mist lying on the water and drifting east, thicker over the pioppeto
     const mt = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const x = 20 + Math.random() * 88, y = 40 + Math.random() * 48, r = 14 + Math.random() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     for (let i = 0; i < 70; i++) { const over = i >= 52, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: 0x8d918c, transparent: true, depthWrite: false, opacity: 0 }));
       const x = over ? -72 + Math.random() * 40 : X0 + 20 + Math.random() * (len - 20); if (!over && Math.abs(x) < ROADX) continue;
-      m.position.set(x, over ? 1 + Math.random() * 3 : WY + .25 + Math.random() * .7, over ? -52 - Math.random() * 12 : CZ + (Math.random() - .5) * 2.6);
+      m.position.set(x, over ? 1 + Math.random() * 3 : WY + .25 + Math.random() * .7, over ? -64 - Math.random() * 10 : CZ + (Math.random() - .5) * 2.6);
       const sc = over ? 11 + Math.random() * 7 : 5 + Math.random() * 4; m.scale.set(sc, sc * (over ? .3 : .22), 1); m.renderOrder = 4;
       m.userData = { base: over ? .1 : .16, ph: Math.random() * 6.28, sp: .12 + Math.random() * .18, over }; poplars.add(m); canalMist.push(m); }
     // Il Primo is a shape on the bridge, nothing more
@@ -1251,10 +1253,10 @@ export function createEmptying(G) {
       const tx = here ? p.x : SPOT.x + .6, tz = here ? Math.max(p.z + 1.8, CZ + TOPH + .6) : CZ + TOPH + 1;
       let near = 0;
       D.who.forEach((k, i) => { const n = ns[i]; if (!n) return; const side = i ? 1.3 : -.4;
-        const d = stepN(n, tx + side, tz + i * .5, 1.35, dt); n.lookAt = here ? tobiaHead() : null;
+        const d = stepN(n, tx + side, tz + i * .5, 1.7, dt); n.lookAt = here ? tobiaHead() : null;
         if (d < .3 || Math.hypot(n.object.position.x - p.x, n.object.position.z - p.z) < 2.6) { n.walking = false; faceTo(n, p.x, p.z, dt); near++; } });
       if (here && near && Math.hypot(ns[0].object.position.x - p.x, ns[0].object.position.z - p.z) < 3.4 && G.canAct() && !soc()?.S?.ui) ditchAsk(D, ns);
-      else if (here && D.t > 40 && G.canAct()) ditchAsk(D, ns);
+      else if (here && D.t > 70 && G.canAct()) ditchAsk(D, ns);
       return;
     }
     if (D.phase === 'ask') {
@@ -2070,7 +2072,7 @@ export function createEmptying(G) {
   // early only brings the next one closer. A mission that can no longer happen (too few left alive) is passed.
   const MISSIONS = [
     ['game', () => !!RITE.gameDone, 'THE KNIFE AND THE TAPE — SIT AT THE TABLE IN THE HOUSE. WAIT FOR THE RECORDER.'],
-    ['canal', () => !!RITE.canalDone, 'THE DITCH — BEHIND THE FARMHOUSE: THE DITCH UNDER THE BIG POPLAR. LOOK DOWN INTO THE WATER BY THE WHITE STAKE (E).'],
+    ['canal', () => !!RITE.canalDone, 'THE DITCH — BEHIND THE FARMHOUSE, ACROSS THE FIELD TO THE SOUTH-WEST: THE DITCH UNDER THE BIG POPLAR. LOOK DOWN INTO THE WATER BY THE WHITE STAKE (E).'],
     ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.'],
     ['plugs', () => RITE.plugsDone, 'THE EARPLUGS — GO BACK TO THE TABLE. LISTEN TO THE ROOM.']
   ];

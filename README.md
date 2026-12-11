@@ -44,6 +44,17 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 57 — the ditch out of the frame
+
+- **The ditch is out of the farmhouse's frame.** It has moved about 18 m further south and 32 m further west, so it lies across the field to the south-west, about 60 m from the porch. It is no longer directly behind the house.
+  - From the lane and the porch, where Il Primo waits, nothing stands behind the house: only the roof, the posts and the fog.
+  - The black poplar is a little lower, about 21 m. From the porch it is about 65 m away in the fog, at the edge of the frame, and from the start of the lane it can't be seen at all.
+  - The willows, the stake and the rope, the cipressini and the pioppeto moved with it, and the pioppeto now stands beyond the ditch, in the fog.
+  - The objective says where to go: *behind the farmhouse, across the field to the south-west*.
+  - The two who come down from the house walk a little faster, since the walk is longer.
+- **Nothing floats over the water any more.** Anything left over from the farmland where the ditch is cut (fence bars, crop rows, reeds) is now removed. Those were the boards hanging over the ditch.
+- **The industrial shed with lit windows** that stood next to the ditch's new place has gone far off to the south-west, as a glow in the fog.
+
 ## Version 56 — the plain, empty again
 
 - **The fields round the farmhouse are no longer a wood.** The 54 trees scattered at random over the farmland are gone. The plain is open to the fog on every side, as the Bassa is in Luigi Ghirri's photographs: flat ground, a few posts and a house, and the fog doing the rest. What trees are left stand where the plain keeps them:
