@@ -44,6 +44,22 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 56 — the plain, empty again
+
+- **The fields round the farmhouse are no longer a wood.** The 54 trees scattered at random over the farmland are gone. The plain is open to the fog on every side, as the Bassa is in Luigi Ghirri's photographs: flat ground, a few posts and a house, and the fog doing the rest. What trees are left stand where the plain keeps them:
+  - one oak alone in a field to the west (the *quercia camporile*, the lone oak left standing at a field boundary);
+  - another oak and a field maple far off;
+  - one *filare* of poplars along a distant scolo to the east, mostly swallowed by the fog.
+- **The ditch is a background, not a forest.**
+  - The Lombardy poplars on the far bank are now a short, sparser stretch west of the big poplar, so the sky stays open behind the house when seen from the lane.
+  - The pioppeto is smaller (two rows instead of three) and set further back, half in the fog, with its mist moved with it.
+  - The big black poplar and the willows by the stake are unchanged.
+- **The fog on the road is a little denser** (0.017 → 0.021), so what is 60 m away is almost gone.
+- Sources:
+  - Luigi Ghirri and Gianni Celati, *Il profilo delle nuvole* (Feltrinelli, 1989). See [doppiozero on the book](https://doppiozero.com/print/pdf/node/16944) and [Finzioni, Università di Bologna](https://finzioni.unibo.it/article/download/17974/16752/70272).
+  - Ghirri's late wish to photograph only the fog of his home region: [Mauro Zanchi, doppiozero](https://doppiozero.com/print/pdf/node/10279) and [Luigi Ghirri: ask the fog](https://en.doppiozero.com/node/5517).
+  - The loss of hedgerows and rows of trees from the plain after the war, which fell from about 100 m/ha to about 10 m/ha: [Regione Piemonte hedgerow guide](https://www.regione.piemonte.it/web/media/8101/download).
+
 ## Version 55 — Aurelio's paper, the ones who come down, the trees of the plain
 
 - **No traffic for now on the hospital drive.** The two lorries on the provinciale are switched off while the drive is being tuned, so the ride can be tested. To switch them back on, set `next: TRAFFIC.slice()` in `js/drive.js`.

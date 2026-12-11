@@ -969,10 +969,10 @@ function inChurchSightline(x, z) {
 // v55: the trees of the field edges and hedgerows of the plain, after what they are (js/trees.js): farnia (Quercus
 // robur) with a low, broad, crooked crown; field maple, small and round; and black poplars, upright, with burrs.
 // Each crown is a few dark masses and leaf cards cut out against the fog, never a ball.
-function addTree(group, x, z, h = 8, seed = 1) {
+function addTree(group, x, z, h = 8, seed = 1, only = null) {
   const root = new THREE.Group(); root.position.set(x, 0, z); group.add(root);
   root.userData.tree = true;
-  const rand = TREES.rng(seed * 7 + 3), kind = ['oak', 'maple', 'oak', 'poplar', 'maple'][Math.floor(rand() * 5)];
+  const rand = TREES.rng(seed * 7 + 3), pk = ['oak', 'maple', 'oak', 'poplar', 'maple'][Math.floor(rand() * 5)], kind = only || pk;
   const bk = TREES.barkMat(kind === 'poplar' ? 'nigra' : kind, [1, 3]), leafK = kind;
   const th = h * (kind === 'oak' ? .4 : kind === 'poplar' ? .55 : .45);
   const trunk = new THREE.Mesh(TREES.trunkGeo(th, h * .02 + .06, h * .04 + .12, 6, .08, 5), bk); trunk.position.y = th / 2; trunk.castShadow = true; trunk.rotation.z = (rand() - .5) * .08; root.add(trunk);
@@ -1399,7 +1399,7 @@ function addMachineComplex(group) {
 }
 
 function buildRoad() {
-  const z = newZone('road', 0xb6b9b5, .017, { minX: -68, maxX: 68, minZ: -65, maxZ: 65 }, [0, 0, 29]);
+  const z = newZone('road', 0xb6b9b5, .021, { minX: -68, maxX: 68, minZ: -65, maxZ: 65 }, [0, 0, 29]);
   // Road, drainage ditches, canal and the flat Po Valley horizon.
   addPlane(z.group, 0, .005, 0, 12, 130, M.asphalt);
   for (let x of [-6.6, 6.6]) addBox(z.group, x, .08, 0, .17, .15, 130, M.darkWood, { castShadow: false });
@@ -1417,13 +1417,12 @@ function buildRoad() {
   }
   const wire = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 17, 5), M.black); wire.position.set(13, 9.0, 33); wire.rotation.x = Math.PI / 2.5; z.group.add(wire);
   // Trees, weeds, fence fragments.
-  for (let i = 0; i < 54; i++) {
-    const x = (Math.random() - .5) * 125; const zz = (Math.random() - .5) * 115;
-    if (Math.abs(x) < 11 && zz > -20 && zz < 62) continue;   // keep the lane clear: the opening walk starts at z 47
-    if (Math.abs(x + 31) < 10) continue;
-    if (inChurchSightline(x, zz)) continue;   // v28: nothing grows between the road and the church in the collapse shot
-    addTree(z.group, x, zz, 5 + Math.random() * 6, i + 1);
-  }
+  // v56: the Bassa is not a wood. The fields round the farmhouse are open to the fog on every side; what trees
+  // there are stand where the plain keeps them: one oak left alone in a field (the "quercia camporile" that marked a
+  // boundary), another far off, and a single filare of poplars along a distant scolo, mostly swallowed by the fog.
+  const BASSA_TREES = [[-46, 24, 11, 'oak'], [53, -34, 9.5, 'oak'], [-58, -8, 8, 'maple']];
+  for (let zz = -52; zz <= 44; zz += 12) BASSA_TREES.push([61 + (zz % 3), zz, 12 + (zz % 5 + 5) % 5 * .6, 'poplar']);
+  BASSA_TREES.forEach(([x, zz, h, kind], i) => { if (!inChurchSightline(x, zz)) addTree(z.group, x, zz, h, i + 1, kind); });
   // Po Valley cultivation: maize rows, winter wheat and a flooded rice plot with narrow banks.
   addCropRows(z.group,48,-7,4,25,.98,'maize',31);
   addCropRows(z.group,-51,24,4,22,.94,'maize',42);

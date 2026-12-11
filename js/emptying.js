@@ -1013,11 +1013,12 @@ export function createEmptying(G) {
     const big = TREES.blackPoplar(7, { h: 24, lean: .05 }); big.position.set(SPOT.x - 3.4, 0, CZ + TOPH + 2.4); big.rotation.x = -.04; poplars.add(big);
     Z.solids.push({ minX: big.position.x - .95, maxX: big.position.x + .95, minZ: big.position.z - .95, maxZ: big.position.z + .95 });
     // the cipressini along the far bank: Lombardy poplars, columns of leaves
-    for (let x = X0 + 30; x < X1 - 2; x += 4.6) { if (Math.abs(x) < ROADX + 2) continue; const h = 16 + ((x * 7.3) % 1 + 1) % 1 * 6, zz = CZ - TOPH - 1.6;
+    // v56: only a short stretch of them, west of the poplar, so the sky stays open behind the house from the lane
+    for (let x = X0 + 30; x < -24; x += 7.5) { if (Math.abs(x) < ROADX + 2) continue; const h = 16 + ((x * 7.3) % 1 + 1) % 1 * 6, zz = CZ - TOPH - 1.6;
       const t = TREES.lombardy(Math.round(x * 13) + 900, { h }); t.position.set(x, 0, zz); t.rotation.y = x; poplars.add(t);
       Z.solids.push({ minX: x - .3, maxX: x + .3, minZ: zz - .3, maxZ: zz + .3 }); }
     // the pioppeto beyond: hybrid poplars (I-214) in a 6 m grid, boles pruned clear to six metres
-    for (let x = -46; x <= -10; x += 6) for (let zz = -48; zz >= -62; zz -= 6) { const h = 19 + Math.random() * 3, j = (Math.random() - .5) * .3;
+    for (let x = -70; x <= -34; x += 6) for (let zz = -54; zz >= -60; zz -= 6) { const h = 19 + Math.random() * 3, j = (Math.random() - .5) * .3;   // v56: smaller, further off, half in the fog
       const t = TREES.hybridPoplar(Math.round(x * 31 - zz * 7), { h }); t.position.set(x + j, 0, zz + j); t.rotation.y = Math.random() * 6; poplars.add(t);
       Z.solids.push({ minX: x + j - .3, maxX: x + j + .3, minZ: zz + j - .3, maxZ: zz + j + .3 }); }
     // pollarded white willows on the near bank, a capitozza; and one old willow never cut, leaning over the water
@@ -1027,8 +1028,8 @@ export function createEmptying(G) {
     // mist lying on the water and drifting east, thicker over the pioppeto
     const mt = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const x = 20 + Math.random() * 88, y = 40 + Math.random() * 48, r = 14 + Math.random() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     for (let i = 0; i < 70; i++) { const over = i >= 52, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: 0x8d918c, transparent: true, depthWrite: false, opacity: 0 }));
-      const x = over ? -48 + Math.random() * 42 : X0 + 20 + Math.random() * (len - 20); if (!over && Math.abs(x) < ROADX) continue;
-      m.position.set(x, over ? 1 + Math.random() * 3 : WY + .25 + Math.random() * .7, over ? -46 - Math.random() * 16 : CZ + (Math.random() - .5) * 2.6);
+      const x = over ? -72 + Math.random() * 40 : X0 + 20 + Math.random() * (len - 20); if (!over && Math.abs(x) < ROADX) continue;
+      m.position.set(x, over ? 1 + Math.random() * 3 : WY + .25 + Math.random() * .7, over ? -52 - Math.random() * 12 : CZ + (Math.random() - .5) * 2.6);
       const sc = over ? 11 + Math.random() * 7 : 5 + Math.random() * 4; m.scale.set(sc, sc * (over ? .3 : .22), 1); m.renderOrder = 4;
       m.userData = { base: over ? .1 : .16, ph: Math.random() * 6.28, sp: .12 + Math.random() * .18, over }; poplars.add(m); canalMist.push(m); }
     // Il Primo is a shape on the bridge, nothing more
@@ -1116,7 +1117,7 @@ export function createEmptying(G) {
   function waterTick(dt) {
     if (!poplars) return;
     const t = now();
-    for (const m of canalMist) { const u = m.userData; m.position.x += u.sp * dt; if (!u.over && m.position.x > X1 - 4) m.position.x = X0 + 20; if (!u.over && Math.abs(m.position.x) < ROADX + 1) m.position.x = ROADX + 1.2; if (u.over && m.position.x > -4) m.position.x = -48;
+    for (const m of canalMist) { const u = m.userData; m.position.x += u.sp * dt; if (!u.over && m.position.x > X1 - 4) m.position.x = X0 + 20; if (!u.over && Math.abs(m.position.x) < ROADX + 1) m.position.x = ROADX + 1.2; if (u.over && m.position.x > -28) m.position.x = -72;
       const cd = cam.getWorldPosition(E).distanceTo(m.position), near = Math.min(1, Math.max(0, (cd - 2.5) / 5));   // it thins to nothing as you walk into it
       m.material.opacity = u.base * near * (.65 + .35 * Math.sin(t * .2 + u.ph)) * (u.over ? 1 : Math.min(1, (X1 - m.position.x) / 8)); }
     if (SPL.pts) {
