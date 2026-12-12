@@ -43,6 +43,12 @@ const TEST_MODE = new URLSearchParams(location.search).has('test');
 // field, no lens distortion, fewer lights, a lower render resolution and at most 30 frames a second.
 const LOW_STRAIN = (() => { try { return localStorage.getItem('epi-lowstrain') === '1'; } catch (e) { return false; } })();
 const lowFx = new URLSearchParams(location.search).has('lowfx') || LOW_STRAIN;
+// v59 — lighter lens. The depth of field reuses the depth of the main render (no second pass over the
+// scene) and takes 17 samples instead of 41; bloom works on a quarter of the pixels; the Glitch and Bacon
+// grades are one shader; lamp (point-light) shadows are redrawn every fourth frame. ?fx=classic brings
+// back the v58 chain to compare; ?prof shows what each pass costs on this GPU.
+const FX_CLASSIC = new URLSearchParams(location.search).get('fx') === 'classic';
+const PROF_ON = new URLSearchParams(location.search).has('prof');
 const candles = [], rituals = [], tools = new Set(), seenMissions = new Set(), chapterCardsShown = new Set();
 let HEAD_TEX = null, JUMP_URL = null, PAINT_TEX = {}, atmo = { zone: null, nodes: [], timers: [], gain: null }, zoomPulse2 = 0;
 // v29: what an answer gives (a map, a key, a breath). An answer that goes badly no longer throws a
@@ -143,7 +149,8 @@ let lastDayAnnouncement = '';
 
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: FX_CLASSIC,   // v59: the scene is drawn into the composer's targets, so MSAA on the canvas only ever smoothed the final full-screen quad
+    alpha: false, powerPreference: 'high-performance' });
 } catch (error) {
   const fatal = $('fatal');
   fatal.textContent = `WEBGL IS UNAVAILABLE.\nOpen the game in an up-to-date desktop browser with hardware acceleration enabled.\nDetails: ${error.message}`;
@@ -228,10 +235,63 @@ const GlitchShader = {
       gl_FragColor=vec4(col,1.0);
     }`
 };
+// v59 — the depth of field, rebuilt for what it is used for here: the same focus, aperture and maximum blur
+// as three's BokehPass (the same circle: at most 0.4 * maxblur of the width, ~3 px), but it reads the depth
+// the main render has already written instead of drawing the whole scene a second time, and it takes 17
+// samples (two rings, bilinear) instead of 41. Pixels with less than a third of a pixel of blur are copied.
+const LensShader = {
+  uniforms: { tColor: { value: null }, tDepth: { value: null }, focus: { value: 4.5 }, aperture: { value: 0.00016 }, maxblur: { value: 0.0045 }, nearClip: { value: .08 }, farClip: { value: 190 }, aspect: { value: 1 }, texelX: { value: 1 / 1920 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    #include <packing>
+    varying vec2 vUv; uniform sampler2D tColor; uniform sampler2D tDepth;
+    uniform float focus; uniform float aperture; uniform float maxblur; uniform float nearClip; uniform float farClip; uniform float aspect; uniform float texelX;
+    void main(){
+      float viewZ = perspectiveDepthToViewZ(texture2D(tDepth, vUv).x, nearClip, farClip);
+      float b = abs(clamp((focus + viewZ) * aperture, -maxblur, maxblur));
+      vec3 c = texture2D(tColor, vUv).rgb;
+      if (b * 0.4 < texelX * 0.33) { gl_FragColor = vec4(c, 1.0); return; }
+      vec2 R = vec2(1.0, aspect) * b * 0.4;          // BokehShader's disc: round in pixels
+      vec3 acc = c;
+      for (int i = 0; i < 10; i++) { float a = float(i) * 0.6283185; acc += texture2D(tColor, vUv + vec2(cos(a), sin(a)) * R * 0.95).rgb; }
+      for (int i = 0; i < 6; i++) { float a = float(i) * 1.0471976 + 0.5235988; acc += texture2D(tColor, vUv + vec2(cos(a), sin(a)) * R * 0.55).rgb; }
+      gl_FragColor = vec4(acc / 17.0, 1.0);
+    }`
+};
+// The see-through things (mist sprites, the torch beam, smoke, dust) do not write depth in the main render,
+// but the old lens drew every object into its depth map, so for it the mist was a surface and the focus
+// stopped there. To keep that look they are put on layer 1 (refreshed twice a second) and their depth alone
+// is added on top of the main render's before the blur: a few hundred quads instead of the whole scene.
+const LENS_LAYER = 1;
+class LensPass extends Pass {
+  constructor(scene, camera) { super(); this.scene = scene; this.camera = camera; this.mat = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(LensShader.uniforms), vertexShader: LensShader.vertexShader, fragmentShader: LensShader.fragmentShader, depthTest: false, depthWrite: false }); this.uniforms = this.mat.uniforms; this.quad = new FullScreenQuad(this.mat);
+    this.veilMat = new THREE.MeshBasicMaterial({ colorWrite: false }); this.veilT = 0; }
+  setSize(w, h) { this.uniforms.aspect.value = w / h; this.uniforms.texelX.value = 1 / w; }
+  tagVeils() {
+    const see = (m) => m && m.transparent && !m.depthWrite;
+    this.scene.traverse(o => { if (!o.material || !(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return; const m = o.material; if (Array.isArray(m) ? m.some(see) : see(m)) o.layers.enable(LENS_LAYER); else o.layers.disable(LENS_LAYER); });
+  }
+  render(renderer, writeBuffer, readBuffer) {
+    const now = performance.now(); if (now - this.veilT > 500) { this.veilT = now; this.tagVeils(); }
+    { const sc = this.scene, cam = this.camera, bg = sc.background, ac = renderer.autoClear, mask = cam.layers.mask, sh = renderer.shadowMap.needsUpdate, mu = sc.matrixWorldAutoUpdate;
+      sc.background = null; sc.overrideMaterial = this.veilMat; renderer.autoClear = false; cam.layers.set(LENS_LAYER); renderer.shadowMap.needsUpdate = false; sc.matrixWorldAutoUpdate = false;
+      renderer.setRenderTarget(readBuffer); renderer.render(sc, cam);
+      sc.background = bg; sc.overrideMaterial = null; renderer.autoClear = ac; cam.layers.mask = mask; renderer.shadowMap.needsUpdate = sh; sc.matrixWorldAutoUpdate = mu; }
+    const u = this.uniforms; u.tColor.value = readBuffer.texture; u.tDepth.value = readBuffer.depthTexture; u.nearClip.value = this.camera.near; u.farClip.value = this.camera.far;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.quad.render(renderer);
+  }
+}
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-if (!lowFx) { bokeh = new BokehPass(scene, camera, { focus: 4.5, aperture: 0.00016, maxblur: 0.0045 }); composer.addPass(bokeh); }
+if (!lowFx && FX_CLASSIC) { bokeh = new BokehPass(scene, camera, { focus: 4.5, aperture: 0.00016, maxblur: 0.0045 }); composer.addPass(bokeh); }
+else if (!lowFx) {
+  // the main render writes its depth into a texture on both of the composer's buffers (they swap)
+  for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height);
+  bokeh = new LensPass(scene, camera); composer.addPass(bokeh);
+}
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.34, 0.62, 0.78);
+// v59: the bloom chain starts from a quarter of the pixels instead of half (its halo is wide and soft anyway)
+if (!FX_CLASSIC) { const set = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => set(Math.max(2, w / 2), Math.max(2, h / 2)); }
 composer.addPass(bloom); if (LOW_STRAIN) bloom.enabled = false;
 // v21 — epistaxis: not a red screen. The material of the world changes: wood towards skin,
 // plaster wet and veined, the dark turning to velvet, the image drawn in too close to see well.
@@ -275,10 +335,45 @@ const FleshShader = {
       gl_FragColor = vec4(col, 1.0);
     }`
 };
-const glitchPass = new ShaderPass(GlitchShader);
+// v59: Glitch then Bacon, as one shader (one full-screen pass less). Bacon reads the glitched picture at its
+// smeared coordinate, so the glitch is computed there; the arithmetic is the same as the two passes.
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, strength: { value: 0.12 }, grade: { value: 0.6 }, smear: { value: 0.05 } },
+  vertexShader: GlitchShader.vertexShader,
+  fragmentShader: `
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float time; uniform float strength; uniform float grade; uniform float smear;
+    float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123); }
+    vec3 glitch(vec2 uv){
+      float row=floor(uv.y*190.0);
+      float tear=step(0.992,hash(vec2(row,floor(time*7.0))))*strength;
+      uv.x += (hash(vec2(row,time))-0.5)*tear*0.13;
+      float chroma=(hash(vec2(floor(uv.y*90.0),floor(time*3.0)))-0.5)*0.003*strength;
+      vec3 col=vec3(texture2D(tDiffuse,uv+vec2(chroma,0.0)).r, texture2D(tDiffuse,uv).g, texture2D(tDiffuse,uv-vec2(chroma,0.0)).b);
+      col += (hash(uv*vec2(900.0,650.0)+time*13.0)-0.5)*0.075*strength;
+      col -= sin(uv.y*920.0)*0.012*strength;
+      return col;
+    }
+    void main(){
+      vec2 c = vUv - 0.5; float r = length(c);
+      vec3 col = glitch(vUv + c * smear * r * r);
+      float l = dot(col, vec3(0.299, 0.587, 0.114));
+      vec3 umber = mix(vec3(l), col, 0.45) * vec3(1.06, 0.9, 0.74);
+      col = mix(col, umber, grade * 0.65);
+      col = mix(col, vec3(0.20, 0.03, 0.03), (1.0 - l) * grade * 0.30);
+      col *= mix(1.0, smoothstep(0.92, 0.22, r), grade * 0.48);
+      col *= 0.985 + 0.015 * sin(time * 23.0);
+      float sx = fract(sin(floor(time * 6.0) * 91.7) * 4375.5);
+      float scratch = smoothstep(0.0015, 0.0, abs(vUv.x - sx)) * step(0.55, fract(sin(floor(time * 6.0) * 13.1) * 917.3));
+      col = mix(col, vec3(0.86, 0.82, 0.72), scratch * 0.18 * grade);
+      col = max(col, vec3(0.022, 0.019, 0.015));
+      gl_FragColor = vec4(col, 1.0);
+    }`
+};
+// both names point at the one pass when merged: the loop sets time/strength on one and time/grade/smear on the other
+const glitchPass = new ShaderPass(FX_CLASSIC ? GlitchShader : GradeShader);
 composer.addPass(glitchPass);
-const baconPass = new ShaderPass(BaconShader);
-composer.addPass(baconPass);
+const baconPass = FX_CLASSIC ? new ShaderPass(BaconShader) : glitchPass;
+if (FX_CLASSIC) composer.addPass(baconPass);
 const fleshPass = new ShaderPass(FleshShader); fleshPass.enabled = false; composer.addPass(fleshPass);
 // v39 — the lens closes in when the plot thickens: a barrel (fish-eye) distortion with a dark, slightly
 // smeared rim, set by how much the house is plotting around Tobia, with short pulses when he sees
@@ -348,6 +443,40 @@ function updateFish(dt) {
   FISH.v += (target - FISH.v) * Math.min(1, dt * (target > FISH.v ? 1.2 : .5));
   fishPass.uniforms.k.value = FISH.v; fishPass.uniforms.rim.value = Math.min(1, FISH.v * 3); fishPass.enabled = FISH.v > .004 && !LOW_STRAIN;
 }
+// v59 — ?prof: what each pass costs on this machine's GPU (EXT_disjoint_timer_query_webgl2, desktop Chrome
+// and Edge; Firefox and Safari do not expose it, and then only the frame rate is shown). Shadow maps are
+// timed apart from the scene they are drawn for. The numbers are milliseconds per frame, averaged over half
+// a second; a pass that is switched off costs nothing and is listed as 0.
+const PROF = (() => {
+  if (!PROF_ON) return null;
+  const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const el = document.createElement('div'); el.id = 'prof-overlay';
+  el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;font:11px/1.4 "IBM Plex Mono",monospace;color:#e2ddd0;background:rgba(0,0,0,.74);padding:7px 10px;white-space:pre;pointer-events:none';
+  document.body.appendChild(el);
+  const names = new Map([[bokeh, FX_CLASSIC ? 'Bokeh' : 'Lente (DoF)'], [bloom, 'Bloom'], [glitchPass, FX_CLASSIC ? 'Glitch' : 'Glitch+Bacon'], [fleshPass, 'Flesh'], [moshPass, 'Mosh'], [fishPass, 'Fish']]);
+  if (FX_CLASSIC) names.set(baconPass, 'Bacon');
+  const order = ['Scena', 'Ombre', ...composer.passes.map(p => names.get(p)).filter(Boolean)];
+  const pending = [], sum = {}, stack = []; let active = null, frames = 0, cpu = 0, shown = performance.now();
+  const begin = (n) => { if (!ext) return; const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); pending.push({ q, n }); active = n; };
+  const end = () => { if (!ext || !active) return; gl.endQuery(ext.TIME_ELAPSED_EXT); active = null; };
+  const push = (n) => { const prev = active; end(); stack.push(prev); begin(n); };
+  const pop = () => { end(); const prev = stack.pop(); if (prev) begin(prev); };
+  for (const p of composer.passes) { const n = p instanceof RenderPass ? 'Scena' : names.get(p); if (!n) continue; const f = p.render.bind(p); p.render = (...a) => { push(n); f(...a); pop(); }; }
+  { const sm = renderer.shadowMap, f = sm.render.bind(sm); sm.render = (...a) => { if (!sm.needsUpdate) return f(...a); push('Ombre'); f(...a); pop(); }; }
+  return {
+    frame(cpuMs) {
+      frames++; cpu += cpuMs;
+      if (ext) { const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
+        while (pending.length && gl.getQueryParameter(pending[0].q, gl.QUERY_RESULT_AVAILABLE)) { const { q, n } = pending.shift(); if (!disjoint) sum[n] = (sum[n] || 0) + gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); }
+        if (pending.length > 600) pending.splice(0, pending.length - 600).forEach(x => gl.deleteQuery(x.q)); }
+      const now = performance.now(); if (now - shown < 500) return;
+      const k = 1 / frames, fps = frames * 1000 / (now - shown), db = renderer.getDrawingBufferSize(new THREE.Vector2());
+      let total = 0; const rows = order.map(n => { const v = (sum[n] || 0) * k; total += v; return n.padEnd(14) + v.toFixed(2).padStart(7); });
+      el.textContent = `EFFETTI ${FX_CLASSIC ? 'classic (v58)' : 'v59'} · ${db.x}×${db.y}\n` + (ext ? `GPU ms/frame\n${rows.join('\n')}\n${'TOTALE GPU'.padEnd(14)}${total.toFixed(2).padStart(7)}\n` : 'timer GPU non disponibile qui\n') + `${'CPU loop'.padEnd(14)}${(cpu * k).toFixed(2).padStart(7)}\n${'FPS'.padEnd(14)}${fps.toFixed(0).padStart(7)}`;
+      frames = 0; cpu = 0; shown = now; for (const n in sum) sum[n] = 0;
+    }
+  };
+})();
 
 // -----------------------------------------------------------------------------
 // Procedural materials and geometry
@@ -4767,6 +4896,7 @@ let _lastFrame = 0;
 function loop() {
   requestAnimationFrame(loop);
   if (LOW_STRAIN) { const n = performance.now(); if (n - _lastFrame < 31) return; _lastFrame = n; }   // v40: half the frames, half the heat
+  const _cpu0 = PROF ? performance.now() : 0;
   const dt = Math.min(clock.getDelta(), .04); const t = performance.now();
   if (gameStarted && !gameEnded) {
     updatePlayer(dt); updateCemeteryTrap(); updateTargets(); animateZone(t, dt); updateCultSequence(dt,t);
@@ -4789,6 +4919,7 @@ function loop() {
   updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt); updateFish(dt); updateMosh(dt);
   lightBudget(dt); shadowTick();
   perilCamPre(t); emptying?.renderPre(); composer.render(); emptying?.renderPost(); perilCamPost();
+  PROF?.frame(performance.now() - _cpu0);
 }
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
@@ -8369,7 +8500,7 @@ const LIGHT_BUDGET = LOW_STRAIN ? { point: 3, spot: 2, spotShadow: 0 } : { point
 function lightBudget(dt) {
   if (!zone) return;
   _lb.t -= dt; if (_lb.zone === zone && _lb.t > 0) return; _lb.t = .35;
-  if (_lb.zone !== zone) { _lb.zone = zone; _lb.list = []; _lb.seen = new WeakSet(); }
+  if (_lb.zone !== zone) { _lb.list.forEach(l => { l.userData.shStale = true; }); _lb.zone = zone; _lb.list = []; _lb.seen = new WeakSet(); }
   // lights found in the zone the first time they are switched on are managed; ones that game code keeps
   // switched off by hiding them (car headlights) are left alone
   zone.group.traverse(o => { if (o.isLight && (o.isPointLight || o.isSpotLight) && !_lb.seen.has(o)) { _lb.seen.add(o); if (o.visible) _lb.list.push(o); } });
@@ -8379,7 +8510,20 @@ function lightBudget(dt) {
   for (const [k, arr] of Object.entries(kinds)) { if (arr.length <= LIGHT_BUDGET[k]) { arr.forEach(x => x.l.visible = true); continue; } arr.sort((a, b) => a.score - b.score); arr.forEach((x, i) => { x.l.visible = i < LIGHT_BUDGET[k]; }); }
 }
 renderer.shadowMap.autoUpdate = false; let _shadowFrame = 0;
-function shadowTick() { renderer.shadowMap.needsUpdate = (++_shadowFrame & 1) === 0 || !!storyScene; }
+// v59: a lamp's shadow (a point light) is a cube: six more drawings of the room. Those are redrawn every
+// fourth frame instead of every other; the torch, the moon and the spot lamps keep their rate.
+function shadowTick() {
+  const on = (++_shadowFrame & 1) === 0 || !!storyScene; renderer.shadowMap.needsUpdate = on;
+  if (!on || FX_CLASSIC) return;
+  const cube = (_shadowFrame & 3) === 0;
+  for (const l of _lb.list) {
+    if (!l.isPointLight || !l.castShadow) continue;
+    // a lamp that has just been switched on (or met for the first time) draws its cube at once
+    if (!l.visible) { l.userData.shStale = true; continue; }
+    if (l.shadow.autoUpdate || l.userData.shStale) { l.shadow.autoUpdate = false; l.userData.shStale = false; l.shadow.needsUpdate = true; }
+    else if (cube) l.shadow.needsUpdate = true;
+  }
+}
 // =============================================================================
 // v40 — DYING. When an attack is not answered, the killing is shown through Tobia's own eyes, close and
 // slow, with the weapon in frame, and then his eyes follow his body down to the floor and close. The
