@@ -1,0 +1,300 @@
+#!/usr/bin/env node
+// =============================================================================
+// The mandatory path, played end to end by a bot, with the house alive.
+//
+//   npm run test:path                 the whole chain, from the porch to an ending
+//   npm run test:path -- --until=ditch     stop once the ditch is done
+//   npm run test:path -- --busy       keep the house permanently busy while the
+//                                      two from the house should come to the ditch
+//   npm run test:path -- --headed     watch it in a window
+//
+// What it does: serves the repository on a local static server, opens the game
+// in Chromium (Playwright) with ?test, and walks the one road to the record:
+// the clues and the talks that open them, the three candles, the eighth clue,
+// the dark room (the archive), the church coming down, the tea with Il Primo,
+// the hooks, then the house's own four: the knife and the tape, the ditch, the
+// hospital drive, the earplugs, and finally the platter.
+//
+// Nothing in the game is switched off. The house's social life, the tragedies
+// and the timers all run as in play; the bot only stands where a player would
+// stand and presses E (it calls the same inspectTarget the E key calls), closes
+// papers, answers dialogue and table questions with the first answer, and waits.
+// Each step has a time limit in game seconds; a step that never comes is
+// reported with the objective text and the story flags at that moment, and a
+// screenshot is saved in tests/output/.
+//
+// Speed: the page clock is driven by Playwright (page.clock), the WebGL draw is
+// skipped (the update loop still runs every frame) and frames are 40 ms, so the
+// whole chain takes about 8–15 minutes of real time instead of most of an hour.
+//
+// Offline: Three.js 0.160.0 is served from node_modules/three when it is
+// installed (npm install), otherwise it is fetched from jsDelivr as the game
+// does. Every other outside request (fonts, archival photos) is dropped.
+// =============================================================================
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.join(ROOT, 'tests', 'output');
+const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
+const UNTIL = args.until || 'ending';        // ditch | hospital | ending
+const BUSY = !!args.busy;
+
+// ---- Playwright: the project's own copy, or one installed globally -------------------------------
+const require = createRequire(import.meta.url);
+let playwright;
+for (const where of [ROOT, process.env.PLAYWRIGHT_PATH, '/opt/node-tools/node_modules/playwright'].filter(Boolean)) {
+  try { playwright = require(require.resolve('playwright', { paths: [where] })); break; } catch (e) { /* next */ }
+}
+if (!playwright) { console.error('Playwright not found. Run: npm install && npx playwright install chromium'); process.exit(2); }
+const THREE_DIR = (() => { try { return path.resolve(path.dirname(require.resolve('three', { paths: [ROOT] })), '..'); } catch (e) { return null; } })();
+
+// ---- a static server for the repository --------------------------------------------------------
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.aiff': 'audio/aiff', '.json': 'application/json', '.md': 'text/plain' };
+const server = http.createServer((req, res) => {
+  const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const file = path.join(ROOT, rel.endsWith('/') ? rel + 'index.html' : rel);
+  if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
+  fs.readFile(file, (err, body) => {
+    if (err) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream' }); res.end(body);
+  });
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}`;
+
+// ---- the browser -------------------------------------------------------------------------------
+const browser = await playwright.chromium.launch({
+  headless: !args.headed,
+  args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+});
+const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+const pageErrors = [];
+page.on('pageerror', e => pageErrors.push(e.message));
+page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR_/.test(m.text())) pageErrors.push(m.text()); });
+await page.route(u => u.origin !== BASE && !/cdn\.jsdelivr\.net\/npm\/three@/.test(u.href), r => r.abort());
+await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\//, r => {
+  if (!THREE_DIR) return r.continue();
+  const sub = new URL(r.request().url()).pathname.replace(/^\/npm\/three@0\.160\.0\//, '');
+  r.fulfill({ path: path.join(THREE_DIR, sub), contentType: 'text/javascript' });
+});
+await page.clock.install();
+await page.addInitScript(() => {
+  // 40 ms frames: the game caps a frame at 40 ms, so this is the most game time a frame can carry
+  window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 40);
+  window.cancelAnimationFrame = (h) => clearTimeout(h);
+});
+await page.goto(`${BASE}/index.html?test`);
+for (let i = 0; i < 240 && !(await page.evaluate(() => !!window.__epi)); i++) await page.clock.runFor(500);
+if (!(await page.evaluate(() => !!window.__epi))) { console.error('The game did not load.', pageErrors.join('\n')); await finish(2); }
+
+// ---- the bot, inside the page ------------------------------------------------------------------
+await page.evaluate((busy) => {
+  const E = window.__epi, $ = (id) => document.getElementById(id);
+  const draw = E.renderer.render;
+  E.renderer.render = () => {};   // the update loop runs; only the draw is skipped
+  window.__draw = (on) => { E.renderer.render = on ? draw : () => {}; };
+  const zoneName = () => Object.entries(E.zones).find(([, z]) => z.group.visible)?.[0];
+  const B = window.__bot = {
+    answers: [], zone: zoneName,
+    find: (zn, id) => E.zones[zn]?.interactables.find(i => i.id === id),
+    // through a door of the house: the same spawn a door into that place uses
+    go(zn) {
+      if (zoneName() === zn) return;
+      for (const z of Object.values(E.zones)) for (const i of z.interactables) if (i.type === 'door' && i.destination === zn) { E.enterZone(zn, i.spawn); return; }
+    },
+    // stand within reach of a thing and press E on it
+    use(zn, id) {
+      B.go(zn); const it = B.find(zn, id); if (!it) return `not in ${zn}: ${id}`;
+      const pt = it.type === 'npc' ? it.object.position : (it.point || it.object.position), a = E.playerAnchor.position;
+      const d = Math.min(1.2, (it.radius || 3) * .6), dx = a.x - pt.x, dz = a.z - pt.z, L = Math.hypot(dx, dz) || 1;
+      a.set(pt.x + dx / L * d, 0, pt.z + dz / L * d);
+      E.inspectTarget(it); return 'ok';
+    },
+    atTable() { const T = E.storyRef.tableSeats; E.playerAnchor.position.set(T.top[0] + 1.2, 0, T.top[1] + 2.4); },
+    state() {
+      const R = E.emptying().RITE;
+      return { zone: zoneName(), objective: $('objective-text').textContent, flags: [...E.storyFlags], clues: [...E.collected],
+        input: E.tragedyBusy().input, ditch: R.ditch?.phase || null, hospital: R.hospital?.phase || null,
+        ended: $('death-screen').classList.contains('active') ? 'death: ' + $('death-title').textContent : $('ending-screen').classList.contains('active') ? 'ending' : null };
+    },
+    // whatever is open on the screen: papers are closed, questions get the first answer
+    popups() {
+      const did = [];
+      if (E.docOpen()) { E.closeDocument(); did.push('closed a paper'); }
+      const opts = [...$('dialogue-options').querySelectorAll('button')];
+      if ($('subtitle-wrap').classList.contains('visible') && opts.length) {
+        const pick = opts.find(b => b.id === 'dialogue-end') || opts[0];
+        did.push(`${$('speaker').textContent}: ${pick.textContent.replace(/^\[.*?\]/, '')}`); pick.click();
+      }
+      const so = [...$('social').querySelectorAll('button')];
+      if ($('social').classList.contains('visible') && so.length) {
+        const title = $('social').querySelector('.social-title')?.textContent || '';
+        B.answers.push([title, so[0].textContent]); did.push(`${title}: ${so[0].textContent.replace(/^\d/, '')}`); so[0].click();
+      }
+      // the intruder in the dark room: into the wardrobe, doors shut, torch off; out when he has gone
+      const obj = $('objective-text').textContent;
+      if (/^HIDE: THE WARDROBE/.test(obj) && zoneName() === 'darkroom') {
+        if (!E.WARD.inside) { E.wardrobeIn(); did.push('into the wardrobe'); }
+        else if (!E.wardHidden()) { if (E.torch) { E.toggleFlashlight(); did.push('torch off'); } else { E.wardrobeKey(); did.push('wardrobe shut'); } }
+      } else if (E.WARD.inside && !/KEEP STILL/.test(obj)) { E.wardrobeKey(); did.push('out of the wardrobe'); }
+      return did;
+    }
+  };
+  // --busy: the rest of the house never stops (a session at the table, a gathering, somebody's plot),
+  // as in real play; v57 waited for it to stop before the two came down to the ditch
+  if (busy) { const X = E.society().ext, was = X.busy; X.busy = () => { const R = E.emptying().RITE; return (!!R.ditch && !R.canalDone) || was(); }; }
+  E.startGame();
+}, BUSY);
+
+// ---- the driver --------------------------------------------------------------------------------
+const T0 = Date.now(); let gameT = 0;
+const stamp = () => `${String(Math.round(gameT)).padStart(5)} s game · ${String(Math.round((Date.now() - T0) / 1000)).padStart(4)} s real`;
+const state = () => page.evaluate(() => window.__bot.state());
+class Stuck extends Error {}
+
+// let the game run, answering what opens, until the goal holds or the time (game seconds) runs out
+async function until(label, goal, { max = 180, chunk = 500, endOk = false, quiet = false } = {}) {
+  for (let s = 0; ; s += chunk / 1000) {
+    if (await page.evaluate(goal)) { if (!quiet) console.log(`  ✓ ${label.padEnd(44)} ${stamp()}`); return; }
+    const st = await state();
+    if (st.ended && !endOk) throw new Stuck(`${label}: the game ended (${st.ended})`);
+    if (s >= max) throw new Stuck(`${label}: not reached in ${max} s of game time`);
+    for (const d of await page.evaluate(() => window.__bot.popups())) console.log(`      · ${d.slice(0, 90)}`);
+    await page.clock.runFor(chunk); gameT += chunk / 1000;
+  }
+}
+const canAct = () => window.__epi.tragedyBusy().input && !window.__epi.WARD.inside;
+// press E on one thing, as often as it takes, until its goal holds
+async function task(label, zone, id, goal, { max = 120, tries = 6 } = {}) {
+  for (let k = 0; ; k++) {
+    if (await page.evaluate(goal)) { console.log(`  ✓ ${label.padEnd(44)} ${stamp()}`); return; }
+    if (k >= tries) throw new Stuck(`${label}: still not done after pressing E ${tries} times on ${zone}/${id}`);
+    await until(`(free to act for: ${label})`, canAct, { max: 400, chunk: 1000, quiet: true });
+    const r = await page.evaluate(([z, i]) => window.__bot.use(z, i), [zone, id]);
+    if (r !== 'ok') throw new Stuck(`${label}: ${r}`);
+    try { await until(label, goal, { max: max / tries, quiet: true }); } catch (e) { if (/ended/.test(e.message)) throw e; }
+  }
+}
+const flag = (f) => new Function(`return window.__epi.storyFlags.has(${JSON.stringify(f)})`);
+const clue = (c) => new Function(`return window.__epi.collected.has(${JSON.stringify(c)})`);
+const rite = (expr) => new Function(`const R = window.__epi.emptying().RITE; return !!(${expr});`);
+const inZone = (z) => new Function(`return window.__bot.zone() === ${JSON.stringify(z)}`);
+const door = (from, to) => task(`walk: ${from} → ${to}`, from, 'door_' + to, inZone(to));
+const atTable = () => page.evaluate(() => window.__bot.atTable());
+const section = (t) => console.log(`\n${t}`);
+
+async function run() {
+  section('THE PORCH AND THE CLUES');
+  await until('the title is gone, Tobia can move', canAct, { max: 60 });
+  await task('Il Primo on the porch', 'road', 'npc_the_first', flag('primo-first-contact'));
+  await task('into the farmhouse', 'road', 'door_home', flag('visited-home'));
+  await task('talk to Ines', 'home', 'npc_ines', flag('talked-ines'));
+  await task('clue: the seating list', 'home', 'list', clue('list'));
+  await task('talk to Ottavio', 'home', 'npc_ottavio', flag('talked-ottavio'));
+  await task('clue: the tuning fork', 'home', 'fork', clue('fork'));
+  await task('clue: the carved beam', 'home', 'beam', clue('beam'));
+  await door('home', 'road');
+  await task('clue: the 1977 newspaper', 'road', 'clipping', clue('clipping'));
+  await door('road', 'church');
+  await task('talk to Don Remo', 'church', 'npc_don_remo', flag('talked-remo'));
+  await task('clue: the mass register', 'church', 'mass', clue('mass'));
+
+  section('THE CANDLES');
+  for (const c of ['candle_-1.2_-14.4', 'candle_0_-14.4', 'candle_1.2_-14.4'])
+    await task(`light ${c.replace('candle_', 'the candle at ')}`, 'church', c, new Function(`return !!window.__bot.find('church', ${JSON.stringify(c)})?.candle?.lit`));
+  await until('the altar is lit', flag('altar-lit'), { max: 10 });
+  await door('church', 'road');
+  await door('road', 'ruin');
+  await task('talk to the widow', 'ruin', 'npc_the_widow', flag('talked-widow'));
+  await task('clue: the burned photograph', 'ruin', 'photo', clue('photo'));
+  await task('clue: the answering machine', 'ruin', 'voicemail', clue('voicemail'));
+  await door('ruin', 'road');
+  await door('road', 'abattoir');
+  await task('clue 8: the slaughterhouse ledger', 'abattoir', 'butcher-ledger', clue('butcher-ledger'));
+  await until('eight clues', () => window.__epi.collected.size >= 8, { max: 5 });
+
+  section('THE ARCHIVE (THE DARK ROOM)');
+  await door('abattoir', 'road');
+  await door('road', 'home');
+  await door('home', 'cellar');
+  await door('cellar', 'darkroom');
+  for (const r of ['dark-heater', 'dark-earplugs', 'dark-book', 'dark-reel', 'dark-report', 'dark-script'])
+    await task(`record: ${r.replace('dark-', 'the ')}`, 'darkroom', r, flag(r), { max: 300 });
+  await until('the dark room is searched', flag('darkroom-cleared'), { max: 300, chunk: 1000 });
+  await task('walk: darkroom → cellar', 'darkroom', 'door_cellar', inZone('cellar'), { max: 400 });
+  await door('cellar', 'home');
+  await door('home', 'road');
+
+  section('THE CHURCH COMES DOWN');
+  await until('the church comes down (watched from the road)', flag('church-collapsed'), { max: 400, chunk: 1000 });
+
+  section('THE TEA, AND THE HOOKS');
+  await door('road', 'abattoir');
+  await until('the forest is counted as done (car cut)', flag('escaped-forest'), { max: 30 });
+  await task('tea with Il Primo', 'abattoir', 'npc_the_first', flag('first-tea'), { max: 300 });
+  await task('the hanging bodies', 'abattoir', 'abattoir_ropes', flag('carcasses-decided'));
+  await door('abattoir', 'road');
+  await door('road', 'home');
+
+  section('THE KNIFE AND THE TAPE');
+  await atTable();
+  await until('Dario sets the recorder on the table', rite('R.game || R.gameDone'), { max: 400, chunk: 1000 });
+  await until('the knife is laid in front of Tobia', rite('R.game?.phase === "offer" || R.gameDone'), { max: 300, chunk: 1000 });
+  await until('he does not take it; the knife goes back', rite('R.gameDone'), { max: 120, chunk: 1000 });
+  await door('home', 'road');
+
+  section('THE DITCH');
+  await task('look into the water by the white stake', 'road', 'canal-rope', rite('R.ropeFound'));
+  await until('the paper on the rope is read', rite('R.ditch'), { max: 120 });
+  await until('two from the house come down', rite('R.ditch && R.ditch.phase !== "wait"'), { max: 120 });
+  await until('the question at the bank', rite('R.ditch && R.ditch.phase !== "come" && R.ditch.phase !== "wait" || R.canalDone'), { max: 150 });
+  await until('the ditch is done', rite('R.canalDone'), { max: 150 });
+  if (UNTIL === 'ditch') return;
+
+  section('THE HOSPITAL (THE CAR)');
+  await door('road', 'home');
+  await atTable();
+  await until('somebody goes down at the table', rite('R.hospital'), { max: 300, chunk: 1000 });
+  await until('carried out to the car; the drive begins', rite('R.hospital?.phase === "drive"'), { max: 200, chunk: 1000 });
+  await until('the drive ends', rite('R.hospitalDone'), { max: 240, chunk: 1000 });
+  await door('road', 'home');
+  await atTable();
+  await until('the table is told', rite('R.hospital?.phase === "reported"'), { max: 120, chunk: 1000 });
+  if (UNTIL === 'hospital') return;
+
+  section('THE EARPLUGS, AND THE PLATTER');
+  await until('the earplugs', rite('R.plugs || R.plugsDone'), { max: 300, chunk: 1000 });
+  await until('the fall, the white table, waking', rite('R.plugsDone'), { max: 300, chunk: 1000 });
+  await until('nothing left in the house', () => window.__epi.emptying().pending().length === 0, { max: 30 });
+  await door('home', 'cellar');
+  await task('listen to the White', 'cellar', 'listen', flag('listened-to-white'));
+  await until('an ending', () => !!window.__bot.state().ended, { max: 400, chunk: 1000, endOk: true });
+  const st = await state(); if (st.ended !== 'ending') throw new Stuck(`expected an ending, got ${st.ended}`);
+}
+
+async function finish(code) { await browser.close().catch(() => {}); server.close(); process.exit(code); }
+
+console.log(`EPISTASSI — the mandatory path${BUSY ? ' (house kept busy)' : ''}, until: ${UNTIL}${THREE_DIR ? '' : ' (Three.js from jsDelivr)'}`);
+try {
+  await run();
+  const errs = [...new Set(pageErrors)];
+  if (errs.length) console.log(`\n${errs.length} script error(s) in the page while playing:\n  ` + errs.slice(0, 10).join('\n  '));
+  console.log(`\nPASS — ${stamp()}`);
+  await finish(errs.length ? 1 : 0);
+} catch (e) {
+  const st = await state().catch(() => null);
+  console.log(`\nFAIL — ${e.message}`);
+  if (st) console.log(`  where:     ${st.zone}\n  objective: ${st.objective}\n  ditch: ${st.ditch} · hospital: ${st.hospital} · free to act: ${st.input}\n  flags:     ${st.flags.join(' ')}`);
+  if (pageErrors.length) console.log('  page errors:\n    ' + [...new Set(pageErrors)].slice(0, 10).join('\n    '));
+  fs.mkdirSync(OUT, { recursive: true });
+  await page.evaluate(() => window.__draw(true)).catch(() => {}); await page.clock.runFor(200).catch(() => {});
+  await page.screenshot({ path: path.join(OUT, 'fail.png') }).catch(() => {});
+  if (st) fs.writeFileSync(path.join(OUT, 'fail.json'), JSON.stringify(st, null, 2));
+  if (!(e instanceof Stuck)) console.log(e.stack);
+  await finish(1);
+}
