@@ -1040,6 +1040,21 @@ Drawn from the images in `assets/inspiration/`, as mood rather than copies.
 
 Use a current desktop browser with WebGL. Do not open `index.html` as a `file://` document. Three.js 0.160.0 is loaded from a pinned jsDelivr URL, so an Internet connection is required for the engine and credited archival portrait photographs. If those photographs fail, procedural 3D faces remain.
 
+## Test: the mandatory path
+
+`tests/mandatory-path.mjs` plays the one road to the record from start to finish with the house alive: the clues and the talks that open them, the three candles, the eighth clue, the dark room, the church coming down, the tea, the hooks, then the knife and the tape, the ditch, the hospital drive, the earplugs and the platter. Nothing is switched off: the table's social life, the tragedies and every timer run as in play. A bot stands where a player would stand, presses E, closes papers, gives the first answer to every question and waits. A step that never comes fails the test with the objective text and the story flags at that moment, and a screenshot in `tests/output/`.
+
+```
+npm install
+npx playwright install chromium      # once
+npm run test:path                    # the whole chain, about 15 minutes
+npm run test:path -- --until=ditch   # stop after the ditch, about 7 minutes
+npm run test:path -- --busy          # keep the house permanently busy while the two should come to the ditch
+npm run test:path -- --headed        # watch it in a window
+```
+
+The page clock is driven by Playwright and the 3D draw is skipped (the update loop still runs every frame), so it is faster than playing. Three.js is served from `node_modules` when installed, so no connection is needed. Run against v57, it stops at the ditch with "STAY BY THE DITCH. READ WHAT WAS TIED TO THE ROPE.", the regression fixed in v58.
+
 ## Publishing with GitHub Pages
 
 1. Upload the repository contents to the root of the repository.
