@@ -146,7 +146,7 @@ export function createSociety(G) {
     if (seen.length) tense(.05 + seen.length * .02);
     if (['earplugs-take', 'earplugs-move', 'chair-aurelio'].includes(act) && seen.includes('dario') && (S.rel.dario.marked || S.rel.dario.grievance > 2.2)) click('dario', act === 'chair-aurelio' ? 'You sat in Aurelio’s chair, bleeding. Dario saw the marked one take the place of the first one to be full, and decided it was a sign that it must be finished.' : 'You put your hands on Il Primo’s earplugs. To Dario it was a desecration by the one already chosen.');
     if (['photo-take', 'photo-tear'].includes(act) && seen.includes('gabri')) click('gabri', act === 'photo-tear' ? 'He watched you tear the only face that ever looked at him.' : 'He watched you put his mother in your pocket.');
-    if (act === 'bowl-eat' && seen.includes('anna') && !has('anna-asked')) click('anna', 'You ate a dead man’s supper in front of his widow, without being asked. For forty years nobody had touched it.');
+    if (act === 'bowl-eat' && seen.includes('anna') && !has('anna-asked')) click('anna', 'You ate a dead man’s supper in front of his widow, without being asked. For four winters nobody had touched it.');
     if (act === 'keys-take' && seen.includes('walter')) click('walter', 'You took his keys while he was looking at you. A task with a variable in it cannot be finished.');
     return seen;
   }
@@ -586,7 +586,7 @@ export function createSociety(G) {
     if (B.stain >= 2 && has('dario') && !S.asked?.has('dario:blood')) list.push(() => ask('dario', 'blood'));
     if (has('sergio') && has('dario') && !S.cigOffered) list.push(() => cigarette());
     if (has('dario') && has('sergio') && !S.didHumil?.has('dario')) list.push(() => humiliation('dario', 'sergio', 'DARIO: Sergio believes in nothing. He stays for the soup.', 'SERGIO: The soup is very good.'));
-    if (has('walter') && has('gabri') && !S.didHumil?.has('walter')) list.push(() => humiliation('walter', 'gabri', 'WALTER: Nineteen, and he sits by the fridge like a dog waiting for a door.', '(Gabri looks at his hands.)'));
+    if (has('walter') && has('gabri') && !S.didHumil?.has('walter')) list.push(() => humiliation('walter', 'gabri', 'WALTER: Twenty-one, and he sits by the fridge like a dog waiting for a door.', '(Gabri looks at his hands.)'));
     if (has('ines') && has('sergio') && !S.helped) list.push(() => helpRequest());
     if (has('sergio') && !S.primoStopped && G.flags.has('sergio-truth')) list.push(() => primoIntervenes());
     return list.length ? pick(list) : () => (G.ambient || G.line)(pick(['ANNA: More bread. Who wants more.', 'DARIO: Can you hear it tonight? Under the rain. Il Bianco is close.', 'MARTA: Another beam this week. Il Bianco does not wait for the wood to dry.', 'INES: Eat. Il Bianco fills the empty ones first.']));
@@ -845,12 +845,12 @@ export function createSociety(G) {
     anna: { k: 'anna', beckon: 'Anna, ladle in hand, nods you over to the far end of the table, where the full bowl is.',
       ready: () => S.introDone && now() > 150 && alive('anna') && !R.active,
       talk() {
-        say('anna', '(Her hand rests by the rim of the bowl, not quite touching it.) Forty years.');
+        say('anna', '(Her hand rests by the rim of the bowl, not quite touching it.) Four winters.');
         say('anna', 'You didn’t know him. Eat it. All of it.');
         ch([
           ['“All right. Tonight.”', () => { me('All right. Tonight.'); set('anna-asked'); affect('anna', { t: .6 }); promise('anna', 'anna', 'eat from her husband’s bowl', () => has('anna-kept') ? 'kept' : null); endTalk('anna', 'accepted'); }],
           ['“What happened to him?”', () => { me('What happened to him?'); say('anna', 'He walked out to the canal on a Tuesday. (She looks at the trowel on the dresser and then away from it.) The trowel came home. He didn’t.');
-            ch([['“I’ll sit there.”', () => { me('I’ll sit there.'); set('anna-asked'); promise('anna', 'anna', 'eat from her husband’s bowl', () => has('anna-kept') ? 'kept' : null); endTalk('anna', 'accepted'); }], ['“I can’t take a dead man’s place.”', () => { me('I can’t take a dead man’s place.'); say('anna', 'Nobody can. That’s the trouble.'); affect('anna', { t: -.4, g: .6 }, 'You would not sit in Anna’s husband’s place. She will fill the bowl for another forty years.'); endTalk('anna', 'refused'); }]]); }],
+            ch([['“I’ll sit there.”', () => { me('I’ll sit there.'); set('anna-asked'); promise('anna', 'anna', 'eat from her husband’s bowl', () => has('anna-kept') ? 'kept' : null); endTalk('anna', 'accepted'); }], ['“I can’t take a dead man’s place.”', () => { me('I can’t take a dead man’s place.'); say('anna', 'Nobody can. That’s the trouble.'); affect('anna', { t: -.4, g: .6 }, 'You would not sit in Anna’s husband’s place. She will fill the bowl for another forty years, if she lives that long.'); endTalk('anna', 'refused'); }]]); }],
           ['“Ask Franco. He drinks your coffee every morning.”', () => { me('Ask Franco. He drinks your coffee every morning.'); say('anna', '(Something crosses her face that is almost a laugh.) Franco. (She goes back to the pot without answering.)'); conflict('anna', 'franco', 'you said Franco should take her husband’s place'); affect('franco', { g: .4 }); endTalk('anna', 'redirected'); }],
           ['“No.”', () => { me('No.'); affect('anna', { t: -.5, g: .5 }, 'You said no to Anna.'); endTalk('anna', 'refused'); }]
         ], { silence: () => { say(null, 'Anna waits. Then she ladles the soup into his bowl, as always.'); endTalk('anna', 'silent'); } });
@@ -911,7 +911,7 @@ export function createSociety(G) {
         say('franco', 'When Dario asks who told you, say Sergio. Sergio he forgives.');
         ch([
           ['“All right. I’ll say Sergio.”', () => { me('All right. I’ll say Sergio.'); set('franco-asked'); set('franco-lie-yes'); affect('franco', { t: 1.4 }); note('franco', 'You agreed to tell Dario that Sergio told you about Aurelio.'); promise('franco', 'franco', 'tell Dario it was Sergio', () => has('named-sergio') ? 'kept' : has('named-franco') ? 'broken' : null); endTalk('franco', 'accepted'); }],
-          ['“Why would Dario hurt you?”', () => { me('Why would Dario hurt you?'); say('franco', 'Because I held the door for the priest, and Dario thinks the priest is a saint. Fifty years I’ve been cutting meat so my hands would have something else to remember.'); set('franco-asked');
+          ['“Why would Dario hurt you?”', () => { me('Why would Dario hurt you?'); say('franco', 'Because I held the door for the priest, and Dario thinks the priest is a saint. Since I was fifteen I’ve been cutting meat so my hands would have something else to remember.'); set('franco-asked');
             ch([['“I’ll say Sergio.”', () => { me('I’ll say Sergio.'); set('franco-lie-yes'); affect('franco', { t: 1.2 }); promise('franco', 'franco', 'tell Dario it was Sergio', () => has('named-sergio') ? 'kept' : has('named-franco') ? 'broken' : null); endTalk('franco', 'accepted'); }], ['“I’ll say I don’t remember.”', () => { me('I’ll say I don’t remember.'); say('franco', 'He’ll hear my name in that.'); set('franco-forget'); endTalk('franco', 'bargained'); }], ['“I won’t put it on Sergio.”', () => { me('I won’t put it on Sergio.'); say('franco', '(He goes back to the board.) No. You’d rather put it on me.'); affect('franco', { g: .8, f: .6 }, 'You would not lie for Franco.'); endTalk('franco', 'refused'); }]]); }],
           ['“I won’t lie for you.”', () => { me('I won’t lie for you.'); say('franco', 'Then don’t. (The cleaver comes down very evenly.) Just remember I asked.'); set('franco-asked'); affect('franco', { g: .8, f: .6 }, 'You would not lie for Franco.'); endTalk('franco', 'refused'); }],
           ['“I’ll say I don’t remember.”', () => { me('I’ll say I don’t remember.'); say('franco', 'He’ll hear my name in that.'); set('franco-asked'); set('franco-forget'); endTalk('franco', 'bargained'); }]
@@ -1346,7 +1346,7 @@ export function createSociety(G) {
     set('named-franco'); note('franco', has('franco-lie-yes') ? 'You promised Franco you would say Sergio, then told Dario it was Franco.' : 'You told Dario it was Franco who told you about Aurelio.');
     later(30, () => { if (alive('franco')) { say(null, has('franco-lie-yes') ? 'Across the room Franco hears Dario say his name, and puts the cleaver down very carefully.' : 'Franco hears his name in Dario’s mouth.'); } });
     set('seat-dario-franco');
-    if (has('franco-asked')) later(90, () => motive('franco', 'cleaver', has('franco-lie-yes') ? 'He asked you for one small lie and you promised it. Then you gave Dario his name. He has been afraid of Dario for fifty years; now he is more afraid of the one who talks.' : 'He asked you to protect him from Dario and you gave Dario his name instead. Fear makes him practical.', true));
+    if (has('franco-asked')) later(90, () => motive('franco', 'cleaver', has('franco-lie-yes') ? 'He asked you for one small lie and you promised it. Then you gave Dario his name. He has been afraid of Dario since the day Dario came; now he is more afraid of the one who talks.' : 'He asked you to protect him from Dario and you gave Dario his name instead. Fear makes him practical.', true));
   }
   function namedSergio() {
     set('named-sergio'); note('sergio', 'You told Dario it was Sergio who told you about Aurelio. It was not.'); conflict('dario', 'sergio', 'you told Dario that Sergio had talked');
@@ -1354,7 +1354,7 @@ export function createSociety(G) {
     // Dario will take Sergio to see the canal after the next dinner, unless something changes
     set('dario-sergio-plan');
   }
-  function warnSergio() { set('warned-sergio'); me('Stay away from Dario tonight. He thinks you told me about the priest.'); say('sergio', '(He takes a long time to light his cigarette.) Cristo. And who told him that.'); affect('sergio', { g: 1.6, t: -1 }, 'Sergio worked out you had given Dario his name to protect someone else.'); say('sergio', 'Fifty years I didn’t go in. I can not go in for one more night.'); }
+  function warnSergio() { set('warned-sergio'); me('Stay away from Dario tonight. He thinks you told me about the priest.'); say('sergio', '(He takes a long time to light his cigarette.) Cristo. And who told him that.'); affect('sergio', { g: 1.6, t: -1 }, 'Sergio worked out you had given Dario his name to protect someone else.'); say('sergio', 'Thirty years I didn’t go in. I can not go in for one more night.'); }
   function retract() { set('retracted'); me('It wasn’t Sergio who told me. I lied.'); say('dario', '(He looks at you the way he looks at the altar.) Then who.'); ch([['“Franco.”', () => { me('Franco.'); namedFranco('dario'); affect('dario', { g: .6 }, 'You lied to Dario about Sergio before you told him the truth.'); }], ['“I won’t say.”', () => { me('I won’t say.'); affect('dario', { g: 1.2 }, 'You admitted you had lied to Dario and would not say who had really told you.'); }]]); }
   function sergioCanal() {
     if (!has('dario-sergio-plan') || has('retracted') || has('warned-sergio') || !alive('sergio') || !alive('dario')) return;
@@ -1467,7 +1467,7 @@ export function createSociety(G) {
     knife: 'You heard the floor once, behind you. Then the knife, which is an ordinary bread knife, the one on the kitchen table, the one everybody uses.',
     burin: 'Marta came from behind with her burin, the way she cuts a figure into the grain: one long stroke, and then the small careful ones. Afterwards she carved it, and in the carving it was you who had done something to her first.',
     hands: 'Hands, from behind, on your throat. No word. Somebody counting under their breath, the way a man counts a load.',
-    belt: 'A belt, from behind, pulled tight by a man who had spent fifty years not going in. This time he went in.',
+    belt: 'A belt, from behind, pulled tight by a man who had spent thirty years not going in. This time he went in.',
     cushion: 'A cushion from the settle, over your face, held by someone very light who hummed four notes and stopped on the fifth, where there is only breath.',
     van: 'The van came out of the fog with its lights off and did not brake. Afterwards they said it was the fog. Nobody on the provinciale could see anything that night.',
     gas: 'The hatch did not open. The vents had been taped over from outside. It was sweet, and then it was heavy, and then it was white. Sergio had always said that was all Il Bianco ever was.',
@@ -2889,7 +2889,7 @@ export function createSociety(G) {
     runScene([
       { do: () => { G.fade(true, .4); G.enter('road', [T.x + 3, 0, T.z + 1.6]); zoneOf('road').group.add(lamp); } }, { wait: .5 },
       { do: () => G.fade(false, 1), shot: { pos: V(T.x + 3.1, 1.5, T.z + 1.7), look: V(T.x + .3, .95, T.z), fov: 52 } },
-      { say: 'SERGIO: (looking at the black water) Fifty years. I never came down here at night. Funny.' },
+      { say: 'SERGIO: (looking at the black water) Thirty years. I never came down here at night. Funny.' },
       { say: '(Dario sets his hand on the back of Sergio’s neck, gently, the way you steady a man on a slope.)' },
       { do: () => { if (s) s.seated = true; if (d) { d.raiseK = .3; d.lookAt = V(T.x, .7, T.z); } }, say: 'DARIO: Kneel, Sergio. You should hear it. Just this once.' },
       { say: '(The lamp is in your hand. It is the only light on the bank.)' },

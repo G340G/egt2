@@ -106,11 +106,28 @@ export function createEmptying(G) {
     if (mode === 'witness' && !TP.witness) mode = 'follow';
     if (mode === 'game' && !RITE.game) mode = 'follow';
     if (mode === 'follow' || mode === 'sick') {
+      // v59: the frame follows the space. How much room there is round Tobia (six probes against the walls, and
+      // whether there is a sky) sets how far back the lens sits: tight over the shoulder in a corridor or the
+      // dark room, further back and higher on the plain, where he is a small upright thing in the fog. Standing
+      // still out there, the camera keeps drifting back until the land takes the frame.
+      const zn = G.zoneName(), sky = !['home', 'church', 'abattoir', 'cellar', 'darkroom', 'ruin'].includes(zn);
+      if ((TP.probeT = (TP.probeT || 0) - TP.dt) <= 0) {
+        TP.probeT = .25; let sum = 0; const o = V(base.x, 1.5, base.z);
+        for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, q = clear(o, o.clone().add(V(Math.sin(a) * 7, 0, Math.cos(a) * 7)), .15); sum += Math.hypot(q.x - o.x, q.z - o.z); }
+        TP.roomRaw = THREE.MathUtils.clamp((sum / 6 - 1.4) / 4.6, 0, 1) * (sky ? 1 : .7) + (sky ? .3 : 0);
+      }
+      TP.room = (TP.room ?? .5) + ((TP.roomRaw ?? .5) - (TP.room ?? .5)) * Math.min(1, TP.dt * .7);
+      const mv = TP.lastBase ? Math.hypot(base.x - TP.lastBase.x, base.z - TP.lastBase.z) / Math.max(TP.dt, 1e-3) : 0; TP.lastBase = base.clone();
+      TP.still = mv < .25 ? (TP.still || 0) + TP.dt : Math.max(0, (TP.still || 0) - TP.dt * 3);
+      const r = Math.min(1.3, TP.room), linger = sky && zn !== 'provinciale' ? THREE.MathUtils.smoothstep(TP.still, 3, 12) : 0, dark = zn === 'darkroom' ? 1 : 0;
       const pitch = Math.asin(THREE.MathUtils.clamp(F.y, -1, 1));
-      const dist = (mode === 'sick' ? 1.5 : 2.0) + Math.max(0, -pitch) * .35, h = 1.74 + Math.max(0, -pitch) * .75 - Math.max(0, pitch) * .55;
-      const pivot = V(base.x + right.x * .36, h, base.z + right.z * .36);
+      const dist = (mode === 'sick' ? 1.3 : THREE.MathUtils.lerp(1.2, 3.4, r) + linger * 1.6 - dark * .15 - (mv > 3 ? .25 : 0)) + Math.max(0, -pitch) * .35;
+      const h = THREE.MathUtils.lerp(1.62, 2.2, Math.min(1, r)) + linger * .45 + Math.max(0, -pitch) * .75 - Math.max(0, pitch) * .55;
+      const side = THREE.MathUtils.lerp(.3, .5, Math.min(1, r));
+      const pivot = V(base.x + right.x * side, h, base.z + right.z * side);
       const pos = clear(V(base.x, h, base.z), pivot.clone().addScaledVector(fl, -dist));
-      return { pos, look: E.clone().addScaledVector(F, 7).addScaledVector(right, .3), fov: 60, rate: 10 };
+      const fov = THREE.MathUtils.lerp(52, 62, Math.min(1, r)) + linger * 4 - dark * 4;
+      return { pos, look: E.clone().addScaledVector(F, 7).addScaledVector(right, .3).add(V(0, -linger * .6, 0)), fov, rate: 10 - linger * 7 };
     }
     if (mode === 'table') {
       const s = soc().seated, T = G.seats(), f = V(s.face[0], 0, s.face[1]), perp = V(-f.z, 0, f.x), c = V(T.top[0], T.topY, T.top[1]);
@@ -168,12 +185,20 @@ export function createEmptying(G) {
     cam.getWorldDirection(F); const eyeYaw = Math.atan2(F.x, F.z);
     const drv = RITE.hospital?.phase === 'drive' ? G.car?.()?.car : null;
     if (drv) { drv.updateMatrixWorld(true); Pb.root.position.copy(V(-.42, .02, .62).applyMatrix4(drv.matrixWorld)); Pb.root.rotation.set(0, drv.rotation.y + Math.PI, 0); Pb.pose = 'sit'; TP.idleT = 0; }
-    else if (s) { Pb.root.position.set(s.x + s.face[0] * .06, 0, s.z + s.face[1] * .06); Pb.root.rotation.y = Math.atan2(s.face[0], s.face[1]); Pb.pose = 'sit'; TP.idleT = 0; }
+    else if (s) { Pb.root.position.set(s.x + s.face[0] * .06, 0, s.z + s.face[1] * .06); Pb.root.rotation.y = Math.atan2(s.face[0], s.face[1]); Pb.root.rotation.z = 0; Pb.pose = 'sit'; TP.idleT = 0; }
     else {
       Pb.root.position.set(p.x, 0, p.z);
-      let dy = eyeYaw - Pb.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      const walking = moved / Math.max(dt, 1e-3) > .3;
-      if (walking || Math.abs(dy) > .7) Pb.root.rotation.y += dy * Math.min(1, dt * (walking ? 7 : 3));
+      // v59: he walks where he is going. The body turns to the direction of travel (a step sideways or back is
+      // a turn, not a slide), with hysteresis so a stop is a stop; standing, he turns to where the camera looks
+      // only when it looks well away; and he leans into a turn a little, more when running.
+      const sp = moved / Math.max(dt, 1e-3); TP.mv = (TP.mv ?? 0) + (sp - (TP.mv ?? 0)) * Math.min(1, dt * 8);
+      const walking = TP.walking ? TP.mv > .14 : TP.mv > .32; TP.walking = walking;
+      let want = eyeYaw;
+      if (walking && jump > 1e-4) { const hx = p.x - (TP.px ?? p.x), hz = p.z - (TP.pz ?? p.z); if (Math.hypot(hx, hz) > 1e-4) TP.head = Math.atan2(hx, hz); want = TP.head ?? eyeYaw; }
+      TP.px = p.x; TP.pz = p.z;
+      let dy = want - Pb.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      if (walking || Math.abs(dy) > .7) Pb.root.rotation.y += dy * Math.min(1, dt * (walking ? (TP.mv > 2.6 ? 9 : 6.5) : 3));
+      const bank = walking ? THREE.MathUtils.clamp(-dy * TP.mv * .05, -.09, .09) : 0; Pb.root.rotation.z += (bank - Pb.root.rotation.z) * Math.min(1, dt * 6);
       TP.idleT = walking ? 0 : TP.idleT + dt;
       // the sceptic stands with his arms folded; once he has taken part, his arms hang
       Pb.pose = now() < (TP.reachUntil || 0) ? 'reach' : TP.idleT > 1.6 && BODY.implicated < 1 && !BODY.hand && TORCH.k < .01 && !TORCH.want ? 'fold' : 'stand';
@@ -1086,9 +1111,9 @@ export function createEmptying(G) {
     later(4.6, () => { if (RITE.ropePaper) RITE.ropePaper.visible = false; G.paper?.(true); G.line('(Tied to the rope with cotton thread, a square of paper folded small inside a cigarette cellophane. It has been wet and dried many times.)'); });
     later(6.4, () => {
       G.passNote('aurelio-poem', { hand: 'aurelio', lines: POEM, sign: '', worn: true });
-      G.journal({ id: 'aurelio-poem', title: 'The paper on the rope', description: 'Folded in cellophane, tied to the rope in the ditch with cotton thread. Aurelio’s hand, the ink gone grey-blue: “' + POEM.join(' / ') + '” They say at the table that he did it himself. This could be what he left. Or what somebody left for him.', kind: 'recovered document', zone: 'road' });
+      G.journal({ id: 'aurelio-poem', title: 'The paper on the rope', description: 'Folded in cellophane, tied to the rope in the ditch with cotton thread. Aurelio’s hand, the ink gone grey-blue: “' + POEM.join(' / ') + '”', kind: 'recovered document', zone: 'road' });
     });
-    G.journal({ id: 'canal-rope', title: 'The rope in the ditch', description: 'Behind the farmhouse, in the scolo under the big poplar: a hemp rope tied to a stake on the bank, going down into the water. Under the surface, a running loop the size of a neck, pulled tight, then cut. Grey hair in the knot, long, like Aurelio’s. The rope he might have used on himself, if he did it himself. Somebody tied it where it could be found again.', kind: 'evidence', zone: 'road' });
+    G.journal({ id: 'canal-rope', title: 'The rope in the ditch', description: 'Behind the farmhouse, in the scolo under the big poplar: a hemp rope tied to a stake on the bank, going down into the water. Under the surface, a running loop the size of a neck, pulled tight, then cut. Dark hair in the knot, long, like Aurelio’s. Somebody tied it to the stake on the bank and left it there.', kind: 'evidence', zone: 'road' });
     raise(.06); G.toast?.('THE ROPE IN THE DITCH — ADDED TO THE JOURNAL');
     RITE.ropeLoop = loop; RITE.ditch = { phase: 'wait', t: 0 };
   }
@@ -1369,6 +1394,10 @@ export function createEmptying(G) {
       later(2 + Math.random(), () => { const q = X().npcOf(k); if (!q) return; G.peril?.unwield?.(q); q.posed = false; q.walking = false;
         X().walkTo(k, [[q.object.position.x, Math.max(q.object.position.z, CZ + TOPH + 1)], [-10, -24], [-9.5, -6.5], [0, -6.8]], () => { const r = X().npcOf(k); if (r) { r.hunting = false; X().returnHome(r); } }); });
     }
+    // v59: what comes next is said by somebody, not shown: one of them, going back up the field
+    { const a = (D.who || []).find(k => X().alive(k)); const calm = how !== 'attacked' && how !== 'fled';
+      if (a && calm) later(6, () => { ditchSay(a, '(Over ' + pr3(a).his + ' shoulder, already walking.) Come up to the house when you’re done. Somebody isn’t well. You’ve got the car.'); G.nbSeed?.('house-hospital', a, 'somebody isn’t well, up at the house. I have the car'); });
+      else later(14, () => { G.line?.('(From the house, across the field, somebody is shouting for the car. Your car.)'); G.nbSeed?.('house-hospital', 'tobia', 'Somebody at the house is shouting for the car. My car'); }); }
     if (how === 'attacked' || how === 'fled') G.journal({ id: 'ditch-who', title: 'Who came down to the ditch', description: `${(D.who || []).map(k => X().nm(k)).join(' and ')} came down from the house while I had the rope in my hand. I said the wrong thing. They came at me by the water where Aurelio was found.` + (how === 'fled' ? ' I ran. They let me go: they know where I sleep.' : ''), kind: 'what happened', zone: 'road' });
     raise(.08);
   }

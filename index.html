@@ -31,7 +31,7 @@
     </header>
 
     <div class="objective" id="objective">
-      <span class="micro-label">OBJECTIVE</span>
+      <span class="micro-label">NOTEBOOK</span>
       <div id="objective-text">Find the farmhouse. Look for the place where the animals are hung.</div>
       <div class="progress-track"><div id="progress-fill"></div></div>
       <div class="progress-caption"><span id="evidence-count">0 / 8 CLUES</span><span id="clock">03:17</span></div>
@@ -56,9 +56,9 @@
     </div>
 
     <div class="bottom-right">
-      <div class="signal-label">SIGNAL <span id="signal-value">81%</span> · NERVES <span id="fear-value">12%</span></div>
+      <div class="signal-label">PHONE <span id="signal-value">NO SERVICE</span> · NERVES <span id="fear-value">12%</span></div>
       <div class="signal-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="coordinates" id="coords">45° 02' N — 10° 41' E</div>
+      <div class="coordinates"><span id="coords">45° 02' N — 10° 41' E</span><br>SAT 23 · 12 · 2006</div>
     </div>
 
     <div class="toast" id="toast"></div>
@@ -82,7 +82,7 @@
       <button id="start-settings" class="text-button">SOUND &amp; CONTROLS</button>
       <button id="lowstrain-toggle" class="text-button" title="Fewer effects, lower resolution and 30 frames a second, for machines that run hot">LOW STRAIN MODE: OFF</button>
       <button id="view-toggle" class="text-button" title="Third person is the default view: Tobia's body, an authored camera at the table and in conversation, first person kept for the body. V switches in game.">VIEW: FIRST PERSON</button>
-      <div class="controls-note">W A S D — MOVE &nbsp; / &nbsp; MOUSE — LOOK (CLICK AND DRAG IF NEEDED) &nbsp; / &nbsp; E — INTERACT<br>F — FLASHLIGHT &nbsp; / &nbsp; SHIFT — RUN &nbsp; / &nbsp; TAB — JOURNAL &nbsp; / &nbsp; M — AUDIO<br>T — A TISSUE &nbsp; / &nbsp; V — YOUR SLEEVE &nbsp; / &nbsp; 1–4 — ANSWER, OR WALK AWAY &nbsp; / &nbsp; P — SETTINGS &nbsp; / &nbsp; SPACE — SKIP A CUTSCENE</div>
+      <div class="controls-note">W A S D — MOVE &nbsp; / &nbsp; MOUSE — LOOK (CLICK AND DRAG IF NEEDED) &nbsp; / &nbsp; E — INTERACT<br>F — FLASHLIGHT &nbsp; / &nbsp; SHIFT — RUN &nbsp; / &nbsp; TAB — JOURNAL &nbsp; / &nbsp; M — AUDIO<br>T — A TISSUE &nbsp; / &nbsp; V — YOUR SLEEVE &nbsp; / &nbsp; 1–4 — ANSWER, OR WALK AWAY &nbsp; / &nbsp; P — SETTINGS &nbsp; / &nbsp; SPACE — SKIP A CUTSCENE<br>WHEN SOMEONE COMES AT YOU: A / D — OUT OF THE WAY &nbsp; / &nbsp; E — THEIR WRIST OR HANDS &nbsp; / &nbsp; S — BACK &nbsp; / &nbsp; C — DOWN</div>
       <div class="start-footer">A FICTIONAL PLACE · A RECORDING THAT WAS NEVER MADE · 1977 / 03:17</div>
     </div>
   </section>
@@ -106,6 +106,7 @@
         <label>MUSIC VOLUME <output id="out-music"></output><input type="range" id="set-music" min="0" max="1" step="0.01"></label>
         <label>EFFECTS &amp; VOICES <output id="out-sfx"></output><input type="range" id="set-sfx" min="0" max="1.5" step="0.01"></label>
         <label>MOUSE SENSITIVITY <output id="out-sens"></output><input type="range" id="set-sens" min="0.3" max="2.5" step="0.05"></label>
+        <label class="settings-check">ASSIST: SHOW WHERE TO GO <output id="out-assist"></output><input type="checkbox" id="set-assist"><small>Off: there is no objective. Tobia asks people and writes down what they told him, and some of them lie. On: the notebook gives plain directions, nobody lies, and the reflex keys are shown.</small></label>
         <div class="settings-note" id="settings-difficulty"></div>
       </div>
       <div class="panel-foot"><span>SETTINGS ARE KEPT IN THIS BROWSER</span><span>DIFFICULTY IS CHOSEN BEFORE ENTERING THE FOG</span></div>
