@@ -44,6 +44,41 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 59 — the notebook, the errands, cloth, December 2006
+
+**No objectives panel.** The panel is now Tobia's **NOTEBOOK**. It only holds what somebody told him, or what he overheard, or what he worked out on his own. To learn where to go next, he has to ask the members.
+- **Who tells the truth depends on the hidden relationship scores and each person's profile.** A believer carrying a grievance, or a violent member who has fallen out with Tobia, will send him the wrong way: to the cellar, the abattoir, the church or the ruin. When Tobia goes there, that member comes after him, using the same stalking and attack code as the existing traps. Il Primo, Ottavio and outsiders never lie.
+- **Liars give themselves away.** They hurry, they speak for Il Primo, and they look away. Once a lie is found out, the notebook marks that person as "who lied to me before".
+- **Carers and frightened doubters won't talk in company.** They say "Not here…". Tobia has to catch them alone. Being seen pulling someone aside costs him with whoever watched.
+- **Safety net.** If Tobia gets nothing for a while, he overhears a line through a wall (twice at most). After about seven minutes he works it out himself, so the game never stalls.
+- **Assist** (Settings) brings back the plain directions, the completion toast and the reflex key hints. Nobody lies while Assist is on.
+
+**Errands outside the house.** Members now give Tobia small jobs: Pino's diesel can by the shed, Anna's grave light at a stone with no name, Gabri's phone in the grass (it rings; one message from AURELIO is still on it), Ines's thermos at the altar rail. An errand from someone who resents him can be a trap.
+
+**Removed.** Direction text, QTE key prompts, the journal sentences that explained things, the forest chase, the combine and the Pastorale stations. Aurelio's poem now leaves the meaning to the player. The testimony ending needs both the opened grave and the poem.
+
+**Setting: Saturday 23 December 2006.**
+- The HUD signal readout is now a phone: NO SERVICE / SOS ONLY / one bar.
+- Cars are generic early-2000s hatchbacks with plastic bumpers and Italian EU-band plates.
+- The members are 21 to 49. Ages, backstories and remembered years were rewritten to fit; Sergio was six and asleep in the car the night his father became one of the thirteen.
+
+**Camera and walk.** The third-person camera measures the space around Tobia with six probes against the walls:
+- tight and low in rooms, tightest in the dark room;
+- further back and higher on the open plain;
+- after a few still seconds outdoors it slowly lets him go small in the fog.
+
+Tobia turns toward the way he's walking, leans into turns and runs, and stops turning cleanly when he stops.
+
+**Cloth.** Coats, cassocks, skirts and aprons are simulated cloth: Verlet integration with constraint projection, the top row pinned to the body, a shape-memory pull toward the sewn shape, and collision against thigh and shin capsules. So Franco's butcher's half-apron, and the other members' vests, now catch and fight against the legs as they walk instead of swinging as rigid cones.
+
+**Franco's shirt** now shows a larger, upright goat skull: ridged horns, orbits, nasal opening, beard and a ring of thorns. Shirt prints are drawn at twice the resolution and the right way up.
+
+Sources:
+- T. Jakobsen, "Advanced Character Physics", GDC 2001 (Verlet cloth, constraint relaxation).
+- M. Müller, B. Heidelberger, M. Hennix, J. Ratcliff, "Position Based Dynamics", J. Vis. Commun. Image R. 18 (2007).
+- Goat (*Capra hircus*) skull anatomy references for the horn cores, orbits and nasal bones.
+- The Italian plate format in use since 1999: two letters, three digits, two letters, with blue EU bands on both sides.
+
 ## Version 58 — the ditch no longer stalls after the poem
 
 - **Fixed: after reading Aurelio's paper, nothing happened and the objective stayed on "read what was tied to the rope".** The two from the house waited until the rest of the house was idle: no session at the table, no gathering, nobody's plot under way. In real play that almost never happens, so they never came. The tests had those systems switched off, so they passed.

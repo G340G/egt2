@@ -14,15 +14,15 @@
 
 export const PEOPLE = {
   ines: {
-    age: 58, role: 'Former ward nurse', houseWord: 'warm',
+    age: 38, role: 'Night nurse, geriatric ward, Ferrara', houseWord: 'warm',
     surface: 'Feeds people before she asks their names. Never sits until everyone has eaten.',
-    wound: 'Thirty years of night shifts on a geriatric ward. She held more hands at the end than anyone in the valley, and none of them were her mother’s: she was on shift when her mother died across town.',
+    wound: 'Twelve years of night shifts on a geriatric ward. She held more hands at the end than anyone in the valley, and none of them were her mother’s: she was on shift when her mother died across town.',
     secret: 'She brews the tea. She has decided that if the deaths are going to happen, they will at least be gentle — and she cannot tell anymore whether that is mercy or the machinery.',
     fear: 'Being the one who stops caring first.', want: 'One person in the house to need her and survive it.',
     contradiction: 'Her kindness is the most reliable part of the rite.',
     tell: 'Folds and refolds a white cloth while she listens. Wipes blood without asking where it came from.',
     ties: { gabri: 'Mothers him; he lets her, then pushes her away, then comes back.', anna: 'Argue about salt without ever looking up from the pot.' },
-    look: { build: 'sturdy', height: .95, heft: 1.12, stoop: .05, skin: 0x9a7f69, hair: 'knot', hairColor: 0x5b5249, grey: .55, garment: 'cardigan', coat: 0x6e2e26, under: 0xb8ae9c, legs: 0x2a2724, shoes: 0x1d1b19, extras: ['cloth', 'watch'] },
+    look: { build: 'sturdy', height: .95, heft: 1.06, stoop: 0, skin: 0x9a7f69, hair: 'knot', hairColor: 0x3b2f27, grey: 0, garment: 'cardigan', coat: 0x6e2e26, under: 0xb8ae9c, legs: 0x2a2724, shoes: 0x1d1b19, extras: ['cloth', 'watch'] },
     tic: 'fold', gaze: 'warm', gait: .9,
     barks: ['Eat first. Talking comes after.', 'Your hands are cold. Here.', 'It is still warm. Do not let it go cold.'],
     barksAfter: ['I keep setting the same number of plates.', 'Someone has to stay awake with them.'],
@@ -34,7 +34,7 @@ export const PEOPLE = {
     }
   },
   ottavio: {
-    age: 71, role: 'Continuo harpsichordist, deaf since 2004', houseWord: 'the floor',
+    age: 41, role: 'Continuo harpsichordist, deaf since 2004', houseWord: 'the floor',
     surface: 'Precise, dry, corrects you without humiliating you. Listens with his palm.',
     wound: 'He went deaf over one winter. The last thing he heard clearly was his own harpsichord a quarter-tone flat and nobody in the ensemble noticing.',
     secret: 'He is not sure the acetate ever held sound. He keeps it because a deaf man guarding a record is a joke he understands better than anyone.',
@@ -42,8 +42,8 @@ export const PEOPLE = {
     contradiction: 'Trusted with the only copy because he cannot hear it — and the only person who claims he did.',
     tell: 'Taps the table twice and waits for the reply through the wood. Watches hands, never mouths.',
     ties: { walter: 'One feels vibration, the other understands load. They can work without looking at each other.' },
-    look: { build: 'gaunt', height: 1.06, heft: .82, stoop: .16, skin: 0xa58f7b, hair: 'bald', hairColor: 0xc9c2b4, grey: 1, garment: 'turtleneck', coat: 0x1f1e1d, under: 0x1f1e1d, legs: 0x3a3631, shoes: 0x2a1f19, extras: ['glasses-round'] },
-    tic: 'tap', gaze: 'hands', gait: .72,
+    look: { build: 'gaunt', height: 1.06, heft: .86, stoop: .03, skin: 0xa58f7b, hair: 'bald', hairColor: 0x2b2622, grey: 0, garment: 'turtleneck', coat: 0x1f1e1d, under: 0x1f1e1d, legs: 0x3a3631, shoes: 0x2a1f19, extras: ['glasses-round'] },
+    tic: 'tap', gaze: 'hands', gait: .92,
     barks: ['(He taps twice. Waits. Taps again.)', 'Again. You felt that before you heard it.', 'The wood carries both of us.'],
     barksAfter: ['(His palm stays on the table long after the motor would have stopped.)'],
     second: {
@@ -54,15 +54,15 @@ export const PEOPLE = {
     }
   },
   anna: {
-    age: 66, role: 'Widow of a mason, cook', houseWord: 'keep the place',
+    age: 34, role: 'Widow of a mason, cook', houseWord: 'keep the place',
     surface: 'Repeats ordinary facts as if repetition kept them true. The bowl is ready. It is warm.',
-    wound: 'Her husband walked out to the canal on an ordinary Tuesday forty years ago. No body, no note, no grave. A bowl is the only funeral she has been allowed.',
-    secret: 'The trowel is his. There is mortar on it that is not forty years old.',
+    wound: 'Her husband walked out to the canal on an ordinary Tuesday four winters ago. No body, no note, no grave. A bowl is the only funeral she has been allowed.',
+    secret: 'The trowel is his. There is mortar on it that is newer than four winters.',
     fear: 'The table noticing the empty chair.', want: 'Permission to stop setting the place — from someone who has the right to give it.',
     contradiction: 'She feeds the living to keep a dead man present.',
     tell: 'Stirs a soup that is no longer on the heat. Moves bowls away from the edge of the table.',
     ties: { ines: 'Domestic rhythms so shared they argue without looking up.', franco: 'He says her coffee is wrong every morning. She makes it the same way every morning.' },
-    look: { build: 'small', height: .88, heft: 1.08, stoop: .12, skin: 0x8f7563, hair: 'scarf', hairColor: 0x3d3a37, grey: .8, garment: 'dress', coat: 0x2f2a26, under: 0x2f2a26, legs: 0x2f2a26, shoes: 0x1a1816, extras: ['apron-long'] },
+    look: { build: 'small', height: .9, heft: 1.0, stoop: .02, skin: 0x8f7563, hair: 'scarf', hairColor: 0x2d2622, grey: 0, garment: 'dress', coat: 0x2f2a26, under: 0x2f2a26, legs: 0x2f2a26, shoes: 0x1a1816, extras: ['apron-long'] },
     tic: 'stir', gaze: 'down', gait: .68,
     barks: ['The bowl is ready.', 'He knows where it is.', 'It is warm. Eat.'],
     barksAfter: ['(She sets one more bowl than there are people.)'],
@@ -94,15 +94,15 @@ export const PEOPLE = {
     }
   },
   sergio: {
-    age: 68, role: 'Retired lorry mechanic; outside the church in 1977', houseWord: 'the weather',
+    age: 36, role: 'Lorry mechanic; his father was one of the thirteen in 1977', houseWord: 'the weather',
     surface: 'Dry, sideways, funny until the last word. Takes up less room than his body should.',
-    wound: 'He was nineteen and smoking outside the church on the night of the thirteen. He heard nothing. He has spent fifty years being the boy who heard nothing.',
+    wound: 'He was six, asleep in his father’s Fiat outside the church on the night of the thirteen. His father was inside. He woke to frost on the windscreen and heard nothing. He has spent thirty years being the boy who slept through it.',
     secret: 'He heard the plan for Dario too. Again, he did not go in.',
     fear: 'Being needed at the exact moment it counts.', want: 'Company that never asks him to act.',
     contradiction: 'Stays for the warmth of a table he no longer believes in, and pays for it with silence.',
-    tell: 'Leans his chair back on two legs. A cigarette behind his ear he never lights. Long grey hair he pushes back when he is about to lie.',
+    tell: 'Leans his chair back on two legs. A cigarette behind his ear he never lights. Long hair he pushes back when he is about to lie.',
     ties: { franco: 'A joke about a scooter neither of them remembers the beginning of.' },
-    look: { build: 'heavy', height: .97, heft: 1.2, stoop: .1, skin: 0x8c6f5c, hair: 'long', hairColor: 0x9a958b, grey: .9, garment: 'tee-long', coat: 0x141414, print: 'reel', legs: 0x3c4655, denim: true, shoes: 0x272421, extras: ['beard-grey', 'cigarette'] },
+    look: { build: 'heavy', height: .97, heft: 1.14, stoop: .03, skin: 0x8c6f5c, hair: 'long', hairColor: 0x3a2e24, grey: 0, garment: 'tee-long', coat: 0x141414, print: 'reel', legs: 0x3c4655, denim: true, shoes: 0x272421, extras: ['beard-full', 'cigarette'] },
     source: 'Black long-sleeve tee with a cracked screen print, worn soft — the shirt of a man who went to concerts in Reggio in 1979 and never stopped wearing the same kind.',
     tic: 'lean', gaze: 'away', gait: .78,
     barks: ['The weather’s turning. Inside, I mean.', 'Don’t look at me. I was outside.', 'Somebody tell the scooter joke. No, not you, testa di cazzo.'],
@@ -115,7 +115,7 @@ export const PEOPLE = {
     }
   },
   marta: {
-    age: 45, role: 'Sign painter and wood engraver', houseWord: 'the golden ones',
+    age: 31, role: 'Sign painter and wood engraver', houseWord: 'the golden ones',
     surface: 'Associative, sensory, starts a sentence in one place and ends it somewhere else.',
     wound: 'She cannot remember her mother’s face without the carving she made of it. The carving is better than the memory. She hates it for that.',
     secret: 'She has started carving the deaths before they happen. The beam in the farmhouse has fourteen figures.',
@@ -135,15 +135,15 @@ export const PEOPLE = {
     }
   },
   pino: {
-    age: 48, role: 'Long-haul driver', houseWord: 'the road',
+    age: 33, role: 'Long-haul driver, A1 and Brennero', houseWord: 'the road',
     surface: 'Concrete directions, clipped statements. Rarely makes a metaphor.',
-    wound: 'Twenty years of night roads. He has been away so long that every place feels like a lay-by. He came for dinner and a bed and has stopped noticing that he unpacked.',
+    wound: 'Ten years of night roads. He has been away so long that every place feels like a lay-by. He came for dinner and a bed and has stopped noticing that he unpacked.',
     secret: 'He knows exactly which track through the wheat leads to the county road. He has walked it twice at night and turned back both times at the combine.',
     fear: 'Arriving somewhere and having to stay.', want: 'Someone to ask him for the way out — so that one of them uses it.',
     contradiction: 'Knows every road out of the district and keeps postponing all of them.',
     tell: 'Wraparound shades indoors, at night. Keys in his fist. Faces the door. A sleeve of faded ink on the forearm he drives with.',
     ties: { dario: 'Shows him the line of trees that hides the far road. Dario says he cannot see a road. “That’s why it’s a good one.”' },
-    look: { build: 'lean', height: 1.07, heft: .9, stoop: .04, skin: 0x977a63, hair: 'long', hairColor: 0x8b7d63, grey: .5, garment: 'tee', coat: 0x111111, print: 'road', legs: 0x23262b, shoes: 0x1b1712, extras: ['beard-full', 'cap', 'shades', 'sleeve-tattoo'] },
+    look: { build: 'lean', height: 1.07, heft: .9, stoop: .04, skin: 0x977a63, hair: 'long', hairColor: 0x4a3a2a, grey: 0, garment: 'tee', coat: 0x111111, print: 'road', legs: 0x23262b, shoes: 0x1b1712, extras: ['beard-full', 'cap', 'shades', 'sleeve-tattoo'] },
     source: 'Black tee with a faded tour-style print (no name, only a road and a date), a knit cap, wraparound shades worn at night — the uniform of drivers who sleep in the cab.',
     tic: 'keys', gaze: 'door', gait: 1.12,
     barks: ['Past the canal. Don’t stop there.', 'Fog lifts at five. It always does.', 'I’m just getting some air.'],
@@ -156,7 +156,7 @@ export const PEOPLE = {
     }
   },
   gabri: {
-    age: 19, role: 'Warehouse temp; the youngest', houseWord: 'are you looking?',
+    age: 21, role: 'Warehouse temp at the logistics park; the youngest', houseWord: 'are you looking?',
     surface: 'Quick, performative, funny, needy and generous in fast succession.',
     wound: 'Raised in rooms where the television was the only thing facing him. He mistakes attention for love because nobody has offered him the difference.',
     secret: 'He knows the thermos is not a gift. He would rather be looked at on the way out than ignored on the way through.',
@@ -176,7 +176,7 @@ export const PEOPLE = {
     }
   },
   walter: {
-    age: 41, role: 'Surveyor and site blaster', houseWord: 'where the weight goes',
+    age: 39, role: 'Surveyor and site blaster', houseWord: 'where the weight goes',
     surface: 'Measurements, loads, distances. “That won’t hold.” “Give it another hand.”',
     wound: 'A wall he signed off came down on a site in Cremona. Nobody was hurt. He has never been able to believe that.',
     secret: 'He feels like a person only while a task is unfinished. He is afraid of the moment the house runs out of tasks for him.',
@@ -197,7 +197,7 @@ export const PEOPLE = {
     }
   },
   livia: {
-    age: 34, role: 'Parish soprano who stopped speaking', houseWord: '(four notes)',
+    age: 29, role: 'Parish soprano who stopped speaking', houseWord: '(four notes)',
     surface: 'Few words. Hums fragments, writes the rest on napkins.',
     wound: 'A voice too good for the parish and no belief that it belonged to her. She stopped speaking the week a teacher said she could “go far.”',
     secret: 'She is the voice in the confessional. She chooses what Tobia hears there.',
@@ -217,43 +217,43 @@ export const PEOPLE = {
     }
   },
   franco: {
-    age: 55, role: 'Butcher’s counter, thirty years', houseWord: 'the soft part',
+    age: 44, role: 'Butcher’s counter, twenty years', houseWord: 'the soft part',
     surface: 'Jokes first because silence makes him feel watched. Then lets the joke die without rescuing it.',
-    wound: 'Thirty years of clean cuts for strangers’ Sunday tables. His father called it a trade, not a craft. Nobody ever once asked him what he thought about while he worked.',
+    wound: 'Twenty years of clean cuts for strangers’ Sunday tables. His father called it a trade, not a craft. Nobody ever once asked him what he thought about while he worked.',
     secret: 'He is ashamed of how quickly he learned the house’s words. “Become who you are” was the first compliment he had in years.',
     fear: 'That the edge is all he is.', want: 'Someone to notice the knife is clean — and ask why he keeps it that way.',
     contradiction: 'A gentle man who has made violence into the only thing he is thanked for.',
     tell: 'Wipes his hands on the half apron even when they are dry. Big laugh, then a quick look at who laughed with him.',
     ties: { sergio: 'The scooter joke. Franco insists it was funny once. Sergio says it is the only thing in the house that has aged badly.', anna: 'Says her coffee is wrong every morning, drinks two cups.' },
-    look: { build: 'broad', height: 1.02, heft: 1.3, stoop: .04, skin: 0x93715c, hair: 'long-curls', hairColor: 0x2a201a, grey: .25, garment: 'tee', coat: 0x121212, print: 'beast', legs: 0x1c1c1c, shoes: 0x161412, extras: ['apron-half', 'beard-full', 'sleeve-tattoo'] },
+    look: { build: 'broad', height: 1.02, heft: 1.3, stoop: .04, skin: 0x93715c, hair: 'long-curls', hairColor: 0x2a201a, grey: .08, garment: 'tee', coat: 0x121212, print: 'beast', legs: 0x1c1c1c, shoes: 0x161412, extras: ['apron-half', 'beard-full', 'sleeve-tattoo'] },
     source: 'Butcher’s half apron (grembiule da macellaio) tied low over a black tee, the way counter staff wear it in the Emilian markets; inked forearms.',
     tic: 'wipe', gaze: 'checking', gait: .95,
     barks: ['Anna, the coffee. Write it down.', 'Clean knife, clean conscience. That’s a joke. Laugh, cazzo.', 'The handle’s worth more than the hand, eh?'],
     barksAfter: ['(Nobody tells the scooter joke anymore.)'],
     second: {
-      line: 'My father said a butcher thinks about Sunday. Somebody else’s Sunday. (He wipes his dry hands.) Thirty years. Never once for a reason. He says tonight there’s a reason. You think a man can be glad of that?',
+      line: 'My father said a butcher thinks about Sunday. Somebody else’s Sunday. (He wipes his dry hands.) Twenty years. Never once for a reason. He says tonight there’s a reason. You think a man can be glad of that?',
       choices: ['“Then be glad. It’s more than most people get.”', '“Ask him whose Sunday it is.”'],
       replies: ['(He laughs, too loud, and looks round to see who laughed with him.) More than most. Cazzo, yes. Write that on the beam, Marta.', '(He stops wiping.) …I did. Once. He asked me what I thought. Nobody ever asked me that. So I stopped asking him anything.'],
       effect: ['accordo', 'rifiuto'], heal: [0, 0]
     }
   },
   'don remo': {
-    age: 61, role: 'Former sacristan, keeper of the deconsecrated church', houseWord: 'the room remembers',
+    age: 49, role: 'Former sacristan, keeper of the deconsecrated church', houseWord: 'the room remembers',
     surface: 'Formal, measured, the grammar of a service. Very plain when angry.',
-    wound: 'He served the Mass for thirty years for a priest who was one of the thirteen in 1977. He was the one who locked up that night.',
-    secret: 'He knows the latches were wired from inside. He has told himself for fifty years that it does not matter who did it.',
+    wound: 'He was the altar boy, twenty years old, for a priest who was one of the thirteen in 1977. He was the one who locked up that night.',
+    secret: 'He knows the latches were wired from inside. He has told himself for thirty years that it does not matter who did it.',
     fear: 'That the words still work and he is the one who stopped meaning them.', want: 'The building to fall — without his hands on it.',
     contradiction: 'Resents a man who uses sacred words without paying for them; helps him anyway.',
     tell: 'Church keys on a shoelace at his belt, touched like a rosary. Genuflects out of habit, then looks angry about it.',
     ties: { dario: 'He gives Dario the words Dario asks for, and hates how well they fit.' },
-    look: { build: 'tall', height: 1.08, heft: .88, stoop: .08, skin: 0xa48c78, hair: 'receding', hairColor: 0x3a3632, grey: .4, garment: 'cassock', coat: 0x101010, under: 0xeeeae0, legs: 0x101010, shoes: 0x0c0c0c, extras: ['keys', 'collar'] },
+    look: { build: 'tall', height: 1.08, heft: .88, stoop: .08, skin: 0xa48c78, hair: 'receding', hairColor: 0x302b27, grey: .18, garment: 'cassock', coat: 0x101010, under: 0xeeeae0, legs: 0x101010, shoes: 0x0c0c0c, extras: ['keys', 'collar'] },
     tic: 'keys', gaze: 'steady', gait: .88,
     barks: ['The words are easier to keep than the reason.', 'Mind the paving. The roots are coming in.', 'Everyone has a place in a nave. Even now.'],
     barksAfter: [],
     second: {
       line: 'You spoke to Sergio. (He does not ask; he knows.) In ’77 I locked up. The side door, the sacristy, the north latch. I went home. In the morning the north latch was wired from inside. Thirteen people do not wire a door shut against themselves by accident.',
       choices: ['“Then it was their choice. Let it rest.”', '“Someone in there wanted them kept in. Say it.”'],
-      replies: ['(He closes his eyes.) Thank you. That is what I have told myself. It is a comfort to hear it in another voice.', '(Very plain:) Don Aurelio wired it. My priest. He believed in a white morning too. (The keys stop moving at his belt.) There. Fifty years. It did not bring anyone back.'],
+      replies: ['(He closes his eyes.) Thank you. That is what I have told myself. It is a comfort to hear it in another voice.', '(Very plain:) Don Aurelio wired it. My priest. He believed in a white morning too. (The keys stop moving at his belt.) There. Thirty years. It did not bring anyone back.'],
       effect: ['accordo', 'rifiuto'], heal: [.1, 0], flag: ['remo-comforted', 'remo-confessed']
     }
   },
@@ -382,7 +382,7 @@ export const JOBS = {
 // Every motif is invented (a mirrored tree-sun, a spiked unreadable logo, a line-drawn
 // mask on an ankh, the house's own branch logo); none is a real band's name or mark.
 export const SUBCULTURE = {
-  sergio: { back: 'roots', extras: ['chain'], note: 'The branch logo across the back of the shirt, cracked from forty years of washing. A wallet chain.' },
+  sergio: { back: 'roots', extras: ['chain'], note: 'The branch logo across the back of the shirt, cracked from twenty years of washing. A wallet chain.' },
   pino: { back: 'spike', extras: ['studs'], note: 'A spiked, unreadable logo on the back. A studded cuff on the wrist he drives with.' },
   franco: { back: 'kaleido', extras: ['chain'], note: 'A mirrored tree-sun on the back, six-fold, like a window that looks at itself.' },
   gabri: { back: 'kaleido', extras: ['pins'], note: 'The tree-sun printed across the back of the track jacket. Three enamel pins.' },
@@ -407,7 +407,7 @@ export const CORRUPTION = {
   gabri:       { kind: 'internal', skin: 0xa08f84, rings: 1,  lips: 0x6a2a24, smear: .2, bruise: true, nose: true, note: 'Bruises at the neck and wrist, a crust of old blood at one nostril.' },
   livia:       { kind: 'internal', skin: 0xb0aa9a, rings: .6, lips: 0x3a2a2a, smear: .2, note: 'Waxen; the scarf hides something at the throat that has not healed.' },
   marta:       { kind: 'internal', skin: 0xa69a84, rings: .5, smear: .1, cuts: true, note: 'Four healed cuts on the inside of each forearm, evenly spaced, and paint over them.' },
-  ottavio:     { kind: 'internal', skin: 0xa0a094, rings: .7, smear: .1, note: 'Grey and waxy, like a hand that has held a soundboard for forty years.' },
+  ottavio:     { kind: 'internal', skin: 0xa0a094, rings: .7, smear: .1, note: 'Grey and waxy, like a hand that has held a soundboard for twenty years.' },
   dario:       { kind: 'internal', skin: 0xb2aa98, rings: .6, smear: .1, bruise: true, note: 'Pallid. Under the collar, the marks of a cord he uses on himself.' },
   'the first': { kind: 'internal', rings: .3, smear: .35, note: 'Clean on the outside. When you look too long, the face does not hold.' },
   'the widow': { kind: 'internal', rings: .5, smear: 0, note: 'Tired, not rotten. She is the only one here who is grieving.' }
@@ -442,7 +442,7 @@ export const SOCIAL = {
     cold: ['(She ladles soup for everyone at the table. Your bowl stays where it is.)', 'It is not for you.'],
     warm: ['There is more. There is always more.', 'He used to sit where you sit. No. He did not. I do not know why I said that.'],
     kitchen: { open: 'Pass me that. The knife, the long one.', help: 'If they take the car on Sunday, make sure there is a place for me. I will not ask twice.', pretend: '(She stirs the pot.) Salt. Ines says too much salt.' },
-    kill: 'Anna said she had only wanted the place to be set properly. One place too many. She had counted them every evening for forty years.' },
+    kill: 'Anna said she had only wanted the place to be set properly. One place too many. She had counted them every evening for four years.' },
   dario: { loyalty: .95, violence: .72, care: .15, distorts: .5, confidant: 'walter', protects: [], believer: true,
     cold: ['(He finishes his prayer before he looks at you, and then he does not.)', 'The White does not need you to talk.', '(He moves his glass so it is no longer near yours.)'],
     warm: ['You listen. That is rare here.', 'Sit. The prayer is shorter if you sit.'],
@@ -467,7 +467,7 @@ export const SOCIAL = {
     cold: ['(He turns his chair so the fridge light is on his back.)', 'Why are you looking at me.'],
     warm: ['You can sit here. The light is enough for two.', 'Ines likes you. That means something. Probably.'],
     kitchen: { open: 'Move. You are in the light.', help: 'Take me with you. I can carry things. I do not eat much.', pretend: '(He is drinking milk from the carton in the fridge light.) What.' },
-    kill: 'Gabri was nineteen. He said nobody had ever looked at him, and then you had looked at the wrong thing.' },
+    kill: 'Gabri was twenty-one. He said nobody had ever looked at him, and then you had looked at the wrong thing.' },
   walter: { loyalty: .86, violence: .8, care: .2, distorts: .25, confidant: 'dario', protects: [], driver: true,
     cold: ['The cars are full.', '(He measures the distance between you and the door with his eyes.)'],
     warm: ['You can ride up front, if you like. You do not talk.', 'Good boots. Keep them dry.'],
@@ -481,7 +481,7 @@ export const SOCIAL = {
   franco: { loyalty: .5, violence: .66, care: .3, distorts: .35, confidant: 'sergio', protects: ['anna'],
     cold: ['(He keeps cutting. The cleaver comes down very evenly.)', 'Ask someone else.'],
     warm: ['Here. The good piece. Do not tell Anna.', 'You stand like a butcher. That is a compliment.'],
-    kitchen: { open: 'Hand me that. Thirty years and I still cannot find anything in this kitchen.', help: 'I told you about the priest. If Dario knows I told you, I am the next name on the beam.', pretend: '(He is wiping down the board with the flat of his palm.) Clean. Always clean.' },
+    kitchen: { open: 'Hand me that. Two years in this house and I still cannot find anything in this kitchen.', help: 'I told you about the priest. If Dario knows I told you, I am the next name on the beam.', pretend: '(He is wiping down the board with the flat of his palm.) Clean. Always clean.' },
     kill: 'Franco did it the way he did everything: without a reason, efficiently. He said afterwards that somebody had told him you were the one who had talked.' }
 };
 
@@ -499,9 +499,9 @@ export const BIANCO = {
   dario: ['Il Bianco is not death. It is being completed.', 'Listen. Under the fridge, under the rain. It is there. It is always there.', 'Aurelio heard it first. We are only following.'],
   sergio: ['Il Bianco, Il Bianco. You know what it is? Carbon monoxide and a priest with a good voice.', 'They will tell you it fills you. Ask them what it fills you with.'],
   marta: ['I carve each one into the beams when Il Bianco takes them. There is a beam for you already. I do not remember cutting it.', 'Il Bianco is white the way a sheet is white. You only see the stain.'],
-  pino: ['On the road you can outrun Il Bianco. In this house you just sit and wait for it.', 'Twenty years of engines. Il Bianco is the only noise I cannot drive out of.'],
+  pino: ['On the road you can outrun Il Bianco. In this house you just sit and wait for it.', 'Ten years of engines. Il Bianco is the only noise I cannot drive out of.'],
   gabri: ['They say Il Bianco makes you feel seen. Completely. Do you think that is true?', 'I hear it in the fridge. A note under the note. Il Bianco.'],
   walter: ['I measured the house. It is exactly the size Il Bianco needs. Thirteen. Fourteen with you.', 'When Il Bianco is ready, everything has to be in its place. I make sure it is.'],
   livia: ['(She hums the four notes, then stops on the fifth, where there is only breath. That is Il Bianco, her eyes say.)', '(A napkin:) il bianco is the note after the last note'],
-  franco: ['Il Bianco. Thirty years cutting meat and I never heard a cow go so quiet.', 'You want to know what Il Bianco is? Ask Aurelio. Oh — you can’t.']
+  franco: ['Il Bianco. Twenty years cutting meat and I never heard a cow go so quiet.', 'You want to know what Il Bianco is? Ask Aurelio. Oh — you can’t.']
 };
