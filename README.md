@@ -44,6 +44,68 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 60 — the notebook is a notebook
+
+The screen no longer tells you anything. When Tobia writes something down, a small paper slip says so ("Tobia wrote down what Ines said", "Tobia crossed something out", "Something is written in the notebook"), and the HUD only counts the new lines. To know what they are, open the notebook: **N**, or the NOTEBOOK button.
+
+- **A real notebook.** An oilcloth-covered school notebook with ruled pages, a red margin, an elastic band and Tobia's name inside the cover. Entries are handwritten in the order they happened, with the time in the margin. New lines are written out while you watch.
+- **What it holds.**
+  - What people told him, with their name.
+  - What he noticed while they said it, in the margin. Liars hurry, speak for Il Primo and look away, but honest people get margin notes too, so a note is never proof on its own.
+  - His fears and doubts, in pencil, when nothing has happened for a while.
+  - His own deductions.
+- **He goes back and changes things.**
+  - What is over gets a line through it and a tick, sometimes with a word about what it was like.
+  - A lie that is found out gets two red lines and "LIE" written over the top.
+  - The people who told the truth about the same thing get underlined.
+  - When two people contradict each other, he writes it down: "One of them is lying. Maybe both."
+- **Your own marks.** Click a line to underline it, put a question mark by it, or cross it out.
+- **The map at the back.** Squared paper, in pencil: *chi mi ha mandato dove*, who sent him where. Places appear as people mention them and get underlined once he has been there. Each person is a circled name with an arrow to where they sent him. A liar is crossed out and the arrow is marked *bugia*. A place where two stories disagree gets a question mark.
+- **Things he did not write.** The notebook gets less reliable as the night goes on:
+  - An old line grows "and he has been waiting since 1977".
+  - *sono ancora sotto* appears in a hand that is nobody's.
+  - The map gains AURELIO, 13, THE WHITE and finally "me", at the table, in his chair.
+  - Page 13 is torn out.
+- **Blood.** If his nose bleeds while the notebook is open, it bleeds on the paper: drops, a few that run, and smears and thumbprints when he turns the page. The stains are permanent, and he notes the first one.
+- The world does not stop while he reads, and Tobia cannot move.
+- **Assist** still puts plain directions on the screen.
+- **Phones held upright** get the two pages one above the other, scrolling.
+
+## Version 59 — the notebook, the errands, cloth, December 2006
+
+**No objectives panel.** The panel is now Tobia's **NOTEBOOK**. It only holds what somebody told him, or what he overheard, or what he worked out on his own. To learn where to go next, he has to ask the members.
+- **Who tells the truth depends on the hidden relationship scores and each person's profile.** A believer carrying a grievance, or a violent member who has fallen out with Tobia, will send him the wrong way: to the cellar, the abattoir, the church or the ruin. When Tobia goes there, that member comes after him, using the same stalking and attack code as the existing traps. Il Primo, Ottavio and outsiders never lie.
+- **Liars give themselves away.** They hurry, they speak for Il Primo, and they look away. Once a lie is found out, the notebook marks that person as "who lied to me before".
+- **Carers and frightened doubters won't talk in company.** They say "Not here…". Tobia has to catch them alone. Being seen pulling someone aside costs him with whoever watched.
+- **Safety net.** If Tobia gets nothing for a while, he overhears a line through a wall (twice at most). After about seven minutes he works it out himself, so the game never stalls.
+- **Assist** (Settings) brings back the plain directions, the completion toast and the reflex key hints. Nobody lies while Assist is on.
+
+**Errands outside the house.** Members now give Tobia small jobs: Pino's diesel can by the shed, Anna's grave light at a stone with no name, Gabri's phone in the grass (it rings; one message from AURELIO is still on it), Ines's thermos at the altar rail. An errand from someone who resents him can be a trap.
+
+**Removed.** Direction text, QTE key prompts, the journal sentences that explained things, the forest chase, the combine and the Pastorale stations. Aurelio's poem now leaves the meaning to the player. The testimony ending needs both the opened grave and the poem.
+
+**Setting: Saturday 23 December 2006.**
+- The HUD signal readout is now a phone: NO SERVICE / SOS ONLY / one bar.
+- Cars are generic early-2000s hatchbacks with plastic bumpers and Italian EU-band plates.
+- The members are 21 to 49. Ages, backstories and remembered years were rewritten to fit; Sergio was six and asleep in the car the night his father became one of the thirteen.
+
+**Camera and walk.** The third-person camera measures the space around Tobia with six probes against the walls:
+- tight and low in rooms, tightest in the dark room;
+- further back and higher on the open plain;
+- after a few still seconds outdoors it slowly lets him go small in the fog.
+
+Tobia turns toward the way he's walking, leans into turns and runs, and stops turning cleanly when he stops.
+
+**Cloth.** Coats, cassocks, skirts and aprons are simulated cloth: Verlet integration with constraint projection, the top row pinned to the body, a shape-memory pull toward the sewn shape, and collision against thigh and shin capsules. So Franco's butcher's half-apron, and the other members' vests, now catch and fight against the legs as they walk instead of swinging as rigid cones.
+
+**Franco's shirt** now shows a larger, upright goat skull: ridged horns, orbits, nasal opening, beard and a ring of thorns. Shirt prints are drawn at twice the resolution and the right way up.
+
+Sources:
+- T. Jakobsen, "Advanced Character Physics", GDC 2001 (Verlet cloth, constraint relaxation).
+- M. Müller, B. Heidelberger, M. Hennix, J. Ratcliff, "Position Based Dynamics", J. Vis. Commun. Image R. 18 (2007).
+- Goat (*Capra hircus*) skull anatomy references for the horn cores, orbits and nasal bones.
+- The Italian plate format in use since 1999: two letters, three digits, two letters, with blue EU bands on both sides.
+
 ## Version 58 — the ditch no longer stalls after the poem
 
 - **Fixed: after reading Aurelio's paper, nothing happened and the objective stayed on "read what was tied to the rope".** The two from the house waited until the rest of the house was idle: no session at the table, no gathering, nobody's plot under way. In real play that almost never happens, so they never came. The tests had those systems switched off, so they passed.
@@ -1039,6 +1101,21 @@ Drawn from the images in `assets/inspiration/`, as mood rather than copies.
 - Or run `python3 -m http.server 8765` in this folder and open `http://localhost:8765/`.
 
 Use a current desktop browser with WebGL. Do not open `index.html` as a `file://` document. Three.js 0.160.0 is loaded from a pinned jsDelivr URL, so an Internet connection is required for the engine and credited archival portrait photographs. If those photographs fail, procedural 3D faces remain.
+
+## Test: the mandatory path
+
+`tests/mandatory-path.mjs` plays the one road to the record from start to finish with the house alive: the clues and the talks that open them, the three candles, the eighth clue, the dark room, the church coming down, the tea, the hooks, then the knife and the tape, the ditch, the hospital drive, the earplugs and the platter. Nothing is switched off: the table's social life, the tragedies and every timer run as in play. A bot stands where a player would stand, presses E, closes papers, gives the first answer to every question and waits. A step that never comes fails the test with the objective text and the story flags at that moment, and a screenshot in `tests/output/`.
+
+```
+npm install
+npx playwright install chromium      # once
+npm run test:path                    # the whole chain, about 15 minutes
+npm run test:path -- --until=ditch   # stop after the ditch, about 7 minutes
+npm run test:path -- --busy          # keep the house permanently busy while the two should come to the ditch
+npm run test:path -- --headed        # watch it in a window
+```
+
+The page clock is driven by Playwright and the 3D draw is skipped (the update loop still runs every frame), so it is faster than playing. Three.js is served from `node_modules` when installed, so no connection is needed. Run against v57, it stops at the ditch with "STAY BY THE DITCH. READ WHAT WAS TIED TO THE ROPE.", the regression fixed in v58.
 
 ## Publishing with GitHub Pages
 

@@ -1,6 +1,7 @@
 // Procedural people. Simple solids, articulated, dressed from the v10 cast sheet.
 // Faces stay plain and half in shadow; posture, clothes and hair carry who they are.
 import * as THREE from 'three';
+import { Cloth, clothGeometry } from './cloth.js';
 import { limbGeometry, trunkGeometry, trunkSection, bustGeometry, buildHand, poseHand, shoeGeometry, loft, enforceROM } from './anatomy.js';
 export { poseHand };
 import { emotionState, updateFace, gestureTargets, applyHands, REST } from './expression.js';
@@ -71,6 +72,11 @@ export function makePerson(key, spec) {
   if (kind === 'cassock') { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * W, 0.24 * W, 0.86 * k, 14, 1, true), M(s.top[0], 0.9, { side: THREE.DoubleSide })); sk.position.y = -0.44 * k; hips.add(sk); P.skirt = sk; }
   if (kind === 'coat' || s.skirt) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * W, kind === 'coat' ? 0.26 * W : 0.22 * W, kind === 'coat' ? 0.78 * k : 0.5 * k, 16, 1, true), M(kind === 'coat' ? s.top[0] : s.skirt, 0.9, { side: THREE.DoubleSide })); sk.scale.z = 0.8; sk.position.y = (kind === 'coat' ? -0.36 : -0.22) * k; sk.castShadow = true; hips.add(sk); P.skirt = sk; }
   if (s.keys) { const kc = new THREE.Group(); const lace = bx(0.008, 0.16, 0.008, M(0x222222)); lace.position.y = -0.08; kc.add(lace); for (let i = 0; i < 3; i++) { const key = bx(0.012, 0.05, 0.004, M(0x9a8a60, 0.3, { metalness: 0.8 })); key.position.set((i - 1) * 0.014, -0.17, 0); key.rotation.z = (i - 1) * 0.3; kc.add(key); } kc.position.set(0.17 * W, -0.02, 0.06); hips.add(kc); }
+  // v59: the hanging cloth is simulated (cloth.js), not swung as a rigid shell
+  P.cloths = [];
+  P.clothify = (m, o = {}) => { if (!m || m.userData.cloth) return; m.geometry = clothGeometry(m.geometry, o.rows || 7); const c = new Cloth(m, P.legs, { W, k, ...o }); m.userData.cloth = c; P.cloths.push(c); return c; };
+  if (P.skirt) { P.clothify(P.skirt, { stiff: kind === 'coat' ? .09 : .07, rows: kind === 'cassock' ? 9 : 7 }); P.skirt = null; }
+  if (P.apron) { P.clothify(P.apron, { stiff: .12, rows: 6, thigh: .07 }); P.apron = null; }
   // trouser waistband and belt at the iliac crest
   if (!s.skirt && kind !== 'cassock' && kind !== 'coat') { const wb = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 5, 32), M(0x1a1714, 0.55)); wb.rotation.x = Math.PI / 2; wb.scale.set((fem ? 0.135 : 0.158) * W * ease, (fem ? 0.112 : 0.106) * W * ease, 1); wb.position.y = 0.075 * k; hips.add(wb); P.belt = wb; }
   // arms
@@ -319,7 +325,7 @@ export function gaitParams(P) {
   if (P.gaitP) return P.gaitP;
   const s = P.spec || {}, R = rng((P.key || 'x').split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
   const v = (a, b) => a + (b - a) * R();
-  const heavy = !!s.heavy, fem = !!s.female, old = (s.age || 0) > 60 || /primo|remo|first/.test(P.key || '');
+  const heavy = !!s.heavy, fem = !!s.female, old = (s.age || 0) > 60;   // v59: nobody in the house is over fifty
   P.gaitP = {
     stride: v(1.06, 1.18) * (heavy ? .92 : 1) * (fem ? .96 : 1) * (old ? .92 : 1),
     duty: v(.59, .62),
@@ -375,7 +381,7 @@ function gaitPose(P, dt, moving, dist, pre) {
   o.yaw = G.yaw * amp * Math.cos(two * phi[0]);
   o.roll = -G.roll * amp * Math.sin(two * (phi[0] + 0.1));
   o.sway = -(G.sway * k) * (amp * Math.sin(two * (phi[0] - 0.05)) + g.pre * 1.2 * (1 - w));
-  o.lean = (G.lean * (0.5 + 0.5 * sfac)) * w + g.pre * 0.06;
+  o.lean = (G.lean * (0.5 + 0.5 * sfac)) * w + g.pre * 0.06 + Math.min(0.16, Math.max(0, g.v / k - 2.0) * 0.07) * w;   // v59: a run leans into it
   for (let i = 0; i < 2; i++) {
     const c = Math.cos(two * (phi[1 - i] - G.lag));
     o.sh[i] = 0.07 - G.arm * Math.max(0.5, sfac) * c; o.el[i] = -(G.elbow + 0.18 * Math.max(0, c)); o.shZ[i] = (i === 0 ? -1 : 1) * G.armOut;
@@ -513,7 +519,13 @@ export function updatePerson(P, dt, t, camPos) {
   // one hand shape per hand per frame: the held object, else the speech gesture, else the habit
   if (P.arms[0].H) applyHands(P, [0, 1].map(i => i === P.holdArm ? { shape: P.holdShape || 'ring', w: 1 } : (gt && gt[i]) || P.idleShape[i]), dt);
   enforceROM(P);
+  // v59: the cloth, after the legs have moved (only near the camera, and only if this body is drawn)
+  if (P.cloths?.length && P.root.visible && P.root.parent) {
+    let near = true; if (camPos) { P.root.getWorldPosition(_cw); near = _cw.distanceToSquared(camPos) < 32 * 32; }
+    if (near) for (const c of P.cloths) c.step(dt);
+  }
 }
+const _cw = new THREE.Vector3();
 
 // v28.1: arms that move like arms. Everything that writes an arm this frame (rig pose, speech
 // gesture, habit, smoking, table clearance) produces a raw pose; settleArms then moves the visible
@@ -617,8 +629,8 @@ export function personalize(P, X, tex = {}) {
   if (e.has('rosary')) { const bead = M(0x1d1714, 0.5); for (let i = 0; i < 9; i++) { const bx0 = Math.sin(i / 8 * Math.PI) * -0.04 + 0.02, by = 0.3 * k - i * 0.02; add(new THREE.Mesh(new THREE.SphereGeometry(0.005, 5, 4), bead), P.chest, bx0, by, frontZ(by, bx0)); } }
   if (e.has('keys') && !s.keys) { const kc = new THREE.Group(); for (let i = 0; i < 3; i++) { const key = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.004), M(0x9a8a60, 0.3, { metalness: 0.8 })); key.position.set((i - 1) * 0.014, -0.17, 0); key.rotation.z = (i - 1) * 0.3; kc.add(key); } kc.position.set(0.16 * W, -0.02, 0.06); P.hips.add(kc); }
   if ((e.has('apron-half') || e.has('apron-long')) && P.belt) P.belt.visible = false;
-  if (e.has('apron-half')) { const am = tex.fabric ? new THREE.MeshStandardMaterial({ map: tex.fabric('apron', 0xd6d0c2), roughness: 1, side: THREE.DoubleSide }) : M(0xd6d0c2, 1, { side: THREE.DoubleSide }); const ap = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * W, 0.22 * W, 0.5 * k, 18, 1, true, -1.2, 2.4), am); ap.scale.z = 0.66; ap.position.y = -0.18 * k; P.hips.add(ap); const ts = trunkSection(s, W, k, 0.08 * k, 1.06), tie = new THREE.Mesh(new THREE.TorusGeometry(1, 0.006, 4, 32), M(0xcfc8b8, 1)); tie.rotation.x = Math.PI / 2; tie.scale.set(ts.a + 0.01, (ts.f + ts.bk) / 2 + 0.01, 1); tie.position.y = 0.08 * k; P.hips.add(tie); }
-  if (e.has('apron-long')) { const ap = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * W, 0.22 * W, 0.8 * k, 18, 1, true, -1.0, 2.0), M(0x6a5f52, 0.98, { side: THREE.DoubleSide })); ap.scale.z = 0.86; P.spine.add(ap); }
+  if (e.has('apron-half')) { const am = tex.fabric ? new THREE.MeshStandardMaterial({ map: tex.fabric('apron', 0xd6d0c2), roughness: 1, side: THREE.DoubleSide }) : M(0xd6d0c2, 1, { side: THREE.DoubleSide }); const ap = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * W, 0.215 * W, 0.56 * k, 18, 1, true, -1.25, 2.5), am); ap.scale.z = 0.74; ap.position.y = -0.2 * k; ap.castShadow = true; P.hips.add(ap); P.clothify?.(ap, { rows: 8, stiff: .1, thigh: .086, shin: .062, drag: .04 }); P.butcherApron = ap; const ts = trunkSection(s, W, k, 0.08 * k, 1.06), tie = new THREE.Mesh(new THREE.TorusGeometry(1, 0.006, 4, 32), M(0xcfc8b8, 1)); tie.rotation.x = Math.PI / 2; tie.scale.set(ts.a + 0.01, (ts.f + ts.bk) / 2 + 0.01, 1); tie.position.y = 0.08 * k; P.hips.add(tie); }
+  if (e.has('apron-long')) { const ap = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * W, 0.22 * W, 0.8 * k, 18, 1, true, -1.0, 2.0), M(0x6a5f52, 0.98, { side: THREE.DoubleSide })); ap.scale.z = 0.86; P.spine.add(ap); P.clothify?.(ap, { rows: 9, stiff: .1 }); }
   if (e.has('reflective')) { const rf = M(0xbdbcb0, 0.35, { metalness: 0.3, emissive: 0x1c1c18 }); const sec = trunkSection(s, W, k, 0.43 * k, 1.06), b = new THREE.Mesh(new THREE.TorusGeometry(1, 0.01, 4, 32), rf); b.rotation.x = Math.PI / 2; b.scale.set(sec.a + 0.006, (sec.f + sec.bk) / 2 + 0.006, 1); b.position.y = 0.16 * k; P.chest.add(b); }
   if (e.has('tape')) add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 12), M(0x9a7a1c, 0.55)), P.hips, 0.17 * W, 0, 0.02).rotation.z = Math.PI / 2;
   if (e.has('camera')) { add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.04), M(0x111111, 0.4, { metalness: 0.5 })), P.chest, -0.05, 0.02, frontZ(0.02, -0.05) + 0.02); const strap = new THREE.Mesh(new THREE.TorusGeometry(0.14 * W, 0.004, 4, 24, Math.PI), M(0x111111, 0.6)); strap.rotation.z = Math.PI; strap.scale.z = 0.55; strap.position.set(-0.02, 0.27 * k, 0.02); P.chest.add(strap); }
