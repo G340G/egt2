@@ -15,6 +15,7 @@ import { createSociety } from './society.js';
 import { createEmptying } from './emptying.js';
 import { createNotebook } from './notebook.js';
 import { createOutings } from './outings.js';
+import { createNotebookUI } from './notebookui.js';
 import { buildProvinciale } from './drive.js';
 import * as TREES from './trees.js';
 let PROV = null;
@@ -61,7 +62,7 @@ const CHOICE_EFFECTS = {
   anna: ['good:map', 'bad:none']
 };
 const camDir2 = new THREE.Vector3();
-let society = null, notebook = null, outings = null, zoneEntry = null;
+let society = null, notebook = null, outings = null, zoneEntry = null, nbUI = null;
 let emptying = null, emptyBlock = false, dialogueNpc = null;   // v41: the rites of emptying and the third-person view
 let bokeh = null, zoomPulse = 0, presence = 0, presenceWarned = false, nearFlag = false, beatTimer = 0;
 let stalker = null, stalkerZone = null, digEntry = null, digProgress = 0, digDone = false, candlesLit = 0;
@@ -1952,7 +1953,7 @@ function enterZone(name, spawn) {
   placeStalker(name); showChapterCard(name); resetTensionFor(name); society?.onEnterZone(name); tragedyOnEnter(name); emptying?.onEnterZone(name);
 }
 function currentPosition() { return playerAnchor.position; }
-function playerInputEnabled() { return gameStarted && !gameEnded && !docOpen && !listeningPending && !doorTransitioning && !cultFateActive && !dialogueOpen && !journalOpen && !settingsOpen && (!storyScene || storyScene.type === 'hold') && !society?.busy && !emptyBlock; }
+function playerInputEnabled() { return gameStarted && !gameEnded && !docOpen && !listeningPending && !doorTransitioning && !cultFateActive && !dialogueOpen && !journalOpen && !settingsOpen && (!storyScene || storyScene.type === 'hold') && !society?.busy && !emptyBlock && !nbUI?.open; }
 
 // -----------------------------------------------------------------------------
 // Sound: entirely synthesised, layered and intentionally non-musical.
@@ -2742,6 +2743,16 @@ function leadChoice(npc, line, opts) {
   activeTarget = null; $('prompt').classList.remove('visible'); npc.talkT = Math.max(npc.talkT || 0, 2.4);
 }
 const NB_NAME = { primo: 'IL PRIMO', remo: 'DON REMO', widow: 'THE WIDOW' };
+// v60: how much his nose is bleeding right now (the society nosebleed, or the Attendant's)
+function nbBleed() { const B = society?.S?.bleed; return Math.max(B?.on ? (B.level || 0) : 0, (blood.bleedT || 0) > 0 ? .6 : 0); }
+// pencil on paper, a page turning, a drop landing
+function nbSound(kind, n = 1) {
+  if (!audio?.ctx) return;
+  if (kind === 'scratch' || kind === 'write') for (let k = 0; k < (kind === 'write' ? n * 3 : 3); k++) setTimeout(() => audio.mechanicalNoise(.05 + Math.random() * .07, 2600 + Math.random() * 1800, 5, .022, (Math.random() - .5) * .3), k * (110 + Math.random() * 160));
+  else if (kind === 'mark') audio.mechanicalNoise(.12, 2200, 3, .03, 0);
+  else if (kind === 'page') audio.mechanicalNoise(.32, 900, .8, .05, .1);
+  else if (kind === 'drip') audio.mechanicalTone(240, 120, .09, 'sine', .03, 0);
+}
 function nbOverhear(k, line) {
   const here = peopleHere().some(n => npcKey(n) === k);
   storyLine((here ? '' : '(From somewhere behind a wall.) ') + (NB_NAME[k] || k.toUpperCase()) + ': ' + line);
@@ -3226,6 +3237,7 @@ $('start-settings').addEventListener('click', openSettings);
 { const b = $('view-toggle'); const cur = () => { try { return localStorage.getItem('epi-view') !== 'first'; } catch (e) { return true; } }; if (b) { const lab = () => { b.textContent = 'VIEW: ' + (cur() ? 'THIRD PERSON' : 'FIRST PERSON'); }; lab(); b.addEventListener('click', () => { const on = !cur(); try { localStorage.setItem('epi-view', on ? 'third' : 'first'); } catch (e) {} if (emptying) emptying.TP.on = on; lab(); }); } }
 { const b = $('lowstrain-toggle'); if (b) { b.textContent = 'LOW STRAIN MODE: ' + (LOW_STRAIN ? 'ON' : 'OFF'); b.addEventListener('click', () => { try { localStorage.setItem('epi-lowstrain', LOW_STRAIN ? '0' : '1'); } catch (e) {} location.reload(); }); } }
 $('journal-button').addEventListener('click', openJournal);
+$('notebook-button')?.addEventListener('click', () => nbUI?.toggle(true));
 $('journal-close').addEventListener('click', closeJournal);
 $('sound-button').addEventListener('click', () => audio.toggle());
 $('return-button').addEventListener('click', () => { clearSavedEvidence(); location.reload(); });
@@ -3251,6 +3263,8 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (PERIL.reflex && !e.repeat && gameStarted && !gameEnded && reflexKey(e.code)) { e.preventDefault(); return; }
   if (docOpen) { if (!e.repeat && ['KeyE', 'Escape', 'Enter', 'Space', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); closeDocument(); } return; }
+  if (nbUI?.open) { if (!e.repeat && nbUI.key(e.code)) e.preventDefault(); return; }
+  if (e.code === 'KeyN' && !e.repeat && gameStarted && !gameEnded) { e.preventDefault(); nbUI?.toggle(true); return; }
   if (e.code === 'KeyE' && !e.repeat && WARD.inside && playerInputEnabled() && wardrobeKey()) { e.preventDefault(); return; }
   if (gameStarted && !gameEnded && !e.repeat && emptying?.onKey(e.code)) { e.preventDefault(); return; }
   if (e.code === 'KeyV' && !e.repeat && gameStarted && !gameEnded && emptying && !WARD.inside) emptying.setThird(!emptying.third);
@@ -3587,7 +3601,8 @@ let missionsPrimed = false, missionTick = 0; const seenSteps = new Set();
 function updateMissions() {
   if (gameStarted) for (const m of missionSteps()) if (m.done() && !seenSteps.has(m.id)) { seenSteps.add(m.id); if (missionsPrimed && SETTINGS.assist) showToast('OBJECTIVE COMPLETE'); }
   missionsPrimed = gameStarted;
-  const el = $('objective-text'), st = currentStep(); const text = st ? (st.urgent || !notebook ? st.text : notebook.text(st, st.ids)) : null;
+  const el = $('objective-text'), st = currentStep(); const text = st ? (st.urgent || !notebook || SETTINGS.assist || !nbUI ? st.text : nbUI.hud()) : null;
+  const nb = $('notebook-button'); if (nb && notebook) { const n = notebook.unread(); nb.querySelector('em').textContent = n ? String(n) : ''; nb.classList.toggle('has-new', n > 0); }
   if (text && el.textContent !== text) el.textContent = text;
   applyHouseHand();
 }
@@ -4846,7 +4861,7 @@ function loop() {
   if (gameStarted && !gameEnded) {
     updatePlayer(dt); updateCemeteryTrap(); updateTargets(); animateZone(t, dt); updateCultSequence(dt,t);
     if(listeningPending && !cultFateActive && cultFateQueue.length===0) finishListening();
-    updateMissions(); if (notebook && gameStarted && !gameEnded) { outings?.tick(dt); const st = currentStep(); if (st && !st.urgent) notebook.tick(dt, st, peopleHere().map(npcKey)); } updateDig(dt); updatePresence(dt, t); updatePeople(dt, t); society?.update(dt); emptying?.update(dt); storyRef.wardrobe?.update(dt); updateDark(dt);
+    updateMissions(); nbUI?.update(dt); if (notebook && gameStarted && !gameEnded) { outings?.tick(dt); const st = currentStep(); if (st && !st.urgent) notebook.tick(dt, st, peopleHere().map(npcKey)); } updateDig(dt); updatePresence(dt, t); updatePeople(dt, t); society?.update(dt); emptying?.update(dt); storyRef.wardrobe?.update(dt); updateDark(dt);
     if(!gameEnded){updateHorror(dt,t);updateDayNight(dt,t);updateWeather(dt,t);updateCameraDirector(dt,t);updateHud(dt);}
     if (activeTarget?.id !== previousTargetId && activeTarget) audio.stinger(.07);
     previousTargetId = activeTarget?.id || '';
@@ -8891,13 +8906,17 @@ emptying = createEmptying({ THREE, camera, anchor: playerAnchor, scene, society:
   provinciale: () => zones.provinciale ? PROV : (PROV = buildProvinciale({ newZone })), end: (E) => showSocialEnding(E, true), el: (id) => $(id), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); } });
 notebook = createNotebook({ elapsed: () => elapsed, society: () => society, zone: () => currentZone, pos: () => playerAnchor.position.clone(), leadDialogue, overhear: nbOverhear, springTrap: nbSpringTrap, privateCost: nbPrivateCost,
   canOverhear: () => gameStarted && !gameEnded && playerInputEnabled() && !dialogueOpen && !storyScene && !linesPending(), assist: () => !!SETTINGS.assist,
-  journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); } });
+  journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); },
+  clock: () => $('clock')?.textContent || '', bleed: nbBleed, has: (id) => journal.some(j => j.id === id) || storyFlags.has(id) || collected.has(id), onNote: (e) => nbUI?.onNote(e) });
+nbUI = createNotebookUI(notebook, { bleed: nbBleed, sound: nbSound, unlock: () => { keys.clear(); controls.unlock(); }, lock: () => { if (gameStarted && !gameEnded) requestMouseLock(); },
+  canOpen: () => gameStarted && !gameEnded && !dialogueOpen && !journalOpen && !settingsOpen && !docOpen && !bench && !listeningPending && !cultFateActive && (!storyScene || storyScene.type === 'hold'),
+  quiet: () => !gameStarted, onOpen: () => updateMissions() });
 notebook.seed('house', 'tobia', 'A man is waiting under the porch lamp. The lane goes up to him');
 outings = createOutings({ THREE, elapsed: () => elapsed, zone: () => currentZone, zoneObj: (n) => zones[n], zoneReady: (n) => !!zones[n], choice: leadChoice, say: leadDialogue, line: storyLine, closeLine: (t) => storyLine(t),
-  affect: (k, fx, why) => society?.ext?.affect(k, fx, why), nm: (k) => society?.ext?.nm(k) || k, lying: (k) => notebook?.lying(k), note: (st, k, t) => notebook?.outing(k, t), springTrap: nbSpringTrap,
+  affect: (k, fx, why) => society?.ext?.affect(k, fx, why), nm: (k) => society?.ext?.nm(k) || k, lying: (k) => notebook?.lying(k), note: (st, k, t, id) => notebook?.outing(k, t, id), springTrap: nbSpringTrap,
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); }, audio: () => audio,
   distTo: (v) => Math.hypot(v.x - playerAnchor.position.x, v.z - playerAnchor.position.z), ring: (v) => { if (v > .3) audio?.phoneBuzz?.(); } });
-if (TEST_MODE) window.__epi = { notebook: () => notebook, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, FISH, fishPass, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { notebook: () => notebook, nbUI: () => nbUI, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, FISH, fishPass, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);

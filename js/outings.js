@@ -53,7 +53,7 @@ export function createOutings(G) {
   function accept(id, k) {
     const D = OUT[id];
     O.active = { id, k, at: now(), got: false, trap: !!G.lying?.(k) };
-    G.note?.('outing', k, D.n);
+    G.note?.('outing', k, D.n, id);
     place(id);
   }
   function place(id) {
@@ -75,7 +75,7 @@ export function createOutings(G) {
     if (id === 'thermos') O.marks.thermos.visible = true; else if (id !== 'lamp') O.obj.visible = false;
     if (id === 'lamp') { const L = new G.THREE.PointLight(0xff3a1a, .8, 3, 2); L.position.set(0, .62, 0); O.obj.add(L); O.marks.flame.material.emissive.setHex(0xff2a10); }
     G.line(D.take);
-    G.note?.('outing', 'tobia', id === 'thermos' || id === 'lamp' ? `Done. Tell ${G.nm(A.k)}` : `Found it. Take it back to ${G.nm(A.k)}`);
+    G.note?.('outing', 'tobia', (id === 'thermos' || id === 'lamp' ? `Done. Tell ${G.nm(A.k)}` : `Found it. Take it back to ${G.nm(A.k)}`), id);
     G.audio?.()?.stinger?.(.18);
     // the one who sent him was not sending him for this
     if (A.trap) setTimeout(() => { if (G.zone() === D.zone) G.springTrap?.(A.k, D.zone, null); }, 4000);
@@ -87,7 +87,7 @@ export function createOutings(G) {
     G.say(npc, D.back);
     G.affect?.(k, D.fx, `You did what ${G.nm(k)} asked: ${D.n.split(' — ')[0]}.`);
     G.journal?.({ id: 'outing-' + A.id, title: ({ diesel: 'Diesel for the van', lamp: 'The red lamp', phone: 'Gabri’s phone', thermos: 'Tea for the priest' })[A.id], description: D.take.replace(/^\(|\)$/g, '') + ' ' + D.back.replace(/^\(|\)$/g, ''), kind: 'what happened', zone: D.zone });
-    O.done.add(A.id); O.active = null; G.note?.('outing', 'tobia', '');
+    O.done.add(A.id); O.active = null; G.note?.('outing', 'tobia', '', A.id);
     return true;
   }
   function tick(dt) {
