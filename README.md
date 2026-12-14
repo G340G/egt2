@@ -44,6 +44,33 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 60 — the notebook is a notebook
+
+The screen no longer tells you anything. When Tobia writes something down, a small paper slip says so ("Tobia wrote down what Ines said", "Tobia crossed something out", "Something is written in the notebook"), and the HUD only counts the new lines. To know what they are, open the notebook: **N**, or the NOTEBOOK button.
+
+- **A real notebook.** An oilcloth-covered school notebook with ruled pages, a red margin, an elastic band and Tobia's name inside the cover. Entries are handwritten in the order they happened, with the time in the margin. New lines are written out while you watch.
+- **What it holds.**
+  - What people told him, with their name.
+  - What he noticed while they said it, in the margin. Liars hurry, speak for Il Primo and look away, but honest people get margin notes too, so a note is never proof on its own.
+  - His fears and doubts, in pencil, when nothing has happened for a while.
+  - His own deductions.
+- **He goes back and changes things.**
+  - What is over gets a line through it and a tick, sometimes with a word about what it was like.
+  - A lie that is found out gets two red lines and "LIE" written over the top.
+  - The people who told the truth about the same thing get underlined.
+  - When two people contradict each other, he writes it down: "One of them is lying. Maybe both."
+- **Your own marks.** Click a line to underline it, put a question mark by it, or cross it out.
+- **The map at the back.** Squared paper, in pencil: *chi mi ha mandato dove*, who sent him where. Places appear as people mention them and get underlined once he has been there. Each person is a circled name with an arrow to where they sent him. A liar is crossed out and the arrow is marked *bugia*. A place where two stories disagree gets a question mark.
+- **Things he did not write.** The notebook gets less reliable as the night goes on:
+  - An old line grows "and he has been waiting since 1977".
+  - *sono ancora sotto* appears in a hand that is nobody's.
+  - The map gains AURELIO, 13, THE WHITE and finally "me", at the table, in his chair.
+  - Page 13 is torn out.
+- **Blood.** If his nose bleeds while the notebook is open, it bleeds on the paper: drops, a few that run, and smears and thumbprints when he turns the page. The stains are permanent, and he notes the first one.
+- The world does not stop while he reads, and Tobia cannot move.
+- **Assist** still puts plain directions on the screen.
+- **Phones held upright** get the two pages one above the other, scrolling.
+
 ## Version 59 — the notebook, the errands, cloth, December 2006
 
 **No objectives panel.** The panel is now Tobia's **NOTEBOOK**. It only holds what somebody told him, or what he overheard, or what he worked out on his own. To learn where to go next, he has to ask the members.
