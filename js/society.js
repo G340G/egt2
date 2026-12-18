@@ -347,8 +347,11 @@ export function createSociety(G) {
   function moveAway(k, seat) {
     const p = who(k); if (!p || S.seated !== seat) return;
     const o = p.npc.object, dir = Math.sign(o.position.z - seat.z) || 1, chair = nearestChair(G.home().group, o.position.x, o.position.z);
-    const steps = 24; let i = 0;
-    const tick = () => { i++; o.position.z += dir * .36 / steps; o.rotation.y += (seat.side === 'west' ? 1 : -1) * .012 * dir; if (chair) chair.position.z += dir * .36 / steps; if (i < steps) requestAnimationFrame(tick); };
+    // v63: only as far as the next person along the row allows: a shoulder's width, never into them
+    let room = .36; for (const q of present()) { if (q.key === k || !q.npc.object.visible) continue; const a = q.npc.object.position; if (Math.abs(a.x - o.position.x) < .5 && Math.sign(a.z - o.position.z) === dir) room = Math.min(room, Math.abs(a.z - o.position.z) - .62); }
+    room = Math.max(0, room); if (room < .08) return;
+    const steps = 40; let i = 0;
+    const tick = () => { i++; o.position.z += dir * room / steps; o.rotation.y += (seat.side === 'west' ? 1 : -1) * .012 * dir; if (chair) chair.position.z += dir * room / steps; if (i < steps) requestAnimationFrame(tick); };
     tick(); G.audio()?.mechanicalNoise(.5, 260, .7, .06, 0);
     S.episodes.push({ act: 'chair-moved', truth: `${nm(k)} moved their chair away from yours`, t: now(), witnesses: [] });
     tense(.18);
@@ -775,9 +778,9 @@ export function createSociety(G) {
   function alone(r = 5, except = []) { return !present().some(p => !except.includes(p.key) && dist2(p) < r); }
   // bodies: people leave the table and go somewhere you can see them go
   function keepHome(n) { if (!n._home) n._home = { x: n.object.position.x, z: n.object.position.z, y: n.object.position.y, r: n.object.rotation.y, seated: !!n.seated, parent: n.object.parent }; }
-  function returnHome(n) { const h = n._home; if (!h) return; if (n.object.parent !== h.parent) { n.object.parent?.remove(n.object); h.parent.add(n.object); } n.object.position.set(h.x, h.y, h.z); n.object.rotation.y = h.r; n.seated = h.seated; n.walking = false; n.object.visible = true; n.borrowed = false; n.lookAt = null; }
+  function returnHome(n) { if (n?._chairMoved) { const c = n._chairMoved, r = c.userData.rest; if (r) c.position.set(r.x, 0, r.z); if (n._crowd?.chairR0 !== undefined) c.rotation.y = n._crowd.chairR0; n._chairMoved = null; } if (n) n._crowd = null; const h = n._home; if (!h) return; if (n.object.parent !== h.parent) { n.object.parent?.remove(n.object); h.parent.add(n.object); } n.object.position.set(h.x, h.y, h.z); n.object.rotation.y = h.r; n.seated = h.seated; n.walking = false; n.object.visible = true; n.borrowed = false; n.lookAt = null; }
   function sendTo(k, zoneName, x, z, yaw) { const n = npcOf(k); if (!n) return; keepHome(n); const zg = zoneOf(zoneName).group; if (n.object.parent !== zg) { n.object.parent?.remove(n.object); zg.add(n.object); } n.object.position.set(x, 0, z); n.object.rotation.y = yaw; n.seated = false; n.posed = false; n.walking = false; n.object.visible = true; n.borrowed = zoneName !== 'home'; }
-  function walkTo(k, path, then) { const n = npcOf(k); if (!n) return; keepHome(n); path = fromTable(n, path); n.seated = false; n.posed = false; R.moves = R.moves.filter(m => m.k !== k); R.moves.push({ k, n, path: path.slice(), then }); }
+  function walkTo(k, path, then) { const n = npcOf(k); if (!n) return; keepHome(n); const fromChair = !!n.seated && n.object.parent === zoneOf('home')?.group; path = fromTable(n, path); n.seated = false; n.posed = false; R.moves = R.moves.filter(m => m.k !== k); if (fromChair) { n._crowd = { v: 0, t: 0 }; } R.moves.push({ k, n, path: path.slice(), then, rise: fromChair ? 0 : null }); }
   // Leaving people approach the front door from one side (x ±1.15, z 6.7), out of the line
   // of the doorway, and only step through it when Tobia is not standing there. The last two
   // waypoints are flagged 'door' so the walker loop can hold them at the side point.
@@ -1406,7 +1409,7 @@ export function createSociety(G) {
     const stepTo = (n, tx, tz, sp, dt, zone) => { navStep(n, tx, tz, sp, dt, zone); };
     const wallNear = (pos, r) => { const Z = zoneOf(G.zone()); return !!Z && (solidAt(Z, pos.x, pos.z, r) || pos.x < Z.bounds.minX + r || pos.x > Z.bounds.maxX - r || pos.z < Z.bounds.minZ + r || pos.z > Z.bounds.maxZ - r); };
     const wallBehind = (dist) => { const Z = zoneOf(G.zone()), p = playerPos(); G.camera.getWorldDirection(tmp2); const x = p.x - tmp2.x * dist, z = p.z - tmp2.z * dist; return !Z || solidAt(Z, x, z, .3) || x < Z.bounds.minX || x > Z.bounds.maxX || z < Z.bounds.minZ || z > Z.bounds.maxZ; };
-    VIO = createViolence({ G: Object.assign(Object.create(G), { anchor: G.playerAnchor }), S, R, THREE, SOCIAL, nm, UP, pick, now, say, me, ch, later, note, affect, conflict, defuse, kill, click, motive, live, alive, present, near, alone, playerPos, sees, attention: () => attention(), witnesses, CIRCLE, solidAt, zoneOf, sendTo, returnHome, keepHome, leaveHouse, walkTo, has, set, tense, startBleed, B, npcOf, inKitchen, playerLooksAt, dist2, closeUI, TOOL, mercy, sameZone, stand, stepTo, wallNear, wallBehind });
+    VIO = createViolence({ G: Object.assign(Object.create(G), { anchor: G.playerAnchor }), S, R, THREE, SOCIAL, nm, UP, pick, now, say, me, ch, later, note, affect, conflict, defuse, kill, click, motive, live, alive, present, near, alone, playerPos, sees, attention: () => attention(), witnesses, CIRCLE, solidAt, zoneOf, sendTo, returnHome, keepHome, leaveHouse, walkTo, has, set, tense, startBleed, B, npcOf, inKitchen, playerLooksAt, dist2, closeUI, TOOL, mercy, sameZone, stand, stepTo, wallNear, wallBehind, crowdStep, crowdReset });
     return VIO;
   }
   function cupScene(m) {
@@ -2621,6 +2624,7 @@ export function createSociety(G) {
   }
   function navStep(n, tx, tz, sp, dt, zoneName) {
     const Z = zoneOf(zoneName || G.zone()); if (!Z || !n) return null;
+    if (n.rig?.rise) { n.walking = false; return null; }   // v63: up out of the chair first, then the feet move
     const o = n.object.position, N = n._nav || (n._nav = { path: null, at: -1e9, goal: { x: 1e9, z: 1e9 }, last: { x: o.x, z: o.z }, still: 0 });
     let wx = tx, wz = tz;
     // standing inside something: first out onto clear floor
@@ -2637,6 +2641,93 @@ export function createSociety(G) {
     const mv = Math.hypot(o.x - N.last.x, o.z - N.last.z); N.still = st > .001 && mv < st * .25 ? N.still + dt : 0; N.last.x = o.x; N.last.z = o.z;
     n.walking = true; G.turn(n, wx, wz, dt, 5); return { x: wx, z: wz };
   }
+  // v63: getting up and going somewhere, alone or with the rest of the house (the earplugs, a hunt, a
+  // grievance that cannot sit still). Nobody slides out of a chair or through the table any more: the
+  // turn comes when it comes (a beat apart, not all on one frame), the chair is pushed back as the body
+  // rises out of it (the rig's own rise, hips and knees together), they step straight back into the
+  // aisle, then go round the table on the nav grid, speeding up over the first steps and slowing into
+  // the stop. They keep a body's width from each other and from Tobia, and wait behind whoever is
+  // in front of them instead of walking through their back.
+  function tableExit(n) {
+    const T = G.seats(), o = n.object.position; if (!T || n.object.parent !== zoneOf('home')?.group) return null;
+    const cx = T.top[0], cz = T.top[1], atRow = Math.abs(o.x - cx) < 1.25 && Math.abs(o.z - cz) < 2.9, atEnd = Math.abs(o.x - cx) < .7 && Math.abs(o.z - cz) < 3.4;
+    if (!atRow && !atEnd) return null;
+    return atRow && !atEnd ? { x: aisleX(o.x), z: o.z } : { x: o.x, z: o.z + Math.sign(o.z - cz) * .75 };
+  }
+  function pushChair(n, k) {
+    // the chair goes back with the person as they get up out of it (and comes back with returnHome)
+    const C = n._crowd; if (!C) return;
+    if (C.chair === undefined) {
+      const g = n.object.parent, o = n.object.position; let best = null, bd = .62;
+      for (const c of g?.children || []) { if (!c.isGroup || c.position.y !== 0 || c.children.length <= 8 || c === n.object) continue; const d = Math.hypot(c.position.x - o.x, c.position.z - o.z); if (d < bd) { bd = d; best = c; } }
+      C.chair = best; const T = G.seats();
+      if (best) { best.userData.rest = best.userData.rest || { x: best.position.x, z: best.position.z }; const ex = tableExit(n), dx = ex ? ex.x - o.x : 0, dz = ex ? ex.z - o.z : 0, d = Math.hypot(dx, dz) || 1; C.chairDir = [dx / d, dz / d]; C.from = { x: best.position.x, z: best.position.z }; n._chairMoved = best; }
+      C.body0 = { x: o.x, z: o.z }; if (!T) C.chairDir = C.chairDir || [0, 0];
+    }
+    const e = k * k * (3 - 2 * k), dir = C.chairDir || [0, 0];
+    if (C.chair) { C.chair.position.x = C.from.x + dir[0] * .3 * e; C.chair.position.z = C.from.z + dir[1] * .3 * e; }
+    n.object.position.x = C.body0.x + dir[0] * .14 * e; n.object.position.z = C.body0.z + dir[1] * .14 * e;
+  }
+  function chairAside(n, u) {
+    const C = n._crowd; if (!C?.chair || !C.from) return; const T = G.seats(), dir = C.chairDir, sg = Math.sign(C.from.z - (T?.top[1] ?? 0)) || 1, e = u * u * (3 - 2 * u);
+    const side = Math.abs(dir[0]) > Math.abs(dir[1]) ? [0, sg] : [sg, 0];
+    C.chair.position.x = C.from.x + dir[0] * .3 + side[0] * .34 * e; C.chair.position.z = C.from.z + dir[1] * .3 + side[1] * .34 * e; C.chair.rotation.y = (C.chairR0 ??= C.chair.rotation.y) + .35 * e * sg;
+  }
+  function crowdStep(n, tx, tz, sp, dt, crowd = [], opt = {}) {
+    const Z = zoneOf(G.zone()); if (!Z || !n?.object) return true;
+    const o = n.object.position, C = n._crowd || (n._crowd = { v: 0, t: 0, delay: opt.delay || 0 });
+    C.t += dt;
+    if (C.delay > 0) { C.delay -= dt; n.walking = false; return false; }
+    if (n.seated) { n.seated = false; C.rising = 0; if (n.rig?.rise) n.rig.rise.t = 0; }
+    if (C.rising !== undefined && C.rising < 1) {
+      // standing up: the rig rises in place; the chair and the body go back a hand's width together
+      const dur = n.rig?.rise?.dur || 1.4; C.rising = Math.min(1, C.rising + dt / dur); pushChair(n, C.rising); n.walking = false; C.v = 0;
+      if (C.rising < 1 || n.rig?.rise) return false;
+    }
+    if (n.rig?.rise) { n.walking = false; C.v = 0; return false; }
+    if (C.out === undefined) C.out = tableExit(n);
+    if (solidAt(Z, tx, tz, .22)) { const f = navFree(Z, tx, tz); if (f) { const g = navGrid(Z); tx = g.b.minX + f[0] * g.c; tz = g.b.minZ + f[1] * g.c; } }
+    let gx = tx, gz = tz; const last = !C.out;
+    if (C.out) {
+      gx = C.out.x; gz = C.out.z; const rem = Math.hypot(gx - o.x, gz - o.z); C.outD0 = C.outD0 || Math.max(.2, rem);
+      // stepping back past it, a hand turns the chair aside, toward the near end of the table
+      chairAside(n, Math.min(1, (1 - rem / C.outD0) * 1.8));
+      if (rem < .12) { C.out = null; gx = tx; gz = tz; }
+    }
+    const d = Math.hypot(gx - o.x, gz - o.z), stop = opt.stop ?? .08;
+    // held up behind the others for a while, close enough: this is where they stand, not a treadmill
+    if (!C.out && C.stuck > 1.6 && d < 2.6) { if (Math.hypot(tx - (C.gx ?? tx), tz - (C.gz ?? tz)) < .5) { n.walking = false; C.v = 0; if (opt.face) G.turn(n, opt.face.x, opt.face.z, dt, 4); return true; } C.stuck = 0; }
+    C.gx = tx; C.gz = tz;
+    if (!C.out && d <= stop) { n.walking = false; C.v = Math.max(0, C.v - dt * 3); if (opt.face) G.turn(n, opt.face.x, opt.face.z, dt, 4); return true; }
+    let want = C.out ? Math.min(sp, .55) : Math.min(sp, Math.sqrt(2 * 1.2 * Math.max(0, d - stop)) + .05);
+    const hx = (gx - o.x) / (d || 1), hz = (gz - o.z) / (d || 1);
+    for (const m of crowd) {
+      if (m === n || !m.object.visible || m.object.parent !== n.object.parent) continue;
+      const q = m.object.position, rx = q.x - o.x, rz = q.z - o.z, rd = Math.hypot(rx, rz);
+      if (rd < .9 && (rx * hx + rz * hz) / (rd || 1) > .82) want = Math.min(want, Math.max(.12, (rd - .5) * 1.6));
+    }
+    C.v = Math.min(want, C.v + 1.5 * dt); if (want < C.v) C.v = want;
+    if (C.v < .015) { n.walking = false; G.turn(n, gx, gz, dt, 2); }
+    else if (C.out) { const st = Math.min(d, C.v * dt); o.x += hx * st; o.z += hz * st; n.walking = true; G.turn(n, gx, gz, dt, 4); }
+    else navStep(n, gx, gz, C.v, dt);
+    // a body's width from everybody else, and from Tobia; never pushed into the furniture
+    let sx = 0, sz = 0; const sep = (q, r) => { const dx = o.x - q.x, dz = o.z - q.z, dd = Math.hypot(dx, dz); if (dd < r && dd > 1e-4) { sx += dx / dd * (r - dd); sz += dz / dd * (r - dd); } };
+    for (const m of crowd) if (m !== n && m.object.visible && m.object.parent === n.object.parent) sep(m.object.position, .58);
+    if (opt.avoid) sep(opt.avoid, opt.avoidR || .75);
+    if ((sx || sz) && !C.out) { const k = Math.min(1, dt * 6), nx = o.x + sx * k, nz = o.z + sz * k; if (!solidAt(Z, nx, nz, .12)) { o.x = nx; o.z = nz; } }
+    const L = C.last || (C.last = { x: o.x, z: o.z }), made = Math.hypot(o.x - L.x, o.z - L.z); L.x = o.x; L.z = o.z;
+    C.stuck = made < Math.max(.004, sp * dt * .25) ? (C.stuck || 0) + dt : Math.max(0, (C.stuck || 0) - dt * 2);
+    return false;
+  }
+  // whoever is walking a path keeps a body's width from whoever is standing or walking in it (seated people
+  // are behind their chairs, off the aisle); never into furniture
+  function keepApart(n, dt) {
+    const Z = zoneOf(G.zone()); if (!Z || !n.walking || n.object.parent !== Z.group) return;
+    const o = n.object.position; let sx = 0, sz = 0;
+    for (const q of present()) { const m = q.npc; if (m === n || m.seated || !m.object.visible || m.object.parent !== n.object.parent) continue; const dx = o.x - m.object.position.x, dz = o.z - m.object.position.z, d = Math.hypot(dx, dz); if (d < .55 && d > 1e-4) { sx += dx / d * (.55 - d); sz += dz / d * (.55 - d); } }
+    if (!sx && !sz) return; const k = Math.min(1, dt * 5), nx = o.x + sx * k, nz = o.z + sz * k; if (!solidAt(Z, nx, nz, .12)) { o.x = nx; o.z = nz; }
+  }
+  function crowdReset(n) { if (n) { n._crowd = null; } }
   const los = (Z, a, b) => { for (let i = 1; i < 10; i++) { const x = a.x + (b.x - a.x) * i / 10, z = a.z + (b.z - a.z) * i / 10; if (solidAt(Z, x, z, 0)) return false; } return true; };
   function hidingSpot(Z, from, near_ = [7, 15]) {
     const b = Z.bounds; let best = null, bs = -1e9;
@@ -2932,7 +3023,9 @@ export function createSociety(G) {
   function updateRequests(dt) {
     if (!R.built) buildRequestWorld();
     for (const t of R.timers.slice()) if (now() >= t.at) { R.timers.splice(R.timers.indexOf(t), 1); t.fn(); }
-    for (const mv of R.moves.slice()) { const tgt = mv.path[0]; if (!tgt) { R.moves.splice(R.moves.indexOf(mv), 1); mv.n.walking = false; mv.then?.(); continue; } if (tgt[2] === 'door' && !mv.through && doorwayOccupied()) { G.walk(mv.n, mv.n.object.position.x, mv.n.object.position.z, 0, dt); mv.n.walking = false; continue; } if (tgt[2] === 'door') mv.through = true; if (G.walk(mv.n, tgt[0], tgt[1], mv.n.walkSpeed || 1.1, dt, mv.path.length === 1)) mv.path.shift(); }
+    // v63: out of a chair, first: stand (the chair pushed back as the body comes up), then turn the chair out of the way, then go
+    for (const mv of R.moves) if (mv.rise !== null && mv.rise !== undefined && mv.rise < 1.5 && mv.n._crowd) { const dur = mv.n.rig?.rise?.dur || 1.4; mv.rise += dt / (mv.rise < 1 ? dur : .5); pushChair(mv.n, Math.min(1, mv.rise)); if (mv.rise >= 1) chairAside(mv.n, Math.min(1, (mv.rise - 1) / .5)); mv.n.walking = false; }
+    for (const mv of R.moves.slice()) { if (mv.rise !== null && mv.rise !== undefined && mv.rise < 1.5) continue; const tgt = mv.path[0]; if (!tgt) { R.moves.splice(R.moves.indexOf(mv), 1); mv.n.walking = false; mv.then?.(); continue; } if (tgt[2] === 'door' && !mv.through && doorwayOccupied()) { G.walk(mv.n, mv.n.object.position.x, mv.n.object.position.z, 0, dt); mv.n.walking = false; continue; } if (tgt[2] === 'door') mv.through = true; if (G.walk(mv.n, tgt[0], tgt[1], mv.n.walkSpeed || 1.1, dt, mv.path.length === 1)) mv.path.shift(); else keepApart(mv.n, dt); }
     for (const pr of R.promises) if (pr.state === 'open') { const r = pr.check(); if (r) { pr.state = r; note(pr.k, r === 'kept' ? `You kept your word to ${nm(pr.k)}: ${pr.text}.` : `You told ${nm(pr.k)} you would ${pr.text}, and you didn’t.`); if (r === 'broken') affect(pr.k, { g: 1.2, t: -1.2 }); if (r === 'broken' && pr.id === 'skull') gesture('skull-delay', { seenBy: ['dario'] }); } }
     if (R.pendingNews?.length && G.zone() === 'home') { R.pendingNews.forEach(l => G.line(l)); R.pendingNews = []; }
     if (has('thermos-left') && !has('thermos-given') && now() - R.thermosLeft > 100) leftThermosDrunk();
@@ -3116,7 +3209,7 @@ export function createSociety(G) {
     offerExt: (title, line, opts, o) => offer(title, line, opts, o), affectExt: (k, fx, cause) => affect(k, fx, cause), clickExt: (k, why) => { if (alive(k)) click(k, why); },
     get seated() { return S.seated; }, get busy() { return B.wipe > 0; }, tenseExt: (v) => tense(v), violence: () => vio(), get distort() { return B.distort; },
     // v41: what the rites of emptying (emptying.js) need from the house
-    ext: { npcOf: (k) => npcOf(k), alive: (k) => alive(k), present: () => present(), nm: (k) => nm(k), note: (k, t) => note(k, t), set: (f) => set(f), has: (f) => has(f), affect: (k, fx, cause) => affect(k, fx, cause), sendTo: (k, z, x, zz, yaw) => sendTo(k, z, x, zz, yaw), walkTo: (k, path, then) => walkTo(k, path, then), returnHome: (n) => returnHome(n), keepHome: (n) => keepHome(n), killed: (F) => feudDone(F, npcOf(F.a), npcOf(F.b)), tense: (v) => tense(v), truths: () => S.truths, circle: (k) => CIRCLE[k], dead: () => R.dead, busy: () => !!(S.ui || R.scene || R.active || R.kissing || S.gather.active || R.feud || R.intruder) },
+    ext: { npcOf: (k) => npcOf(k), alive: (k) => alive(k), present: () => present(), nm: (k) => nm(k), note: (k, t) => note(k, t), set: (f) => set(f), has: (f) => has(f), affect: (k, fx, cause) => affect(k, fx, cause), sendTo: (k, z, x, zz, yaw) => sendTo(k, z, x, zz, yaw), walkTo: (k, path, then) => walkTo(k, path, then), crowdStep: (n, x, z, sp, dt, crowd, opt) => crowdStep(n, x, z, sp, dt, crowd, opt), crowdReset: (n) => crowdReset(n), returnHome: (n) => returnHome(n), keepHome: (n) => keepHome(n), killed: (F) => feudDone(F, npcOf(F.a), npcOf(F.b)), tense: (v) => tense(v), truths: () => S.truths, circle: (k) => CIRCLE[k], dead: () => R.dead, busy: () => !!(S.ui || R.scene || R.active || R.kissing || S.gather.active || R.feud || R.intruder) },
     // test hooks
     introScene, _leave: (k, then) => leaveHouse(k, then), _plot: () => plotScene(), _click: (k, w) => click(k, w || 'test'), _errand: () => { R.errandT = 0; }, _req: R, _gatherEnded: () => gatherEnded(), _beckon: (id) => beckon(id), _motive: (k, kind, why, hidden) => motive(k, kind, why, hidden), _set: set, _canAct: () => G.canAct(), _gesture: gesture, _ask: ask, _startBleed: startBleed, _gather: gatherStart, _affect: affect, _giveSkull: () => giveSkull(), _drip: () => R.drip, _unsoc: () => { R.unsocT = 0; unsocialTick(0); }, _intruderNow: () => R.intruder, _plotQ: () => R.plotQ, _note: () => R.notePending, _meet: () => R.meet, _deliver: (w, k, kind) => deliverNote(w, { k, kind: 'stalk', at: now(), noted: true }, kind), _knife: (k) => fetchKnife(k, S.belong.knife), _dripNow: () => { R.dripAt = 0; S.beatAt = -1e9; }, _feud: (a, b, why) => stageFeud(a, b, why || 'a test'), _feudState: () => R.feud, _aftermath: () => R.aftermath, _priv: () => R.priv, _hunt: (k) => { const m = R.motives[k], n = npcOf(k); if (!m || !n) return false; keepHome(n); m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 2 }; placeH(m, G.zone(), n.object.position.x, n.object.position.z, n.object.rotation.y); m.hunt.state = 'stalk'; return true; }, _bold: (k) => bold(R.motives[k]), _wipe: (k) => wipe(k), onInspect, _errand: errand, _snap: snapErrand, _spring: springTrap, _assign: assignErrands, _directAsk: () => { R.askedAt = -1e9; directAsk(); }, attention: () => attention(), _circle: CIRCLE, _veglia: () => veglia(), _vegliaWhy: () => Object.entries({ done: !S.veglia, stage: attention().stage >= 4, home: G.zone() === 'home', act: G.canAct(), welcomed: G.welcomed(), intro: S.introDone, ui: !S.ui, scene: !R.scene, active: !R.active, beckon: !R.beckon, huddle: !R.huddle, gather: !S.gather.active, lines: !G.linesBusy(), kiss: !R.kissing, people: present().filter(p => p.key !== 'primo').length >= 5, primo: !!who('primo') }).filter(([k, v]) => !v).map(([k]) => k), _vegliaVoices: () => vegliaVoices(), _huddle: (r) => huddleFor(r), _intruder: () => R.intruder, _reqGate: (n) => requestGate(n), _startTalk: (id) => startTalk(id)
   };
