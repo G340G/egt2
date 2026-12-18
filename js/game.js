@@ -549,7 +549,7 @@ function brickTexture(seed = 211, size = 512) {
 // UVs (see addBox), so one repeat of these textures covers roughly 2.2 metres everywhere.
 const PBR = (name, rep = 1, color = true) => photoTexture(`assets/textures/${name}.jpg`, rep, color);
 const TEX = {
-  concrete: noiseTexture('concrete', 17), plaster: photoTexture('assets/textures/plaster-wall.jpg', 1), wood: photoTexture('assets/textures/wood-planks.jpg', 1),
+  concrete: noiseTexture('concrete', 17), plaster: photoTexture('assets/textures/plaster03-diff.jpg', 1), wood: photoTexture('assets/textures/planks-diff.jpg', 1),
   rust: PBR('rust-diff'), road: noiseTexture('concrete', 107), brick: PBR('brick-diff', 1.4), grass: grassTexture(), metal: metalTexture(),
   plasterN: PBR('plaster03-nor', 1, false), brickN: PBR('brick-nor', 1.4, false), rustN: PBR('rust-nor', 1, false),
   planks: PBR('planks-diff'), planksN: PBR('planks-nor', 1, false), darkwood: PBR('darkwood-diff'), darkwoodN: PBR('darkwood-nor', 1, false),
@@ -2110,9 +2110,7 @@ class AmbientSound {
       // The farmhouse: creeps, with an 8 s dissolve of its end into its start, matched in loudness to geatd.
       creeps: this.createLoopTrack('creeps', { ogg: './assets/creeps-loop.ogg', mp3: './assets/creeps-loop.mp3' }, 1.06, { loopStart: 8, loopEnd: 322.4772 }),
       mysterious: this.createLoopTrack('mysterious', { ogg: './assets/geatd-loop.ogg', mp3: './assets/geatd-loop.mp3' }, 1.06, { loopStart: 10, loopEnd: 215.4866 }),
-      fort: this.createMusicTrack('fort', './assets/fort.mp3', .78),
-      dot: this.createMusicTrack('dot', './assets/dot.mp3', .76),
-      zero: this.createMusicTrack('zero', './assets/zero.mp3', .76),
+      // fort, dot and zero (the abattoir, the cellar after the tea) were never in assets/: silent until the music is reworked
       krautmeth: this.createMusicTrack('krautmeth', './assets/krautmeth.m4a', .8),
       // v62: the room under the cellar has its own sound, and nothing else uses it
       lips: this.createMusicTrack('lips', './assets/lips.m4a', .82)
@@ -2355,9 +2353,7 @@ class AmbientSound {
     let desiredTrack = null;
     if (!gameEnded && (name === 'road' || name === 'forest')) desiredTrack = collected.size >= 7 ? 'krautmeth' : 'mysterious';   // v30: darker outside once seven clues are found
     else if (!gameEnded && name === 'home') desiredTrack = 'creeps';
-    else if (!gameEnded && name === 'abattoir') desiredTrack = 'fort';
     else if (!gameEnded && name === 'darkroom') desiredTrack = 'lips';
-    else if (!gameEnded && name === 'cellar' && storyFlags.has('first-tea') && !storyFlags.has('listened-to-white')) desiredTrack = 'dot';
 
     if (desiredTrack) this.playMusic(desiredTrack, {loop:true,fadeIn:2.2});
     else if (this.activeMusic) this.stopMusic(this.activeMusic.name,2.0);
