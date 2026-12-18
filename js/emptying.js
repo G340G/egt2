@@ -7,7 +7,7 @@
 // =============================================================================
 import { makePerson, updatePerson } from './rig.js';
 import { armAngles } from './expression.js';
-import { poseHand } from './anatomy.js';
+import { poseHand, reachArm } from './anatomy.js';
 import { bloodTexture, paintDrop, fleshMats } from './flesh.js';
 import { ROAD, headBeams } from './drive.js';
 import { pillMesh, amberVial, scatter as scatterPills } from './pills.js';
@@ -206,7 +206,7 @@ export function createEmptying(G) {
     Pb.extWalk = { on: !s && !drv && moved / Math.max(dt, 1e-3) > .3, dist: s || drv ? 0 : moved };
     Pb.tremble = BODY.hand ? .5 : (BODY.sick > 0 ? 1 : 0);
     torchWant(!!(s || drv)); if (!s && !drv) wadeTick(dt, Pb); waterTick(dt); TORCH.walk = Pb.extWalk.on ? (TORCH.walk || 0) + moved : TORCH.walk;
-    Pb.holdArm = TORCH.k > .3 ? 0 : -1; Pb.holdShape = 'grip';
+    Pb.holdArm = TORCH.k > .3 ? 0 : -1; Pb.holdShape = 'hold';
     updatePerson(Pb, dt, now(), cam.getWorldPosition(V()));
     torchArm(Pb, dt);
     if (RITE.game?.tobiaArms) RITE.game.tobiaArms(Pb, dt);
@@ -236,15 +236,15 @@ export function createEmptying(G) {
   const TORCH = { k: 0, want: false, lit: 0, mesh: null, lens: null, beam: null, glass: null, hidden: false };
   // carried low at his side the way a torch is carried: arm down and a little forward, thumb forward, the barrel
   // coming out of the fist on the thumb side
-  const POCKET = { shX: .12, shZ: -.02, elX: -.62, wrX: .25, wrY: 0, wrZ: 0 }, HELD = { shX: -.3, shZ: .08, elX: -.55, wrX: 0, wrY: 1.5, wrZ: .9 }; TORCH.HELD = HELD; TORCH.POCKET = POCKET;
+  const POCKET = { shX: .12, shZ: -.02, elX: -.62, wrX: .25, wrY: 0, wrZ: 0 }, HELD = { shX: -.3, shZ: .08, elX: -.55, wrX: 0, wrY: -1.3, wrZ: -.55 };   // v63: neutral forearm, palm to the thigh, thumb (and barrel) forward TORCH.HELD = HELD; TORCH.POCKET = POCKET;
   function torchMesh() {
     if (TORCH.mesh) return TORCH.mesh;
     const g = new THREE.Group();
     const chrome = new THREE.MeshStandardMaterial({ color: 0x8c8a84, roughness: .32, metalness: .85 }), black = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: .55, metalness: .4 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .17, 14), chrome); body.rotation.x = Math.PI / 2; body.position.z = -.015; g.add(body);
-    for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.0185, .0022, 4, 14), black); r.position.z = -.07 + i * .014; g.add(r); }   // the knurled grip
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.0155, .0155, .17, 14), chrome); body.rotation.x = Math.PI / 2; body.position.z = -.015; g.add(body);
+    for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.016, .0018, 4, 14), black); r.position.z = -.07 + i * .014; g.add(r); }   // the knurled grip
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(.019, .017, .016, 14), black); cap.rotation.x = Math.PI / 2; cap.position.z = -.108; g.add(cap);
-    const sw = new THREE.Mesh(new THREE.BoxGeometry(.009, .007, .022), black); sw.position.set(0, .019, .03); g.add(sw);   // the slide switch, under the thumb
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(.009, .007, .022), black); sw.position.set(0, .0165, .03); g.add(sw);   // the slide switch, under the thumb
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(.027, .018, .035, 14), chrome); neck.rotation.x = Math.PI / 2; neck.position.z = .087; g.add(neck);
     const head = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .022, 16), chrome); head.rotation.x = Math.PI / 2; head.position.z = .115; g.add(head);
     const glass = new THREE.Mesh(new THREE.CircleGeometry(.024, 18), new THREE.MeshBasicMaterial({ color: 0x2a2a26, toneMapped: false })); glass.position.z = .1265; g.add(glass);
@@ -282,17 +282,27 @@ export function createEmptying(G) {
     const w = k <= .38 ? a : 1, mx = (c, t) => c + (t - c) * w;
     A.sh.rotation.x = mx(A.sh.rotation.x, tgt.shX); A.sh.rotation.z = mx(A.sh.rotation.z, tgt.shZ); A.sh.rotation.y = mx(A.sh.rotation.y, 0);
     A.el.rotation.x = mx(A.el.rotation.x, tgt.elX); A.wr.rotation.x = mx(A.wr.rotation.x, tgt.wrX); A.wr.rotation.y = mx(A.wr.rotation.y, tgt.wrY); A.wr.rotation.z = mx(A.wr.rotation.z, tgt.wrZ);
-    // in the hand (out of the pocket from a third of the way), the barrel through the fist
+    // in the hand (out of the pocket from a third of the way), the barrel through the fist. v63: the barrel
+    // lies across the palm inside the curled fingers, thumb wrapped over it, and comes out on the thumb
+    // side (it used to come out of the little-finger side, which made the hand look put on backwards);
+    // where he aims it, the wrist turns the fist to the beam, the beam is not swung out of the fist
     m.visible = k > .3;
     Pb.root.updateMatrixWorld(true);
-    const grip = V(-A.sd * .012, -.078 * (Pb.k || 1), -.028).applyMatrix4(A.wr.matrixWorld);
-    const down = V(0, -1, 0).transformDirection(A.wr.matrixWorld), across = V(TORCH.side ?? A.sd, 0, 0).transformDirection(A.wr.matrixWorld);   // out of the thumb side of the fist, toward where he faces
-    const fwd = V(Math.sin(Pb.root.rotation.y), 0, Math.cos(Pb.root.rotation.y)); if (across.dot(fwd) < 0) across.negate();   // never back over his own wrist
-    const aim = cam.getWorldPosition(V()).addScaledVector(F, 9).sub(grip).normalize(); if (aim.dot(fwd) < .2) aim.copy(fwd);
-    const want = down.lerp(across.lerp(aim, TORCH.aimW ?? .35), b).normalize();
+    const sd = A.sd, ang = 15 * Math.PI / 180, barrelL = V(-sd * Math.cos(ang), -Math.sin(ang), 0);
+    const qW = A.wr.getWorldQuaternion(new THREE.Quaternion()), barrelW = barrelL.clone().applyQuaternion(qW).normalize();
+    const fwd = V(Math.sin(Pb.root.rotation.y), 0, Math.cos(Pb.root.rotation.y));
+    const aim = cam.getWorldPosition(V()).addScaledVector(F, 9).sub(A.wr.getWorldPosition(V())).normalize(); if (aim.dot(fwd) < .2) aim.copy(fwd);
+    const want = barrelW.clone().lerp(aim, (TORCH.aimW ?? .35) * b).normalize();
     // a heavy metal thing in a loose hand: the beam lags a turn and settles, it does not snap
     if (!TORCH.dir || k < .32) TORCH.dir = want.clone(); else TORCH.dir.lerp(want, 1 - Math.exp(-dt * 11)).normalize();
-    m.position.copy(grip); m.lookAt(grip.clone().add(TORCH.dir));
+    { const fix = new THREE.Quaternion().setFromUnitVectors(barrelW, TORCH.dir), lim = 1.3, an = 2 * Math.acos(Math.min(1, Math.abs(fix.w)));
+      const w2 = b * (an > lim ? lim / an : 1); fix.slerp(new THREE.Quaternion(), 1 - w2);   // only as far as a wrist turns
+      const qP = A.wr.parent.getWorldQuaternion(new THREE.Quaternion()); A.wr.quaternion.copy(qP.invert().multiply(fix.multiply(qW))); A.wr.updateMatrixWorld(true); }
+    poseHand(A.H, 'hold', 1, dt, sd);
+    const grip = V(0, -.078, -.032).applyMatrix4(A.wr.matrixWorld), axis = barrelL.clone().transformDirection(A.wr.matrixWorld);
+    // the knurled grip (z -.07 to 0 on the barrel) is what the fingers close on
+    m.position.copy(grip).addScaledVector(axis, .035); m.lookAt(m.position.clone().add(axis));
+    TORCH.dir.copy(axis);
     TORCH.glass.material.color.setHex(TORCH.lit > .5 ? 0xfff4dc : 0x2a2a26);
     TORCH.beam.material.opacity = .05 * TORCH.lit;
   }
@@ -304,8 +314,8 @@ export function createEmptying(G) {
     TP.saved = null;
     if (TP.shot || TP.dbgShot) {   // v62: a held cutscene shot, in the world, whatever the lens mode; the eye's own lights stay off
       const S = TP.dbgShot || TP.shot, sv = TP.saved = { pos: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov, kids: [] }, L = G.camKids();
-      worldShot(S.pos, S.look, S.fov); cam.updateMatrixWorld(true);
-      Pb.root.visible = !S.hide; Pb.head.visible = !S.hide; if (TORCH.mesh) TORCH.mesh.visible = false;
+      worldShot(S.pos, S.look, S.fov, S.roll || 0); cam.updateMatrixWorld(true);
+      Pb.root.visible = !S.hide; Pb.head.visible = !S.hide; if (TORCH.mesh) TORCH.mesh.visible = !!TP.dbgShot && !S.hide && TORCH.k > .3;   // (a test shot keeps it, to look at the grip)
       for (const c of cam.children) { sv.kids.push([c, c.position.clone(), c.visible]); if (c === L.torch || c === L.torch?.target || L.hide.includes(c)) c.visible = false; else if (c === L.fill) { sv.fillI = c.intensity; c.intensity *= .3; } }
       return;
     }
@@ -971,13 +981,14 @@ export function createEmptying(G) {
   // the end of the table, everybody in their places, the way the house would want it painted.
   // ---------------------------------------------------------------------------------------------
   // a camera placed in the world, whatever it hangs from (the anchor, the head bob, a committed lurch)
-  function worldShot(pos, look, fov) {
+  function worldShot(pos, look, fov, roll = 0) {
     const par = cam.parent; par?.updateWorldMatrix(true, false);
-    M4.lookAt(pos, look, UP); Q.setFromRotationMatrix(M4);
+    M4.lookAt(pos, look, UP); Q.setFromRotationMatrix(M4); if (roll) Q.multiply(worldShot.r.setFromAxisAngle(worldShot.z, roll));
     if (par) { cam.position.copy(par.worldToLocal(pos.clone())); const pq = par.getWorldQuaternion(new THREE.Quaternion()); cam.quaternion.copy(pq.invert().multiply(Q)); }
     else { cam.position.copy(pos); cam.quaternion.copy(Q); }
     if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
+  worldShot.r = new THREE.Quaternion(); worldShot.z = new THREE.Vector3(0, 0, 1);
   function hemorrhage(how) {
     if (RITE.hemoDone || !G.seats()) return;
     // only at the table, with nothing else happening: otherwise it waits for him to come back and sit
@@ -1528,9 +1539,36 @@ export function createEmptying(G) {
     const R = RITE.drown = { a, b, single, ph: 'grab', t: 0, th: 0, lift: 0, breath: 1, last: '', struggles: 0, stakeAt: Infinity, beat: 0, bt: 0, hit: null };
     const dif = G.difficulty?.() ?? 1, drain = .078 + dif * .012;
     for (const n of [na, nb]) n.object.rotation.order = 'YXZ';
+    // v63: the camera is an operator in the ditch with them, not a painting on the far bank: it is already
+    // moving when the picture comes up (in medias res), follows on a spring, breathes in the hand, rolls a
+    // little off the horizon when it is close, and is knocked when something hits. The one with the lantern
+    // stands back up the bank, out of the struggle, so the frame has air in it.
+    const AX = ax + 2.25, AZ = CZ + 3.15;
+    const OP = R.op = { p: null, l: null, f: 40, r: 0, tt: 0, kick: 0 };
+    const wob = (t, s) => Math.sin(t * 1.31 * s + .4) * .5 + Math.sin(t * 2.87 * s + 1.7) * .3 + Math.sin(t * 6.13 * s + 2.2) * .2;
+    const operate = (dt, tp, tl, tf, o = {}) => {
+      OP.tt += dt; OP.kick = Math.max(0, OP.kick - dt * 2.4);
+      const k = 1 - Math.exp(-dt * (o.k ?? 2.2)), kl = 1 - Math.exp(-dt * (o.kl ?? 3.4));
+      if (!OP.p || o.snap) { OP.p = tp.clone(); OP.l = tl.clone(); OP.f = tf; OP.r = o.roll || 0; }
+      else { OP.p.lerp(tp, k); OP.l.lerp(tl, kl); OP.f += (tf - OP.f) * k; OP.r += ((o.roll || 0) - OP.r) * k; }
+      const T = OP.tt, hh = (o.hh ?? .02) + OP.kick * .05, jp = V(wob(T, 1), wob(T + 7, 1.1), wob(T + 13, .9)).multiplyScalar(hh), jl = V(wob(T + 3, 1.3), wob(T + 5, 1.2), wob(T + 11, 1)).multiplyScalar(hh * 1.7);
+      TP.shot = { pos: OP.p.clone().add(jp), look: OP.l.clone().add(jl), fov: OP.f, roll: OP.r + wob(T + 17, .7) * hh * .9, hide: o.hide };
+    };
     // Tobia's body: kneeling in the bed of the ditch, the legs in the mud, pushed forward from the hips until the head is under
     R.pose = (P) => { P.root.rotation.order = 'YXZ'; P.root.position.set(ax, -1.78, zT); P.root.rotation.set(R.th, Math.PI, 0); P.pose = 'stand'; };
     const tHead = () => V(ax, -1.78 + 1.6 * Math.cos(R.th), zT - 1.6 * Math.sin(R.th));
+    // v63: the lantern is held out over the water by its bail, at arm's length, in the hand (it used to float near a posed arm)
+    const holdLantern = (P, dt) => { const ch = P.chest.getWorldPosition(V()), lat = P.arms[0].sh.getWorldPosition(V()).sub(ch).setY(0).normalize(), y = na.object.rotation.y, fw = V(Math.sin(y), 0, Math.cos(y));
+      const W = na.object.position.clone().addScaledVector(fw, .5).addScaledVector(lat, .16).add(V(0, 1.3 * (na.rig?.k || 1), 0)); reachArm(P, 0, W, lat.clone().add(V(0, -.4, 0)), 1); poseHand(P.arms[0].H, 'grip', 1, dt, P.arms[0].sd);
+      if (!R.lanternDown) { P.arms[0].wr.updateMatrixWorld(true); lantern.position.copy(V(0, -.09, -.02).applyMatrix4(P.arms[0].wr.matrixWorld)).add(V(0, -.18, 0)); } };
+    // v63: dragging him by the collar: both hands in it, behind and below, the arms straight with his weight
+    const dragCollar = (P, dt) => { const col = (nb.rig?.neck || nb.object).getWorldPosition(V()), ch = P.chest.getWorldPosition(V());
+      for (const j of [0, 1]) { const lat = P.arms[j].sh.getWorldPosition(V()).sub(ch).setY(0).normalize(); reachArm(P, j, col.clone().addScaledVector(lat, .07).add(V(0, .05, 0)), lat.clone().add(V(0, -.3, 0)), 1); poseHand(P.arms[j].H, 'fist', 1, dt, P.arms[j].sd); } };
+    // v63: the holder's hands are on the back of his neck, really on it (two-bone IK to the nape), elbows out
+    // and up over it, fingers closed; they were posed in the air in front of the holder's own chin
+    const holdNeck = (P, dt) => { const nape = (Pb.neck || Pb.head).getWorldPosition(V()), toB = nb.object.position.clone().sub(nape).setY(0).normalize(), ch = P.chest.getWorldPosition(V());
+      for (const j of [0, 1]) { const lat = P.arms[j].sh.getWorldPosition(V()).sub(ch).setY(0).normalize(), T = nape.clone().addScaledVector(lat, .06).addScaledVector(toB, .085).add(V(0, .06, 0));
+        reachArm(P, j, T, lat.clone().add(V(0, .75, 0)).addScaledVector(toB, .35), 1); poseHand(P.arms[j].H, 'grip', 1, dt, P.arms[j].sd); } };
     const neck = () => (nb.rig?.head ? nb.rig.head.getWorldPosition(V()) : nb.object.position.clone().add(V(0, 1.6, 0))).add(V(.06, -.03, .01));
     const lines = [
       [.6, () => narrator('It is a peculiarity of people who have agreed upon a miracle that they will forgive a man anything except a question; and no question is so dangerous as one asked with the rope still in your hand.', 7.5)],
@@ -1540,18 +1578,28 @@ export function createEmptying(G) {
     ];
     G.clearLines(); G.block(true); A0?.mechanicalNoise(.6, 160, .7, .12, 0);
     G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, skippable: false, skip: () => {}, update: (st, dt) => {
-      R.t += dt; const t = st.t, A = G.audio();
+      R.t += dt; const t = st.t, AU = G.audio();
       while (lines.length && t >= lines[0][0]) lines.shift()[1]();
       // where everybody is, every frame: nobody walks in a painting
       // the one holding him stands in the ditch beside him, bent over, both hands on the back of his neck
       const bx = ax + .36, wz = CZ + .95, fallen = R.fall || 0;
       if (R.ph !== 'drag') {
-        const lean = R.ph === 'strike' ? Math.max(-.25, .82 - R.t * 1.2) : .82 * Math.min(1, R.th / 1.1), wz2 = wz + fallen * .55;
-        nb.object.position.set(bx, groundAt(bx, wz2).h + fallen * .06, wz2); nb.object.rotation.set(lean * (1 - fallen) - 1.45 * fallen, Math.PI, 0);
-        if (R.ph === 'grab' || R.ph === 'under') G.peril?.pose?.(nb, 'gripBehind', 'gripBehind', 1);
+        // v63: he stands behind and over Tobia (it said 'a knee in your back' and he stood beside him, out of reach,
+        // bending backwards: the Euler order was XYZ). The bend is solved each frame so that his shoulders come
+        // down to a forearm's length above the nape and his hands can really be on it.
+        const nape = (Pb.neck || Pb.head).getWorldPosition(V()), Hs = 1.5 * (nb.rig?.k || 1);
+        let lean, bz, by;
+        if (R.ph === 'strike') { lean = Math.max(-.25, (R.lean0 ?? .82) - R.t * 1.2); bz = R.bz0 ?? wz; by = groundAt(bx, bz).h; }
+        else { const g = (z) => { const h = groundAt(bx, z).h; return h < WY - .1 ? h - .34 : h; }; /* in the water his feet sink into the same mud as Tobia's knees */ let z = nape.z + 1, c = 1, best = 1e9;
+          // where to stand: down the bank until the shoulders can come to the nape (sampled, the least error)
+          for (let zz = nape.z + .35; zz < nape.z + 1.6; zz += .05) { const y = g(zz); if (y > WY - .3 && best < 1e8) continue; const cc = THREE.MathUtils.clamp((nape.y + .36 - y) / Hs, .35, 1), sz = zz - Hs * Math.sqrt(1 - cc * cc), sy = y + Hs * cc, e = Math.hypot(sz - nape.z - .26, sy - nape.y - .36); if (e < best - .01) { best = e; z = zz; c = cc; } }
+          const k = R.bz0 == null ? 1 : Math.min(1, dt * 4); bz = R.bz0 == null ? z : R.bz0 + (z - R.bz0) * k; lean = R.lean0 == null ? Math.acos(c) : R.lean0 + (Math.acos(c) - R.lean0) * k; by = g(bz); R.lean0 = lean; R.bz0 = bz; }
+        const wz2 = bz + fallen * .55;
+        nb.object.position.set(ax - .12, by + fallen * .06, wz2); nb.object.rotation.order = 'YXZ'; nb.object.rotation.set(lean * (1 - fallen) - 1.45 * fallen, Math.PI, 0);
+        if (R.ph === 'grab' || R.ph === 'under' || (R.ph === 'strike' && R.t < .3)) nb.armPose = holdNeck;
       }
-      if (!single && R.ph !== 'drag') { na.object.position.set(ax + 1.45, groundAt(ax + 1.45, CZ + 2.5).h, CZ + 2.5); na.object.rotation.set(0, Math.PI - .25, 0); G.peril?.pose?.(na, 'reachOut', 'reachOut', 1); na.lookAt = tHead(); }
-      if (!R.lanternDown) { const hold = single ? V(ax - .9, groundAt(ax - .9, CZ + 2.3).h + .06, CZ + 2.3) : na.object.position.clone().add(V(-.22, 1.18, -.42)); lantern.position.copy(hold); }
+      if (!single && R.ph !== 'drag') { na.object.position.set(AX, groundAt(AX, AZ).h, AZ); na.object.rotation.set(0, Math.PI - .45, 0); na.armPose = holdLantern; na.lookAt = tHead(); }
+      if (!R.lanternDown && (single || R.ph === 'drag')) { const hold = single ? V(ax - .9, groundAt(ax - .9, CZ + 2.3).h + .06, CZ + 2.3) : na.object.position.clone().add(V(-.22, 1.18, -.42)); lantern.position.copy(hold); }
       const L = lantern.userData.light; L.intensity = 70 * (.92 + Math.sin(t * 13) * .04 + Math.sin(t * 7.3) * .04);
       // the blood: drops off the stake and the neck, into the water and onto the grass
       for (const d of drops) { if (d.dead) continue; d.life += dt; d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt); d.m.scale.y = 1 + Math.min(2.4, d.v.length() * .5);
@@ -1562,8 +1610,16 @@ export function createEmptying(G) {
       if (R.ph === 'grab') {
         R.th = Math.min(1.19, Math.max(0, (t - 2.2) / 6) ** 1.4 * 1.19);
         if (t > 3 && Math.random() < dt * 3) splash(ax, zT - .9, .3, .7);
-        const z = Math.min(1, t / 9.5); TP.shot = { pos: V(ax, .08, CZ - 2.05), look: V(ax + .3, -.08, CZ + 1.3), fov: 22 + z * 26 };
-        if (t > 9.5) { R.ph = 'under'; R.t = 0; R.stakeAt = 6.2; splash(ax, zT - 1.3, 1, 1.6); A?.mechanicalNoise(.5, 260, .7, .3, 0); A?.setMuffle?.(true, .2); G.peril?.shake?.(.6); G.line(single ? `(${A} puts a knee in your back and your face in the water.)` : `(${B} puts a knee in your back and your face in the water. Up on the bank, ${A} holds the lantern out so there is light to do it by.)`); }
+        // already in it when the picture comes up: over the holder's shoulder, close, looking down at the back
+        // of his neck and the hands on it; then round and down with them to the waterline as his face goes in
+        // (he kneels facing the water, -z; the holder is behind him, up the bank, +z): first from the side, in
+        // profile, both of them; then round toward the water and down, to his face; then at the waterline,
+        // the surface he is being pushed into and the holder's arms going down into it
+        const hd = tHead(), nk = neck(), mid = hd.clone().lerp(nk, .45), lo = (v) => { v.y = Math.max(WY + .16, v.y); return v; };
+        if (t < 3.2) { const u = t / 3.2; operate(dt, lo(V(ax + 2.05 - u * .3, nk.y + .3 - u * .08, zT - .95 - u * .35)), mid, 40, { snap: t < .05, hh: .026, roll: -.04, k: 2.2 }); }
+        else if (t < 6.6) { const u = (t - 3.2) / 3.4, e = u * u * (3 - 2 * u), ph = 1.75 + e * .85, r0 = 1.95 - e * .5; operate(dt, lo(hd.clone().add(V(Math.sin(ph) * r0, .5 - e * .38, Math.cos(ph) * r0))), mid.clone().lerp(hd, .35 + e * .45), 40 - e * 6, { hh: .022 + e * .01, roll: .035 * e, k: 1.6 }); }
+        else { const u = Math.min(1, (t - 6.6) / 2.9), surf = V(hd.x, WY + .04, hd.z); operate(dt, lo(V(hd.x + .95 - u * .2, WY + .42 - u * .22, hd.z - .85 + u * .15)), surf.lerp(nk, .28 - u * .18), 36 - u * 8, { hh: .03 + u * .02, roll: -.05 - u * .04, k: 2 }); }
+        if (t > 9.5) { R.ph = 'under'; R.t = 0; R.stakeAt = 6.2; splash(ax, zT - 1.3, 1, 1.6); AU?.mechanicalNoise(.5, 260, .7, .3, 0); AU?.setMuffle?.(true, .2); G.peril?.shake?.(.6); G.line(single ? `(${A} puts a knee in your back and your face in the water.)` : `(${B} puts a knee in your back and your face in the water. Up on the bank, ${A} holds the lantern out so there is light to do it by.)`); }
         return;
       }
       // 2. UNDER: his eyes, his breath. A and D, one then the other, to fight; the hand finds the stake in the mud
@@ -1571,18 +1627,18 @@ export function createEmptying(G) {
         R.breath -= dt * drain * (R.lift > 0 ? .4 : 1); R.lift = Math.max(0, R.lift - dt);
         R.th = 1.19 - (R.lift > 0 ? .3 * Math.sin(Math.min(1, R.lift / .45) * Math.PI) : 0);
         const hd = tHead(), above = hd.y > WY + .04;
-        if (above && !R.gasped) { R.gasped = true; R.breath = Math.min(1, R.breath + .05); A?.mechanicalNoise(.25, 900, .9, .14, 0); splash(ax, hd.z, .55, 1.2); } if (!above) R.gasped = false;
+        if (above && !R.gasped) { R.gasped = true; R.breath = Math.min(1, R.breath + .05); AU?.mechanicalNoise(.25, 900, .9, .14, 0); splash(ax, hd.z, .55, 1.2); } if (!above) R.gasped = false;
         if (R.struggles >= 7 && R.stakeAt > R.t + 1) R.stakeAt = R.t + 1;
-        if (R.t > R.stakeAt && !R.found) { R.found = true; A?.mechanicalNoise(.2, 300, 1, .1, -.4); G.line('(Your hand, in the mud of the bank, closes round something square and smooth: the white stake. The one the rope was tied to.)'); }
-        R.bt += dt * (1.4 + (1 - R.breath) * 1.8); if (R.bt > 1) { R.bt = 0; A?.mechanicalTone(52, 34, .16, 'sine', .14 + (1 - R.breath) * .14, 0); if (Math.random() < .5) A?.mechanicalNoise(.18, 180 + Math.random() * 120, .5, .06, 0); }
-        TP.shot = { pos: hd.clone().add(V(0, .05, 0)), look: hd.clone().add(V(Math.sin(t * 9) * .05 * R.lift, -.75, -.55)), fov: 76 - (1 - R.breath) * 18, hide: true };
+        if (R.t > R.stakeAt && !R.found) { R.found = true; AU?.mechanicalNoise(.2, 300, 1, .1, -.4); G.line('(Your hand, in the mud of the bank, closes round something square and smooth: the white stake. The one the rope was tied to.)'); }
+        R.bt += dt * (1.4 + (1 - R.breath) * 1.8); if (R.bt > 1) { R.bt = 0; AU?.mechanicalTone(52, 34, .16, 'sine', .14 + (1 - R.breath) * .14, 0); if (Math.random() < .5) AU?.mechanicalNoise(.18, 180 + Math.random() * 120, .5, .06, 0); }
+        TP.shot = { pos: hd.clone().add(V(0, .05, 0)), look: hd.clone().add(V(Math.sin(t * 9) * .05 * R.lift, -.75, -.55)), fov: 76 - (1 - R.breath) * 18, hide: true, roll: Math.sin(t * 7.3) * .09 * R.lift * 2 + Math.sin(t * 1.7) * .03 * (1 - R.breath) };
         drownHud(true, R.breath, R.found ? 'E — THE STAKE' : 'A  D  A  D — FIGHT', above ? .25 : .62 + (1 - R.breath) * .36);
-        if (R.breath <= 0) { R.ph = 'dead'; R.t = 0; G.line('(The water stops being cold.)'); A?.mechanicalNoise(1.2, 120, .5, .25, 0); }
+        if (R.breath <= 0) { R.ph = 'dead'; R.t = 0; G.line('(The water stops being cold.)'); AU?.mechanicalNoise(1.2, 120, .5, .25, 0); }
         return;
       }
       if (R.ph === 'dead') {
         drownHud(true, 0, '', Math.min(1, .9 + R.t * .1)); TP.shot = { pos: tHead(), look: tHead().add(V(0, -.8, -.5)), fov: 52, hide: true };
-        if (R.t > 2.6 && !R.died) { R.died = true; A?.setMuffle?.(false, .2); G.die?.('IN THE SCOLO', 'They held you until the water stopped moving, and a while after, to be sure. In the morning the house agreed that you had gone in by yourself, to be with him. Nobody had to lie. By then they all believed it.'); }
+        if (R.t > 2.6 && !R.died) { R.died = true; AU?.setMuffle?.(false, .2); G.die?.('IN THE SCOLO', 'They held you until the water stopped moving, and a while after, to be sure. In the morning the house agreed that you had gone in by yourself, to be with him. Nobody had to lie. By then they all believed it.'); }
         return;
       }
       // 3. THE STAKE: up out of the water, and into the side of his neck, under the ear
@@ -1590,15 +1646,20 @@ export function createEmptying(G) {
         const s = R.t; R.th = Math.max(.12, 1.19 - s * 3.2);
         const nk = neck(), from = tHead().add(V(.55, .05, .2));   // his right arm, swung: the point goes in at the side of the neck
         if (s < .14) { stake.visible = true; const q = s / .14, dir = nk.clone().sub(from).normalize(); stake.position.copy(from.clone().lerp(nk, .45 + q * .55)).addScaledVector(dir, -.12); stake.lookAt(stake.position.clone().add(dir)); stake.rotateX(-Math.PI / 2); }
-        if (s >= .14 && !R.hit) { R.hit = true; A?.mechanicalNoise(.09, 520, 2.2, .45, 0); A?.mechanicalTone(84, 40, .45, 'sine', .3, 0); A?.setMuffle?.(false, .1); G.peril?.shake?.(1); G.peril?.splat?.(.9); spray(nk, V(-.4, .6, -1).normalize(), 70, 3); drownHud(false); G.line(`(${B} makes a sound that is not a word. ${pr3(b).His} hand goes to ${pr3(b).his} neck and comes away full, and ${pr3(b).he} looks at it the way Franco looked at his.)`); }
+        if (s >= .14 && !R.hit) { R.hit = true; AU?.mechanicalNoise(.09, 520, 2.2, .45, 0); AU?.mechanicalTone(84, 40, .45, 'sine', .3, 0); AU?.setMuffle?.(false, .1); G.peril?.shake?.(1); G.peril?.splat?.(.9); spray(nk, V(-.4, .6, -1).normalize(), 70, 3); drownHud(false); G.line(`(${B} makes a sound that is not a word. ${pr3(b).His} hand goes to ${pr3(b).his} neck and comes away full, and ${pr3(b).he} looks at it the way Franco looked at his.)`); }
         if (R.hit) { const dir = nk.clone().sub(from).normalize(); stake.position.copy(nk).addScaledVector(dir, .07); stake.lookAt(stake.position.clone().add(dir)); stake.rotateX(-Math.PI / 2); }   // the point in, the white wood standing out of him
         // the pump: a heart going fast, out through the hole round the wood; harder each time he pulls at it
-        if (R.hit) { R.beat += dt * 2.1; if (R.beat > 1) { R.beat = 0; spray(nk, V(.7 + Math.random() * .3, .5, -.5).normalize(), 40, 2.6); A?.mechanicalTone(60, 40, .12, 'sine', .12, 0); if (s < 2) G.peril?.splat?.(.25); } if (Math.random() < dt * 30) spray(nk.clone().add(V(0, -.05, 0)), V(0, -1, 0), 1, .3); }
+        if (R.hit) { R.beat += dt * 2.1; if (R.beat > 1) { R.beat = 0; spray(nk, V(.7 + Math.random() * .3, .5, -.5).normalize(), 40, 2.6); AU?.mechanicalTone(60, 40, .12, 'sine', .12, 0); if (s < 2) G.peril?.splat?.(.25); } if (Math.random() < dt * 30) spray(nk.clone().add(V(0, -.05, 0)), V(0, -1, 0), 1, .3); }
         cloud.material.opacity = Math.min(.9, s * .16); cloud.scale.setScalar(Math.min(4.2, Math.max(cloud.scale.x, .3 + s * .45)));
         nb.lookAt = from; if (s > .3) G.peril?.pose?.(nb, 'skullRaise', 'skullRaise', 1);
-        if (s > 2.2) R.fall = Math.min(1, (s - 2.2) / 1.1) ** 2; if (s > 3.3 && !R.splashed) { R.splashed = true; splash(bx, wz + .9, 1, 1.8); A?.mechanicalNoise(.6, 300, .6, .3, 0); }
-        if (s < 2.3) TP.shot = { pos: nk.clone().add(V(1.3, .02, -.7)), look: nk.clone().add(V(-.12, -.15, 0)), fov: 40 - s * 3 };
-        else TP.shot = { pos: V(ax - 2.4, WY + 1.15, wz - .5), look: V(bx, WY + .25, wz + .7), fov: 38 };
+        if (s > 2.2) R.fall = Math.min(1, (s - 2.2) / 1.1) ** 2; if (s > 3.3 && !R.splashed) { R.splashed = true; splash(bx, wz + .9, 1, 1.8); AU?.mechanicalNoise(.6, 300, .6, .3, 0); }
+        // out of the water with the arm: the lens comes up off his face and swings with the stake into the neck,
+        // is knocked when it goes in, then creeps round to the wound while it pumps; as the holder goes over,
+        // it sinks with them to the waterline and stays there, close, unsteady, while the water reddens
+        if (s < .14) { const q = s / .14; operate(dt, tHead().add(V(.12, .12, -.08)).lerp(from, q * .45), nk.clone().lerp(stake.position, .3), 46 - q * 6, { snap: s < dt * 1.5, hh: .04, roll: .14 * (1 - q), k: 9, kl: 12 }); }
+        else if (s < 2.3) { if (!R.kicked) { R.kicked = true; OP.kick = 1; } const u = (s - .14) / 2.16, e = u * u * (3 - 2 * u); operate(dt, nk.clone().add(V(.9 - .38 * e, .06 + .08 * e, -.62 + .3 * e)), nk.clone().add(V(-.1, -.12, 0)), 38 - e * 9, { hh: .028 - e * .01, roll: -.05, k: 3 }); }
+        else { const hn = (nb.rig?.head ? nb.rig.head.getWorldPosition(V()) : nb.object.position.clone().add(V(0, 1.4, 0))), u = Math.min(1, (s - 2.3) / 2.2), e = u * u * (3 - 2 * u);
+          operate(dt, V(bx - 1.25 - e * .45, Math.max(WY + .3, hn.y + .25 - e * .55), wz - .55 - e * .35), hn.clone().lerp(V(bx, WY + .1, wz + .6), e * .5), 36 - e * 4, { hh: .018 + e * .008, roll: .05 * e, k: 1.3 }); }
         if (s > 7) { R.ph = 'drag'; R.t = 0; R.from = nb.object.position.clone(); narrator('The stake had been put in the bank by the Consorzio to measure the water. That night it measured something else: about a hand’s breadth of ' + B + ', and the time it takes a heart to empty a man onto the grass — which is longer than one would think, and was, on this occasion, long enough.', 9); }
         return;
       }
@@ -1606,13 +1667,16 @@ export function createEmptying(G) {
       if (R.ph === 'drag') {
         const s = R.t, k = Math.min(1, Math.max(0, (s - 2) / 8));
         if (!single) {
-          if (s < 2) { na.object.position.lerpVectors(V(ax + 1.45, groundAt(ax + 1.45, CZ + 2.5).h, CZ + 2.5), V(bx + .3, groundAt(bx + .3, wz + 1.6).h, wz + 1.6), s / 2); na.walking = true; if (s > 1.2 && !R.lanternDown) { R.lanternDown = true; lantern.position.set(ax + 1.1, groundAt(ax + 1.1, CZ + 2.3).h + .07, CZ + 2.3); } }
-          else { const zz = wz + 1.6 + k * 3.6; na.object.position.set(bx + .3, groundAt(bx + .3, zz).h, zz); na.object.rotation.set(0, 0, 0); na.walking = s < 10; G.peril?.pose?.(na, 'gripBehind', 'gripBehind', 1); if (!R.said) { R.said = true; ditchSay(a, `(Down the bank, into the water to the knee, not looking at you. ${pr3(a).He} takes ${B} by the collar and pulls.) Press on it. Press, I said. — No. Don’t you touch ${pr3(b).him}. You’ve done enough touching.`); } }
+          if (s < 2) { { const u = Math.min(1, s / 2), e = u * u * (3 - 2 * u); na.object.position.lerpVectors(V(AX, groundAt(AX, AZ).h, AZ), V(bx + .3, groundAt(bx + .3, wz + 1.6).h, wz + 1.6), e); na.object.rotation.set(0, Math.atan2(bx + .3 - AX, wz + 1.6 - AZ), 0); } na.walking = true; if (s > 1.2 && !R.lanternDown) { R.lanternDown = true; lantern.position.set(ax + 1.1, groundAt(ax + 1.1, CZ + 2.3).h + .07, CZ + 2.3); } }
+          else { const zz = wz + 1.6 + k * 3.6; na.object.position.set(bx + .3, groundAt(bx + .3, zz).h, zz); na.object.rotation.set(0, 0, 0); na.walking = s < 10; na.armPose = dragCollar; if (!R.said) { R.said = true; ditchSay(a, `(Down the bank, into the water to the knee, not looking at you. ${pr3(a).He} takes ${B} by the collar and pulls.) Press on it. Press, I said. — No. Don’t you touch ${pr3(b).him}. You’ve done enough touching.`); } }
         } else if (!R.lanternDown) R.lanternDown = true;
         const zz = wz + .95 + k * 3.4; nb.object.position.set(bx + (single ? 0 : .1), groundAt(bx, zz).h + .05, zz - (single ? 0 : .7)); nb.object.rotation.set(single ? 1.2 : -1.45, single ? 0 : Math.PI, 0);
         if (k > 0 && k < 1 && Math.random() < dt * 22) spray(neck(), V(0, -1, 0), 2, .4);
         cloud.material.opacity = Math.min(.82, .82 * (1 - Math.max(0, s - 9) / 8));
-        const z = Math.min(1, s / 12); TP.shot = { pos: V(ax, .08, CZ - 2.05), look: V(ax + .3, -.05, CZ + 1.9), fov: 26 + z * 24 };
+        // a low tracking shot up the bank in front of them, going backward as they come, the collar and the
+        // heels in the grass; from 8 s it lifts off them and lets go, and they are small against the poplar
+        { const zz2 = wz + .95 + k * 3.4, gp = V(bx + .9, groundAt(bx + .9, zz2 + 1.9).h + .42, zz2 + 1.9), lf = Math.max(0, (s - 8) / 4.5), e = lf * lf * (3 - 2 * lf);
+          operate(dt, gp.add(V(.6 * e, 1.6 * e, 1.8 * e)), V(bx + .1, groundAt(bx, zz2).h + .25 + .3 * (1 - e), zz2 - .35), 40 - e * 6, { hh: .016 - e * .008, roll: -.03 * (1 - e), k: 1.1 }); }
         if (s > 12.5) drownEnd();
         return;
       }
@@ -1923,7 +1987,10 @@ export function createEmptying(G) {
     const lc = RD.locate(H.pos.x, H.pos.z, H.s); H.s = lc.s; H.lat = lc.lat; H.dist += H.v * dt;
     // the gravel: it shakes the wheel and drags the car; past it, the bank
     if (edge && H.v > 1) { H.verge -= dt; if (H.verge <= 0) { H.verge = .12; A?.mechanicalNoise(.14, 260, .9, .07 + H.v * .006, H.lat > 0 ? .6 : -.6); G.peril?.shake?.(.05 + H.v * .004); } H.steer += (Math.random() - .5) * .25 * dt * H.v; }
-    if (Math.abs(H.lat) > ROAD.shoulder + .12) { if (H.v > 1.6) { startCrash(H, 'bank', Math.sign(H.lat)); return; } H.pos.addScaledVector(rt, -Math.sign(H.lat) * (Math.abs(H.lat) - ROAD.shoulder - .1)); H.v = 0; }
+    // v63: past the gravel there is no wall. Fast, it goes over the lip at once; slow, the front wheels
+    // drop off the edge and the bank takes it all the same, unless he is already steering back onto the road
+    const out = Math.abs(H.lat) - (ROAD.shoulder + .12), outward = Math.abs(H.lat) > Math.abs(H.latPrev ?? H.lat) + 1e-4; H.latPrev = H.lat;
+    if (out > 0 && (H.v > 1.6 || (H.v > .3 && outward) || out > .9)) { startCrash(H, 'bank', Math.sign(H.lat)); return; }
     // the lorry in the other lane
     const T = RD.truck; if (T.on && Math.abs(T.s - H.s) < 4.6 && H.lat < .7) { startCrash(H, 'truck', -1); return; }
     if (T.on && T.s - H.s < 60 && T.s > H.s && !T.honked && H.lat < 1.0) { T.honked = true; A?.mechanicalTone?.(330, 311, 1.4, 'sawtooth', .05, -.3); }
@@ -1986,7 +2053,7 @@ export function createEmptying(G) {
   }
   // ---- off the road: down the bank and into the ditch, or into the lorry. It is not survivable. ----
   function startCrash(H, kind, side) {
-    const A = G.audio(); H.crash = { kind, side, t: 0, v0: Math.max(H.v, 6), p0: H.pos.clone(), hit: false };
+    const A = G.audio(); H.crash = { kind, side, t: 0, v0: Math.max(H.v, kind === 'bank' ? 2.6 : 6), p0: H.pos.clone(), hit: false };
     A?.mechanicalNoise(.9, 2400, 1.6, .18, side * .5);   // the tyres on the grass, then nothing under them
     H.eng?.setRpm?.(4200); G.block(true); speedo(null);
   }
@@ -2119,9 +2186,10 @@ export function createEmptying(G) {
         if (!n.object.visible) return;
         const o = n.object.position, off = (i - (mem.length - 1) / 2) * .62;
         const tx = Math.max(B.minX + .5, Math.min(B.maxX - .5, p.x + away.x * 1.35 + side.x * off)), tz = Math.max(B.minZ + .5, Math.min(B.maxZ - .5, p.z + away.z * 1.35 + side.z * off));
-        const dx = tx - o.x, dz = tz - o.z, dd = Math.hypot(dx, dz), st = Math.min(dd, .42 * dt);
-        n.walking = dd > .2; if (dd > .2) { o.x += dx / dd * st; o.z += dz / dd * st; }
-        n.object.rotation.y = Math.atan2(p.x - o.x, p.z - o.z); n.lookAt = tobiaHead(); n.stareUntil = now() + 2;
+        // v63: each gets up out of the chair in turn, steps back into the aisle and comes round the table
+        // at a slow walk, a body's width from the next, and stops in a line between him and the front door
+        X().crowdStep(n, tx, tz, .62, dt, mem, { delay: n._plugDelay || 0, stop: .1, face: p, avoid: p, avoidR: 1.05 });
+        n.lookAt = tobiaHead(); n.stareUntil = now() + 2;
       });
       if (Math.hypot(p.x - HATCH.x, p.z - HATCH.z) < 1.5 && G.canAct()) fall('went');
       else if (Pl.t > 120) fall('blank');
@@ -2155,9 +2223,11 @@ export function createEmptying(G) {
   }
   function standUp(Pl) {
     Pl.phase = 'stand'; Pl.t = 0;
-    for (const n of Pl.order) { if (n === Pl.primo) continue; n.seated = false; n.posed = true; n.object.position.y = 0; }
+    // v63: they do not all stand on one frame; the nearest first, the rest a beat apart (crowdStep unseats them)
+    let beat = 0; const up = (n) => { X().keepHome?.(n); X().crowdReset?.(n); n._plugDelay = beat; beat += .45 + Math.random() * .5; n.posed = true; if (!n.seated) n.object.position.y = 0; };
+    for (const n of Pl.order) { if (n === Pl.primo) continue; up(n); }
     // the rest of the house stands too
-    for (const n of Pl.all) { if (n === Pl.primo || Pl.order.includes(n)) continue; n.seated = false; n.posed = true; n.object.position.y = 0; Pl.order.push(n); }
+    for (const n of Pl.all) { if (n === Pl.primo || Pl.order.includes(n)) continue; up(n); Pl.order.push(n); }
     Pl.order = Pl.order.filter(n => n === Pl.primo || n.posed); if (Pl.primo) { Pl.order = Pl.order.filter(n => n !== Pl.primo); Pl.order.push(Pl.primo); }
     G.audio()?.doorCreak?.(); later(.2, () => G.audio()?.mechanicalNoise(.6, 220, .8, .08, .6));
   }
@@ -2425,7 +2495,7 @@ export function createEmptying(G) {
     urgent: () => urgent(),
     _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
     _start: startGame, _canal: (live = true) => startCanal(live), _ditch: () => RITE.ditch, _ditchStart: () => { RITE.ditch = RITE.ditch || { phase: 'wait', t: 0 }; ditchStart(); }, _drown: (how = 'accuse') => { const D = RITE.ditch || (RITE.ditch = {}); D.who = ditchPair(); D.phase = 'drown'; drownStart(D, how); return D.who; }, _drownKey: (c) => drownKey(c), _dbgShot: (o) => { TP.dbgShot = o ? { pos: V(...o.pos), look: V(...o.look), fov: o.fov } : null; }, _drownR: () => RITE.drown, _cold: (w) => ditchCold(w || ditchPair()), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
-    _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
+    _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _hospR: () => RITE.hospital, _tp: () => TP, _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
     _now: () => now(), _hemo: (how = 'self') => { RITE.hemoDone = false; hemorrhage(how); }, _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
   };
 }

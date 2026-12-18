@@ -8,6 +8,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { PEOPLE, LIVED_MOMENTS, HOUSE_WORDS, JOBS, SUBCULTURE, CORRUPTION, SOCIAL, BIANCO, personFor } from './people.js';
 import { makePerson, updatePerson, personalize, leatherJacket, faceShadows, perfectoOpen, poseHand, settleArms } from './rig.js';
+import { seatInFist, buildHand as anatomicalHand } from './anatomy.js';
 import { armAngles } from './expression.js';
 import * as PILLS from './pills.js';
 import { buildWardrobe } from './wardrobe.js';
@@ -4076,11 +4077,12 @@ function buildRelics() {
   addEgg(at('abattoir'), 9, -8.5, 'relic-eye', 'Glass eye', 'A glass eye in a velvet box, the kind used for mannequins. It always faces you from the same angle.');
 }
 function buildHand() {
-  const g = new THREE.Group(); const skin = mat(0xa8927a, .7);
-  g.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(.22, .06, .26), skin), {}));
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(.018, .16, 3, 6), skin); f.position.set(-.075 + i * .05, .02, -.2); f.rotation.x = -.45; g.add(f); }
-  const th = new THREE.Mesh(new THREE.CapsuleGeometry(.02, .12, 3, 6), skin); th.position.set(.13, 0, -.06); th.rotation.z = -.8; g.add(th);
-  g.rotation.x = Math.PI / 2;
+  // v63: the hand that comes up in the church is a hand, not a box with sticks: the anatomical hand of the
+  // people (js/anatomy.js) and its forearm, two and a half times life size, fingers up, the palm to you
+  const g = new THREE.Group(), skin = mat(0xa8927a, .7), wr = new THREE.Group(); wr.rotation.x = Math.PI; g.add(wr);
+  const H = anatomicalHand(wr, skin, 1, 1, false); g.userData.H = H;
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(.03, .024, .42, 14), skin); fore.scale.z = .78; fore.position.y = .2; wr.add(fore);
+  poseHand(H, 'spread', 1, 1, 1); g.scale.setScalar(2.6);
   return g;
 }
 function buildCar(color=0x46525a) {
@@ -4419,7 +4421,7 @@ function updateStoryScene(dt, t) {
   } else if (s.type === 'confession') {
     camera.position.set(6.5,1.25,-7.7);camera.lookAt(6.5,1.35,-10.6);
     const hand=storyRef.hand,rise=THREE.MathUtils.clamp((s.t-15.5)/1.4,0,1),sink=THREE.MathUtils.clamp((s.t-18)/1.4,0,1);
-    hand.visible=s.t>15.5;hand.position.y=-1+2.7*rise-2.7*sink;hand.rotation.z=Math.sin(s.t*3)*.14;if(s.t>=s.dur)endConfession();
+    hand.visible=s.t>15.5;hand.position.y=-1+2.7*rise-2.7*sink;hand.rotation.z=Math.sin(s.t*3)*.14;if(hand.userData.H)poseHand(hand.userData.H,s.t>16.6&&s.t<18?'grip':'spread',1,.016,1);if(s.t>=s.dur)endConfession();
   } else if(s.type==='ending'){
     const growth=storyRef.voidGrowth;
     if(s.t<8.2){
@@ -7520,9 +7522,9 @@ function buildGraveV8() {
   const hand = new THREE.Group(); hand.position.set(-.25, .1, .3); hand.rotation.y = -.3; body.add(hand); grave.hand = hand;
   const fore = new THREE.Mesh(new THREE.CapsuleGeometry(.045, .3, 4, 8), flesh); fore.rotation.z = Math.PI / 2; fore.position.x = .2; hand.add(fore);
   for (let i = 0; i < 4; i++) { const cut = new THREE.Mesh(new THREE.BoxGeometry(.004, .002, .05), v7mat(0x4a1f17, 1)); cut.position.set(.14 + i * .035, .045, 0); hand.add(cut); }
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(.1, .025, .085), flesh); hand.add(palm);
-  for (let i = 0; i < 4; i++) { const fg = new THREE.Mesh(new THREE.CapsuleGeometry(.011, .06, 3, 5), flesh); fg.rotation.z = Math.PI / 2; fg.position.set(-.09, .006, -.032 + i * .022); fg.rotation.y = (i - 1.5) * .08; hand.add(fg); }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(.013, .05, 3, 5), flesh); thumb.position.set(-.03, .01, .06); thumb.rotation.set(0, .8, Math.PI / 2); hand.add(thumb);
+  // v63: the anatomical hand (js/anatomy.js), palm up, the fingers half closed the way a dead hand lies
+  { const wr = new THREE.Group(); wr.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0))); wr.position.x = .045; hand.add(wr); const H = anatomicalHand(wr, flesh, 1, 1, false); poseHand(H, 'relaxed', 1, 1, 1); H.fingers.forEach((f, i) => { f.base.rotation.x = .25 + i * .08; f.mid.rotation.x = .35 + i * .07; if (f.tip) f.tip.rotation.x = .25; }); }
+  if (false) for (let i = 0; i < 4; i++) { const fg = new THREE.Mesh(new THREE.CapsuleGeometry(.011, .06, 3, 5), flesh); fg.rotation.z = Math.PI / 2; fg.position.set(-.09, .006, -.032 + i * .022); fg.rotation.y = (i - 1.5) * .08; hand.add(fg); }
   const scar = new THREE.Mesh(new THREE.BoxGeometry(.035, .003, .004), v7mat(0xe8dfcc, .6, { emissive: 0x2a2620 })); scar.position.set(-.03, .025, .06); scar.rotation.y = .8; hand.add(scar);
   const string = inkCurveTube([[.3, .05, -.02], [.18, .06, .02], [.05, .05, -.01], [-.04, .04, .03]], .0018, v7mat(0xb8b4a8, .2, { metalness: .9 })); hand.add(string);
   // Larvae in the folds.
@@ -7934,7 +7936,7 @@ function driveRig(n, t, dt) {
   if (n.talkT > 0) { P.talk = Math.max(P.talk, n.talkT); n.talkT -= dt; }
   // v29: a hand that holds something (a cigarette, a knife, a wrench, a cup) keeps its grip and stays out of
   // speech gestures; an arm driven by a scene (a threat, a strike) is posed after the rig, then smoothed
-  P.holdArm = n.smoker?.on ? 1 : n.wielding ? 0 : -1; P.holdShape = n.wielding ? 'grip' : 'ring';
+  P.holdArm = n.smoker?.on ? 1 : n.wielding ? 0 : -1; P.holdShape = n.wielding ? (['knife', 'cleaver', 'wrench', 'burin'].includes(n.wielding.userData.kind) ? 'hold' : 'grip') : 'ring';
   updatePerson(P, dt, t * .001, cam);
   if (n.smoker?.on) smokerArm(n.smoker);
   if (n.armPose) n.armPose(P, dt);
@@ -8989,12 +8991,12 @@ function wield(n, kind) {
   const steel = new THREE.MeshStandardMaterial({ color: 0xb9b8b0, metalness: .85, roughness: .32 }), dull = new THREE.MeshStandardMaterial({ color: 0x8e8c84, metalness: .7, roughness: .55 });
   if (kind === 'knife') {
     // a butcher's knife: a broad, worn blade, a riveted dark handle; held in a fist, the blade out of the thumb side
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(.026, .028, .125), mat(0x2b1d14, .7)); g.add(handle);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(.0135, .0145, .125, 12), mat(0x2b1d14, .7)); handle.rotation.x = Math.PI / 2; handle.scale.x = .72; g.add(handle);
     for (const z of [-.035, .03]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, .03, 8), mat(0xb08d4a, .4, { metalness: .8 })); r.rotation.z = Math.PI / 2; r.position.z = z; g.add(r); }
     const sh = new THREE.Shape(); sh.moveTo(0, -.022); sh.lineTo(.235, -.012); sh.quadraticCurveTo(.262, .004, .245, .022); sh.lineTo(0, .03); sh.closePath();
     const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .0025, bevelEnabled: false }), steel); blade.rotation.y = -Math.PI / 2; blade.position.set(-.001, 0, .062); g.add(blade);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(.003, .004, .2), dull); edge.position.set(0, -.019, .17); g.add(edge);
-    g.position.set(0, -.085 * k, .012); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -.45, .9).normalize());
+    seatInFist(g, P.arms[0].sd ?? -1, 25);
   } else if (kind === 'wrench') {
     // a 24-inch pipe wrench, red handle chipped to the metal, carried hanging from the fist
     const red = new THREE.MeshStandardMaterial({ color: 0x7a1d14, roughness: .75, metalness: .25 });
@@ -9002,13 +9004,13 @@ function wield(n, kind) {
     const jawB = new THREE.Mesh(new THREE.BoxGeometry(.05, .04, .13), dull); jawB.position.set(0, 0, .42); g.add(jawB);
     const hook = new THREE.Mesh(new THREE.BoxGeometry(.045, .09, .035), dull); hook.position.set(0, .045, .47); g.add(hook);
     const nut = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, .05, 10), dull); nut.rotation.x = Math.PI / 2; nut.position.set(0, .03, .37); g.add(nut);
-    g.position.set(0, -.085 * k, 0); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -.8, .6).normalize());
+    handle.position.z = .2; jawB.position.z = .5; hook.position.z = .55; nut.position.z = .45; seatInFist(g, P.arms[0].sd, 22);   // held by the end of the handle, the jaw beyond the thumb
   } else if (kind === 'cleaver') {
     // a butcher's cleaver: a broad rectangular blade, a hole at the top corner, a short dark handle
     const handle = new THREE.Mesh(new THREE.BoxGeometry(.026, .03, .12), mat(0x2b1d14, .7)); g.add(handle);
     const sh = new THREE.Shape(); sh.moveTo(0, -.01); sh.lineTo(.17, -.012); sh.lineTo(.175, .075); sh.lineTo(0, .07); sh.closePath(); const hole = new THREE.Path(); hole.absarc(.15, .055, .008, 0, Math.PI * 2); sh.holes.push(hole);
     const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .003, bevelEnabled: false }), steel); blade.rotation.y = -Math.PI / 2; blade.position.set(-.0015, -.03, .06); g.add(blade);
-    g.position.set(0, -.085 * k, .012); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -.5, .85).normalize());
+    seatInFist(g, P.arms[0].sd, 25);
   } else if (kind === 'cord') {
     // a rosary wound twice round the knuckles: dark wooden beads on a cord, the crucifix hanging below the fist
     const bead = new THREE.SphereGeometry(.0065, 6, 5), bm = mat(0x2a1a10, .5);
@@ -9119,7 +9121,7 @@ outings = createOutings({ THREE, elapsed: () => elapsed, zone: () => currentZone
   affect: (k, fx, why) => society?.ext?.affect(k, fx, why), nm: (k) => society?.ext?.nm(k) || k, lying: (k) => notebook?.lying(k), note: (st, k, t, id) => notebook?.outing(k, t, id), springTrap: nbSpringTrap,
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); }, audio: () => audio,
   distTo: (v) => Math.hypot(v.x - playerAnchor.position.x, v.z - playerAnchor.position.z), ring: (v) => { if (v > .3) audio?.phoneBuzz?.(); } });
-if (TEST_MODE) window.__epi = { bloodTick: (dt) => updateBlood(dt), discman: () => discman, notebook: () => notebook, nbUI: () => nbUI, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, FISH, fishPass, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { wieldT: (n, k) => wield(n, k), poseT: (n, a, b, k) => setAttackPose(n, a, b, k), bloodTick: (dt) => updateBlood(dt), discman: () => discman, notebook: () => notebook, nbUI: () => nbUI, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, FISH, fishPass, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);

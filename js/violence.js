@@ -922,7 +922,7 @@ export function createViolence(C) {
   function graceOver(extra = 0) { return SUS().grace >= graceNeeded() + extra; }
   // the moment it turns: a short scene, close on the face, and the anger is not hidden
   function envyScene(k, n, line, then, flavour) {
-    C.closeUI(); R.scene = 'envy'; V.scene = { k, kind: 'envy' }; n.forceEmo = { anger: 1, contempt: .5 }; n.seated = false; n.lookAt = null;
+    C.closeUI(); R.scene = 'envy'; V.scene = { k, kind: 'envy' }; n.forceEmo = { anger: 1, contempt: .5 }; n.lookAt = null; C.keepHome?.(n); C.crowdReset?.(n); if (!C.crowdStep) n.seated = false;
     const p0 = C.playerPos(), o = n.object.position, from = { x: o.x, z: o.z }, sc = { t: 0, said: false };
     // v31: where they can go. From a chair at the table they push back and stand out on their own side of
     // it, never across it; standing, they come toward Tobia only as far as the floor is clear.
@@ -930,8 +930,9 @@ export function createViolence(C) {
     const dx = to.x - o.x, dz = to.z - o.z, d = Math.hypot(dx, dz) || 1, step = Math.hypot(dx, dz);
     G.peril.shock(.6); G.audio()?.mechanicalNoise(.25, 200, .8, .2, 0);
     G.scene({ dur: 99999, skippable: false, update: (s, dt) => {
-      sc.t += dt; const q = ease(sc.t / 1.1); n.object.position.x = from.x + dx / d * step * q; n.object.position.z = from.z + dz / d * step * q; n.walking = sc.t < 1.1 && step > .1;
-      G.turn(n, p0.x, p0.z, dt, 6); n.lookAt = G.camera.getWorldPosition(v3());
+      // v63: up out of the chair (the rig's rise, the chair shoved back), then the step toward him
+      sc.t += dt; if (C.crowdStep) { if (sc.t < 4.2) C.crowdStep(n, to.x, to.z, 1.1, dt, [], { stop: .06, face: p0, avoid: p0, avoidR: .8 }); else n.walking = false; if (!n.walking && !n.rig?.rise) G.turn(n, p0.x, p0.z, dt, 6); }
+      else { const q = ease(sc.t / 1.1); n.object.position.x = from.x + dx / d * step * q; n.object.position.z = from.z + dz / d * step * q; n.walking = sc.t < 1.1 && step > .1; G.turn(n, p0.x, p0.z, dt, 6); } n.lookAt = G.camera.getWorldPosition(v3());
       const head = n.object.getWorldPosition(v3()); head.y += 1.55 * (n.rig?.k || 1); G.aim(head, Math.min(1, dt * 4));
       if (!sc.said && sc.t > .5) { sc.said = true; G.line(line); if (flavour) G.line(flavour); }
       if (sc.t > 1.3 && G.linesBusy()) return;
