@@ -81,15 +81,36 @@ export function createNotebookUI(nb, G) {
     if (e.target === root) toggle(false);
   });
 
+  // ---- v62: his hand goes. Steady, each word sits on the line. With his nerves gone, the words climb and drop off
+  // the rule and lean against each other; past a point he writes a word he did not mean, crosses it out, and writes
+  // the right one after it. The wrong words are always the same few. ------------------------------------------------
+  const SLIPS = ['water', 'Aurelio', 'under', 'thirteen', 'me', 'sotto', 'the cellar', 'mine', 'still'];
+  function hand(raw, h, seed) {
+    if (h < .2) return esc(raw);
+    const R = rng(seed * 7 + 3), words = raw.split(' '), amp = (h - .15) * 1.25;
+    const slipAt = h >= .55 && R() < .35 + h * .4 ? 1 + Math.floor(R() * Math.max(1, words.length - 1)) : -1;
+    return words.map((w, i) => {
+      const r = (R() - .5) * 9 * amp, y = (R() - .5) * .34 * amp, sx = 1 + (R() - .5) * .22 * amp;
+      const word = `<span class="w" style="transform:translateY(${y.toFixed(3)}em) rotate(${r.toFixed(2)}deg) scaleX(${sx.toFixed(3)})">${esc(w)}</span>`;
+      return (i === slipAt ? `<s class="slip">${esc(SLIPS[Math.floor(R() * SLIPS.length)])}</s> ` : '') + word;
+    }).join(' ');
+  }
+  // the shake itself: a turbulence displacement on the ink, three strengths
+  if (!document.getElementById('nb-filters')) document.body.insertAdjacentHTML('beforeend', `<svg id="nb-filters" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="nbShake2"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="1.6"/></filter>
+    <filter id="nbShake3"><feTurbulence type="fractalNoise" baseFrequency=".11" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="2.8"/></filter>
+    <filter id="nbShake4"><feTurbulence type="fractalNoise" baseFrequency=".13" numOctaves="3" seed="17"/><feDisplacementMap in="SourceGraphic" scale="4.2"/></filter></svg>`);
   // ---- one entry, in his hand ----------------------------------------------------------------------------
   function entryHTML(e, prevClock, k) {
     const cls = ['e', e.kind]; if (e.struck) cls.push('s-' + e.struck); if (e.mark) cls.push('m-' + e.mark); if (e.bled) cls.push('bled');
     if (e.unread) cls.push('new'); if (e.unreadFix) cls.push('newfix');
     const clk = e.clock && e.clock !== prevClock && e.kind !== 'margin' ? `<span class="clk">${esc(e.clock)}</span>` : '';
     const who = e.kind === 'lead' && e.from && e.from !== 'tobia' ? `<span class="who">${esc(nb.nm(e.from))}</span> — ` : '';
-    const txt = e.kind === 'lead' ? esc(e.text.charAt(0).toUpperCase() + e.text.slice(1)) + (/[.?!)]$/.test(e.text) ? '' : '.') : esc(e.text);
+    const raw = e.kind === 'lead' || e.kind === 'reading' ? e.text.charAt(0).toUpperCase() + e.text.slice(1) + (/[.?!)]$/.test(e.text) ? '' : '.') : e.text;
+    const h = e.hand || 0; if (h >= .2) cls.push('h' + Math.min(4, Math.floor(h * 5)));
+    const txt = hand(raw, h, e.i);
     const fix = e.fix ? `<span class="fix">${esc(e.fix)}</span>` : '';
-    const tilt = ((e.i * 37) % 7 - 3) * .18;
+    const tilt = ((e.i * 37) % 7 - 3) * .18 * (1 + h * 3);
     return `<p class="${cls.join(' ')}" data-i="${e.i}" style="--tilt:${tilt.toFixed(2)}deg;--d:${k}">${clk}${fix}<span class="t">${who}${txt}</span></p>`;
   }
   // ---- pages: flow the entries onto ruled pages, the way a hand fills them ----------------------------------------

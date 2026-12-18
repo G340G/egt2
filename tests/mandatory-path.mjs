@@ -136,6 +136,9 @@ await page.evaluate((busy) => {
         const title = $('social').querySelector('.social-title')?.textContent || '';
         B.answers.push([title, so[0].textContent]); did.push(`${title}: ${so[0].textContent.replace(/^\d/, '')}`); so[0].click();
       }
+      // v62: held under at the ditch: fight (A, D), and when the hand finds the stake, use it
+      const Dr = E.emptying().RITE.drown;
+      if (Dr?.ph === 'under') { const m = E.emptying(); if (Dr.found) { m._drownKey('KeyE'); did.push('the stake'); } else { m._drownKey(Dr.last === 'L' ? 'KeyD' : 'KeyA'); } }
       // the intruder in the dark room: into the wardrobe, doors shut, torch off; out when he has gone
       const obj = $('objective-text').textContent;
       if (/^HIDE: THE WARDROBE/.test(obj) && zoneName() === 'darkroom') {

@@ -36,7 +36,7 @@ const LEADS = {
   'talk-photo': { p: 'There is a woman in the empty house who stayed. Ask her what she kept.', c: 'The widow in the empty house. Bring her something. She won’t eat it.', d: 'The widow in the ruined house. She’s the only one who’s not one of us.', n: 'the widow, in the empty house' },
   'clue-photo': { p: 'She burned a photograph and kept it.', x: 'The photograph is on the table. What is left of it.', c: 'She has a burned photograph on the table.', n: 'a burned photograph on the widow’s table' },
   'talk-voicemail': { p: 'There is a woman in the empty house who stayed. Ask her what she kept.', c: 'The widow in the empty house.', n: 'the widow, in the empty house' },
-  'clue-voicemail': { p: 'There is a machine in that house that still answers.', x: 'Play the machine. I can’t any more.', d: 'The answering machine in the widow’s house. Press play.', n: 'the answering machine in the widow’s house' },
+  'clue-voicemail': { p: 'There is a machine in that house that still plays. The boy left it.', x: 'His silver thing is on the table. Take it. I can’t hear it any more.', c: 'Aurelio left his Discman with the widow. On her table.', d: 'The widow has Aurelio’s CD player. Pino has the disc. Ask him outside.', n: 'Aurelio’s CD player, on the widow’s table' },
   'candles': { p: 'The altar has three candles. Light them in any order. It will not matter, and it will.', x: 'Three candles on the altar. Light them, all three.', c: 'Don Remo says the altar has to be lit. All three.', f: 'The three candles on the altar. Every one.', n: 'three candles on the altar, all of them' },
   'clue-butcher-ledger': { p: 'Franco keeps a ledger in the slaughterhouse. Everybody is in it, by weight.', f: 'The ledger at the slaughterhouse. North-west wall. It’s all in there.', c: 'Franco has a book at the slaughterhouse. Don’t let him see you read it.', d: 'East along the boardwalk, the slaughterhouse. There’s a ledger.', n: 'a ledger at the slaughterhouse, east along the boardwalk' },
   'darkroom': { p: 'Under the cellar there is a room nobody goes into. The door is open now.', c: 'The side door in the cellar is open. Don’t go down without a light.', f: 'The room under the cellar. Aurelio’s things.', d: 'Through the kitchen hatch, the cellar, the side door. Take a torch.', o: 'cellar. side door. dark. six papers.', n: 'the room under the cellar — the side door' },
@@ -74,7 +74,7 @@ const her = (k) => ['ines', 'anna', 'livia', 'marta', 'widow'].includes(k);
 
 // ---- v60: the notebook is a notebook ----------------------------------------------------------------
 // Where each step happens, for the map he draws at the back. The map is not a map: it is who sent him where.
-const PLACE = { house: 'house', 'talk-list': 'table', 'clue-list': 'table', 'talk-fork': 'table', 'clue-fork': 'table', 'clue-beam': 'table', 'clue-clipping': 'mailbox', 'talk-mass': 'church', 'clue-mass': 'church', candles: 'church', 'church-collapse': 'church', 'talk-photo': 'ruin', 'clue-photo': 'ruin', 'talk-voicemail': 'ruin', 'clue-voicemail': 'ruin', 'clue-butcher-ledger': 'abattoir', forest: 'abattoir', tea: 'abattoir', carcasses: 'abattoir', darkroom: 'darkroom', 'house-game': 'table', 'house-canal': 'ditch', 'house-hospital': 'hospital', 'house-plugs': 'table', listen: 'cellar' };
+const PLACE = { house: 'house', 'talk-list': 'table', 'clue-list': 'table', 'talk-fork': 'table', 'clue-fork': 'table', 'clue-beam': 'table', 'clue-clipping': 'mailbox', 'talk-mass': 'church', 'clue-mass': 'church', candles: 'church', 'church-collapse': 'church', 'talk-photo': 'ruin', 'clue-photo': 'ruin', 'talk-voicemail': 'ruin', 'clue-voicemail': 'ruin', cd: 'ruin', 'clue-butcher-ledger': 'abattoir', forest: 'abattoir', tea: 'abattoir', carcasses: 'abattoir', darkroom: 'darkroom', 'house-game': 'table', 'house-canal': 'ditch', 'house-hospital': 'hospital', 'house-plugs': 'table', listen: 'cellar' };
 const OUT_PLACE = { diesel: 'shed', lamp: 'graves', phone: 'poplars', thermos: 'church' };
 const ZONE_PLACE = { home: 'house', church: 'church', abattoir: 'abattoir', ruin: 'ruin', cellar: 'cellar', darkroom: 'darkroom', road: 'road' };
 // across the two back pages: x 0..200, y 0..100. Roughly where things are on the plain, as he remembers it.
@@ -100,12 +100,25 @@ const FEAR = [
 const DOUBT = ['I believe it. I think I believe it.', 'Why tell me? What does it cost them?', 'Write it down. Don’t think about it yet.', 'Nobody here says anything only once.', 'Ask somebody else. Somebody who doesn’t like them.'];
 const DONE = { 'talk-list': 'She looked at me as if she were measuring me for something.', 'talk-fork': 'He put his hand flat on my chest to hear me. I let him.', 'clue-beam': 'Names, carved. I looked for mine twice.', 'clue-clipping': '1977. The paper is newer than it should be.', 'clue-mass': 'Thirteen absent, every Sunday since.', candles: 'The third one was already warm.', 'clue-butcher-ledger': 'Weights. Not animals.', darkroom: 'I don’t want to write what was down there.', 'house-canal': 'I don’t want to write what was in the water.', 'house-hospital': 'Nobody said thank you. Nobody said anything at all.' };
 
+// ---- v62: his readings. He does not only write down what they said: he writes down what he thinks they meant.
+// When he is steady, that is mostly the same thing. When his nerves are gone, his nose is bleeding, or the night
+// has worn on, he starts reading things into them, in the same confident hand. Some of those readings send him
+// somewhere nobody sent him, and the house is not safe in the places nobody sent him.
+const MISREAD = [
+  { zone: 'cellar', t: (w) => `${w} said it, but ${w === 'Il Primo' ? 'his' : 'the'} eyes went to the hatch. The cellar. That is what it means. Tonight, before they think of it`, x: 'the cellar' },
+  { zone: 'abattoir', t: (w) => `Everything ${w} says comes back to the hooks. It is the slaughterhouse. Go and look at the hooks`, x: 'the slaughterhouse' },
+  { zone: 'church', t: (w) => `${w} looked at the church through the window while saying it. The church, then. Under the roof`, x: 'the church' },
+  { zone: 'ruin', t: (w) => `What ${w} really meant: the empty house. The widow knows. Go back before dark`, x: 'the empty house' }
+];
+const HEDGE = ['(I’m sure. Almost sure.)', '(That is what it means. It has to.)', '(Don’t ask anybody. They’ll lie.)', '(I worked it out. Nobody told me.)'];
+const DRIFT = ['The water. Everything anybody says here is about the water.', 'Thirteen and one. I keep writing the one.', 'He is still underneath. I know which room.', 'The tape stops and something comes in. It came in.'];
+
 export function createNotebook(G) {
   const NB = {
     notes: [],          // { i, kind: lead|thought|margin|alien, step, from, text, lie, lieZone, struck, fix, mark, unread }
     told: new Set(), liars: new Set(), trap: null,
     stepId: null, stepSince: 0, lastNoteAt: -1e9, overheard: 0, deduced: false, seq: 0,
-    seenLive: new Set(), map: { nodes: {}, edges: [] }, stains: [], uncanny: new Set(), idleAt: 0, fears: 0, crossed: 0, contra: new Set(), out: null
+    drift: 0, misread: null, seenLive: new Set(), map: { nodes: {}, edges: [] }, stains: [], uncanny: new Set(), idleAt: 0, fears: 0, crossed: 0, contra: new Set(), out: null
   };
   const now = () => G.elapsed();
   const soc = () => G.society?.();
@@ -132,7 +145,7 @@ export function createNotebook(G) {
 
   // ---- writing --------------------------------------------------------------------------------------
   function entry(o) {
-    const e = Object.assign({ i: ++NB.seq, at: now(), clock: G.clock?.() || '', kind: 'lead', step: null, from: 'tobia', text: '', lie: false, lieZone: null, struck: null, fix: null, mark: null, unread: true, bled: (G.bleed?.() || 0) > .12 }, o);
+    const e = Object.assign({ i: ++NB.seq, at: now(), clock: G.clock?.() || '', hand: Math.max(0, Math.min(1, G.hand?.() ?? 0)), kind: 'lead', step: null, from: 'tobia', text: '', lie: false, lieZone: null, struck: null, fix: null, mark: null, unread: true, bled: (G.bleed?.() || 0) > .12 }, o);
     NB.notes.push(e); if (NB.notes.length > 400) NB.notes.shift();
     G.onNote?.(e);
     return e;
@@ -218,8 +231,7 @@ export function createNotebook(G) {
     G.leadDialogue(npc, pre + format(k, line));
     const e = addNote(step.id, k, L.n, false);
     // he writes what he saw about half the time, and what he is afraid of some of the rest
-    if (NB.seq % 2 === 0 && SAW_TRUE[k]) margin(SAW_TRUE[k], { ref: e.i });
-    else if (NB.seq % 5 === 1) thought(pick(DOUBT, NB.seq));
+    if (!readInto(step, k, L, e)) { if (NB.seq % 2 === 0 && SAW_TRUE[k]) margin(SAW_TRUE[k], { ref: e.i }); else if (NB.seq % 5 === 1) thought(pick(DOUBT, NB.seq)); }
     // somebody told him something else about this, and has not been found out yet
     const T = NB.trap;
     if (T && !T.sprung && T.stepId === step.id && T.k !== k && !NB.contra.has(T.ref)) {
@@ -228,6 +240,39 @@ export function createNotebook(G) {
     }
     if (others === 0 && k !== 'primo' && CIRCLE[k] !== 'x') G.privateCost?.(k);
     return true;
+  }
+
+  // ---- what he reads into it ---------------------------------------------------------------------------------
+  const rnd = () => { NB.rs = ((NB.rs || 7919) * 16807) % 2147483647; return NB.rs / 2147483647; };
+  function readInto(step, k, L, lead) {
+    if (G.assist?.()) return false;
+    const h = G.hand?.() ?? 0; if (rnd() > .22 + h * .6) return false;
+    const w = nm(k);
+    if (h > .3 && rnd() < h * .9 && !NB.misread) {
+      const opts = MISREAD.filter(m => m.zone !== step.zone && m.zone !== G.zone()); const m = opts[Math.floor(rnd() * opts.length)]; if (!m) return false;
+      const e = entry({ kind: 'reading', step: step.id, from: 'tobia', text: m.t(w), misread: m.zone, ref: lead.i });
+      if (h > .5) margin(HEDGE[Math.floor(rnd() * HEDGE.length)], { ref: e.i });
+      NB.misread = { zone: m.zone, at: now(), stepId: step.id, ref: e.i, k, x: m.x }; mapPlace(m.zone);
+      return true;
+    }
+    entry({ kind: 'reading', step: step.id, from: 'tobia', text: `So: ${L.n.split(' — ')[0]}. ${pick(['Go.', 'Don’t think about it, go.', 'That is all it means.', 'Simple. Too simple?'], NB.seq)}` });
+    return true;
+  }
+  // he followed his own reading somewhere nobody sent him: the house is waiting there, one way or another
+  function misreadTick(dt) {
+    const T = NB.misread; if (!T || T.sprung) return;
+    if (now() - T.at > 300) { NB.misread = null; return; }
+    if (G.zone() !== T.zone) { T.inT = 0; T.entry = null; return; }
+    if (!T.entry) T.entry = G.pos?.();
+    T.inT = (T.inT || 0) + dt;
+    const p = G.pos?.(), far = p && T.entry ? Math.hypot(p.x - T.entry.x, p.z - T.entry.z) : 9;
+    if (T.inT < 7 || far < 4 || !G.canOverhear?.()) return;
+    T.sprung = true;
+    const what = G.hazard?.(T.zone, T.entry) || 'nothing';
+    const e = NB.notes.find(n => n.i === T.ref);
+    strike(e, 'lie', what === 'member' ? 'WRONG. Nobody said this. I said it, and somebody heard me think it.' : 'WRONG. Nobody meant this. I did.');
+    later(4, () => thought(`${T.k === 'primo' ? 'He' : nm(T.k)} never said ${T.x}. I read it into ${T.k && her(T.k) ? 'her' : 'him'}. Check what I write. Check it the way I check them.`));
+    later(40, () => { if (NB.misread === T) NB.misread = null; });
   }
 
   // ---- the house notices that he is lost; the notebook notices what is over -------------------------------
@@ -242,7 +287,10 @@ export function createNotebook(G) {
     over.forEach(s => { if (DONE[s]) thought(DONE[s]); });
     uncannyTick();
     // a long time with nothing written: what he is afraid of, in pencil
-    if (now() - NB.lastNoteAt > 170 && now() - NB.idleAt > 170 && NB.fears < FEAR.length && G.canOverhear?.()) { NB.idleAt = now(); thought(FEAR[NB.fears++]); }
+    if (now() - NB.lastNoteAt > 170 && now() - NB.idleAt > 170 && NB.fears < FEAR.length && G.canOverhear?.()) {
+      NB.idleAt = now();
+      if ((G.hand?.() ?? 0) > .5 && NB.drift < DRIFT.length && rnd() < .5) entry({ kind: 'reading', from: 'tobia', text: DRIFT[NB.drift++] }); else thought(FEAR[NB.fears++]);
+    }
     const since = now() - NB.stepSince, mine = NB.notes.filter(n => n.kind === 'lead' && n.step === step.id && !n.lie);
     const L = LEADS[step.id];
     if (!L || !G.canOverhear?.()) return;
@@ -316,5 +364,5 @@ export function createNotebook(G) {
     else { NB.out = null; NB.notes.forEach(e => { if (e.step === 'outing' && !e.struck) strike(e, 'done'); }); }
   }
   function seed(step, from, t) { addNote(step, from, t, false); NB.told.add(step + ':' + from); }
-  return { outing, seed, ask, tick: (dt, step, people) => { tick(dt, step, people); trapTick(dt); }, text, notes: () => NB.notes, NB, LEADS, lying, plain, unread, markRead, cycleMark, thought, margin, alien, nm, SPOT };
+  return { outing, seed, ask, tick: (dt, step, people) => { tick(dt, step, people); trapTick(dt); misreadTick(dt); }, text, notes: () => NB.notes, NB, LEADS, lying, plain, unread, markRead, cycleMark, thought, margin, alien, nm, SPOT };
 }
