@@ -1019,8 +1019,8 @@ export function createEmptying(G) {
     if (!primo?.object?.visible) for (const L of lines) L[1] = L[1].replace('IL PRIMO: (peeling a pear, the peel coming away in one long curl; he does not look up)', 'IL PRIMO: (from the dark of the doorway, not coming in; you can hear him peeling something)');
     G.clearLines(); G.block(true); quietTable(true); { const sw = document.getElementById('subtitle-wrap'); if (sw) sw.style.visibility = ''; } override(n, (P2, t2) => hemoPose(P2, RITE.hemoT || 0, how));
     RITE.hemoT = 0;
-    G.story({ type: 'v8', t: 0, quiet: true, skip: (st) => { st.t = Math.max(st.t, 25.5); }, update: (st, dt) => {
-      st.t += dt; const t = st.t, A = G.audio(); RITE.hemoT = t;
+    G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, skip: (st) => { st.t = Math.max(st.t, 25.5); }, update: (st, dt) => {
+      const t = st.t, A = G.audio(); RITE.hemoT = t;
       while (lines.length && t >= lines[0][0]) G.line(lines.shift()[1]);
       const pa = palm(), hd = head();
       // the knife, his own: through the back of the hand and into the wood, at once, and out again
@@ -1539,8 +1539,8 @@ export function createEmptying(G) {
       [7.4, () => ditchSay(a, '(Holding the lantern out over the water, so it can be seen.) It’s all right. It’s the same water. He’s in it.')]
     ];
     G.clearLines(); G.block(true); A0?.mechanicalNoise(.6, 160, .7, .12, 0);
-    G.story({ type: 'v8', t: 0, quiet: true, skippable: false, skip: () => {}, update: (st, dt) => {
-      st.t += dt; R.t += dt; const t = st.t, A = G.audio();
+    G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, skippable: false, skip: () => {}, update: (st, dt) => {
+      R.t += dt; const t = st.t, A = G.audio();
       while (lines.length && t >= lines[0][0]) lines.shift()[1]();
       // where everybody is, every frame: nobody walks in a painting
       // the one holding him stands in the ditch beside him, bent over, both hands on the back of his neck
