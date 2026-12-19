@@ -2838,7 +2838,7 @@ export function createSociety(G) {
       for (const q of stalkers()) { if (q === m || q.hunt.where !== h.where) continue; const qo = npcOf(q.k)?.object.position; if (!qo) continue; const sx = o.x - qo.x, sz = o.z - qo.z, sd = Math.hypot(sx, sz); if (sd < 1.3) { const push = (1.3 - sd) * Math.min(1, dt * 4) / (sd || .01), Z = zoneOf(h.where); const nx = o.x + (sd ? sx : (Math.random() - .5)) * push, nz = o.z + (sd ? sz : (Math.random() - .5)) * push; if (!solidAt(Z, nx, nz, .25)) { o.x = nx; o.z = nz; } } }
       const others = G.zone() === 'home' ? present().filter(x => x.key !== m.k && !live(x.key) && dist2(x) < 6.5).length : 0;
       if (h.state === 'withdraw') { const away = { x: o.x + (o.x - p.x), z: o.z + (o.z - p.z) }; stepH(m, away.x, away.z, .9, dt); if (d > 9 || (!seen && d > 6)) reHideH(m); continue; }
-      if (seen && bold(m) && h.state === 'hide' && d < 9) h.state = 'stalk';
+      if (seen && h.state === 'hide' && (bold(m) ? d < 14 : d < 7 || h.t > DIFF([14, 9, 6, 4]))) h.state = 'stalk';
       if (seen && bold(m) && (h.state === 'stalk' || h.state === 'faced') && !(others > 2 && !m.trap && m.kind !== 'envy' && !(h.facedAt && now() - h.facedAt > 8))) { if (frontal(m, n, d, p, dt)) return; continue; }
       if (seen && m.kind === 'envy' && G.difficulty() >= 2 && (h.state === 'stalk' || h.state === 'faced') && d > 1.2) { stepH(m, p.x, p.z, DIFF([0, 0, .35, .55]), dt); G.turn(n, p.x, p.z, dt, 3); if (d < 1.15 && h.cd <= 0 && !S.ui) { strikeH(m); return; } continue; }
       // v63b: looked at, a stalker no longer turns to stone for good: it keeps coming, slowly, staring, to the
@@ -2848,7 +2848,7 @@ export function createSociety(G) {
         if (d > (m.bold ? 1.7 : 2.2)) stepH(m, p.x, p.z, .5 + Math.min(.4, h.seenT * .04), dt); else n.walking = false;
         if (h.state === 'stalk' && d < 3.2 && !h.faced && !S.ui) faceH(m, false); if (h.seenT > 14 && d > 6) { h.state = 'withdraw'; h.seenT = 0; } continue; }
       h.seenT = 0; if (d < 9) tense(dt * .012);
-      if (h.state === 'hide' && (d < 5.5 || (h.t > 25 && Math.random() < dt * .05))) h.state = 'stalk';
+      if (h.state === 'hide' && (d < 9 || h.t > DIFF([14, 9, 6, 4]))) h.state = 'stalk';   // v63b: a hiding place is a few seconds, not half a minute standing in the open
       if (h.state === 'stalk' || h.state === 'faced') {
         // v63b: with the others close round him they do not do it in front of them, but they do not stop
         // either: they come to arm's length and wait there, and the moment he is alone it happens
