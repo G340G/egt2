@@ -2770,6 +2770,7 @@ export function createSociety(G) {
   function arm(m, n) { const tool = TOOL[m.k]?.[0]; if (m.kind === 'wrench') G.peril.wield(n, 'wrench'); else if (m.kind === 'envy' && !WIELD[tool]) G.peril.wield(n, 'knife'); else if (WIELD[tool]) G.peril.wield(n, WIELD[tool]); return tool; }
   function frontal(m, n, d, p, dt) {
     const h = m.hunt;
+    if (h.cd > 1.5 && d < 2.6) { n.walking = false; G.turn(n, p.x, p.z, dt, 3); n.lookAt = G.camera.getWorldPosition(new THREE.Vector3()); if (d < 1.4) stepH(m, n.object.position.x * 2 - p.x, n.object.position.z * 2 - p.z, .8, dt); return false; }
     if (!h.open) {
       h.open = true; h.raised = false; const tool = arm(m, n);
       n.forceEmo = { anger: 1, contempt: .3 }; n.stareUntil = G.elapsed() + 20;
@@ -2854,6 +2855,8 @@ export function createSociety(G) {
         // either: they come to arm's length and wait there, and the moment he is alone it happens
         const crowd = others > 1 && !m.trap && m.kind !== 'envy' && !(h.facedAt && now() - h.facedAt > 8);
         if (crowd && d < 1.7) { n.walking = false; G.turn(n, p.x, p.z, dt, 3); continue; }
+        // v63b: not ready to try again yet: they keep him in sight from a few steps off, never walk into him
+        if (h.cd > 1.5 && d < 2.6) { n.walking = false; G.turn(n, p.x, p.z, dt, 3); if (d < 1.4) stepH(m, o.x + (o.x - p.x), o.z + (o.z - p.z), .8, dt); continue; }
         const sp = (1.05 + Math.min(.6, S.rel[m.k].grievance * .05)) * (B.wipe > 0 ? 2.2 : 1) * (now() < (h.boldUntil || 0) ? 1.5 : 1) * (m.kind === 'envy' ? (m.envySpeed || 1) * DIFF([.8, 1, 1.15, 1.3]) : 1);
         { const peers = stalkers().filter(q => q.hunt.where === h.where), idx = peers.indexOf(m), side = peers.length > 1 && d > 2.6 ? (idx % 2 ? 1 : -1) * (1 + Math.floor(idx / 2)) * 1.4 : 0, ux = (p.x - o.x) / (d || 1), uz = (p.z - o.z) / (d || 1); stepH(m, p.x - uz * side, p.z + ux * side, sp, dt); }
         if (d < 2.7) { h.cueT = (h.cueT || 0) - dt; if (h.cueT <= 0) { h.cueT = 2.2; G.audio()?.footstep?.('wood', false, Math.random() < .5 ? -1 : 1); if (Math.random() < .4) G.audio()?.mechanicalNoise(.8, 380, .7, .03, 0); } }

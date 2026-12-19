@@ -296,7 +296,10 @@ export function createViolence(C) {
   function endStrike(sc, how) {
     if (sc.ended) return; sc.ended = true; const n = sc.n;
     G.endScene(); G.resetLook(); n.armPose = null; n.lookAt = null; R.scene = null; V.scene = null; G.peril.PERIL.off.set(0, 0, 0);
-    const m = R.motives[sc.k]; incident(m, sc.kind, how, sc.act, n);
+    const m = R.motives[sc.k];
+    // v63b: a body takes one wound and goes on; not two. Hurt again while the first is still fresh, he dies of it
+    if (how === 'hurt' && V.incidents.some(i => i.how === 'hurt' && now() - i.at < 300)) { const k = sc.kind; n.armPose = null; C.kill(sc.k, m?.ditch ? (k === 'knife' ? 'ditch' : 'ditchHands') : k === 'knife' ? 'butcher' : k === 'wrench' ? 'wrench' : k === 'blast' ? 'collapse' : (C.TOOL[sc.k]?.[0] || 'hands')); return; }
+    incident(m, sc.kind, how, sc.act, n);
   }
   function vanNear(n) { const v = vanPos(); return v && G.zone() === 'road' && Math.hypot(v.x - n.object.position.x, v.z - n.object.position.z) < 4; }
   function dropped(k, g) {
@@ -320,7 +323,7 @@ export function createViolence(C) {
     if (!C.B.on && Math.random() < .7) C.startBleed();
     // the one who did it: their own state, coloured by who they are and how it ended
     const after = afterState(k, kind, how, act);
-    if (m) { m.after = m.kind === 'envy' ? 'resentful' : after; m.cool = now() + ((after === 'humiliated' ? 120 : after === 'afraid' ? 220 : 160) + Math.random() * 60) * (m.kind === 'envy' ? DIFFV([1, .5, .35, .25]) : 1); m.retries = (m.retries || 0) + 1; if (m.v) { m.v.stage = 'after'; m.v.t = 0; } }
+    if (m) { m.after = m.kind === 'envy' ? 'resentful' : after; m.cool = now() + ((after === 'humiliated' ? 120 : after === 'afraid' ? 220 : 160) + Math.random() * 60) * (m.kind === 'envy' ? DIFFV([1, .5, .35, .25]) : DIFFV([1, .6, .45, .35])); m.retries = (m.retries || 0) + 1; if (m.v) { m.v.stage = 'after'; m.v.t = 0; } }
     affect(k, { g: after === 'humiliated' ? 1.6 : after === 'resentful' ? 1 : .3, f: after === 'afraid' ? 1.2 : .4 }, `${nm(k)} came at you with ${WEAPON[kind] || 'something'} ${PLACE_OF[inc.zone] || ''}, and you are still alive.`);
     note(k, `${nm(k)} came at you with ${WEAPON[kind] || 'something'} ${PLACE_OF[inc.zone] || ''}. You ${how === 'hurt' ? 'were hurt, and lived' : 'got out of the way'}.`);
     S.truths.push(`${nm(k)} tried to kill you with ${WEAPON[kind]}. You lived.`);
@@ -333,7 +336,7 @@ export function createViolence(C) {
       if (!n || !C.alive(k)) return;
       if (kind === 'knife' && k === 'franco') C.walkTo('franco', [BOARD], () => { const f = C.npcOf('franco'); if (f) f.object.rotation.y = Math.PI; });
       else if ((kind === 'grip' || kind === 'thrust') && m?.hunt) {
-        if (m.kind === 'envy') { G.peril.unwield(n); } m.hunt.state = 'withdraw'; m.hunt.cd = Math.max(m.hunt.cd || 0, (m.cool || now()) - now()); m.hunt.seenT = 0; }
+        if (m.kind === 'envy') { G.peril.unwield(n); } m.hunt.state = 'withdraw'; m.hunt.cd = Math.max(m.hunt.cd || 0, DIFFV([90, 45, 28, 18]) + Math.random() * 12); m.hunt.seenT = 0; }   // v63b: back for another try in under a minute, not three
     });
     V.react.push(inc);
     // Il Primo will hear of it before anyone tells him
@@ -975,7 +978,7 @@ export function createViolence(C) {
       // after an attempt, when it has cooled: the resentful, the humiliated and the satisfied come back
       // to it by themselves; the ashamed and the afraid only if the grievance grows, or someone works on them
       if (m.v?.stage === 'after' && now() > (m.cool || 0)) {
-        const back = ['resentful', 'humiliated', 'satisfied', 'renewed'].includes(m.after) || (S.rel[m.k]?.grievance ?? 0) > 3.2;
+        const back = ['resentful', 'humiliated', 'satisfied', 'renewed'].includes(m.after) || (S.rel[m.k]?.grievance ?? 0) > 3.2 || G.difficulty() >= 1;   // v63b: past Easy, a failed attempt is a delay, not a change of heart
         if (back) { m.v.stage = m.kind === 'cup' ? 'wait' : 'carry'; m.v.t = 0; note(m.k, `${nm(m.k)} has not let it go.`); }
         else m.cool = now() + 90;
       }
