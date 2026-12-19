@@ -2818,7 +2818,11 @@ export function createSociety(G) {
     for (const m of Object.values(R.motives)) {
       if (!m.alive || R.dead.has(m.k) || m.hunt) continue;
       if (['knife', 'wrench', 'cup', 'pit'].includes(m.kind)) continue;          // v29 plans act in person, not by stalking
-      if (m.kind === 'envy') { if (G.zone() === 'home' || now() - m.born < 3) continue; release(m); const n = npcOf(m.k); if (n) n.object.visible = false; m.hunt.state = 'follow'; m.hunt.followAt = now() + envyDelay(); m.hunt.followZone = G.zone(); continue; }
+      if (m.kind === 'envy' && G.zone() === 'home') {
+        // v63b: at the table it does not wait for him to go out any more: after a few breaths it gets up and comes
+        const n = npcOf(m.k); if (!n || !sameZone(n) || !n.object.visible || R.scene || S.ui || now() - m.born < DIFF([22, 12, 8, 5])) continue;
+        keepHome(n); m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 2 }; placeH(m, 'home', n.object.position.x, n.object.position.z, n.object.rotation.y); m.hunt.state = 'stalk'; continue; }
+      if (m.kind === 'envy') { if (now() - m.born < 3) continue; release(m); const n = npcOf(m.k); if (n) n.object.visible = false; m.hunt.state = 'follow'; m.hunt.followAt = now() + envyDelay(); m.hunt.followZone = G.zone(); continue; }
       // the face at the table lasts a while; the placed ones wait in their place first
       const wait = m.kind === 'stalk' ? (m.hidden ? 50 : 18) : 150;
       if (now() - m.born > wait && !(G.zone() === 'home' && near(m.k, 4))) { if (m.placed) { const n = npcOf(m.k); if (n) returnHome(n); } release(m); }
@@ -2828,7 +2832,6 @@ export function createSociety(G) {
       const h = m.hunt; h.t += dt; h.cd = Math.max(0, h.cd - dt);
       if (h.state === 'follow' && now() >= h.followAt) { if (G.zone() === h.followZone && act) { const sp = zoneOf(G.zone()).spawn, Z = zoneOf(G.zone()), others = stalkers().filter(o => o !== m && o.hunt.where === G.zone()).map(o => npcOf(o.k)?.object.position).filter(Boolean); let px = sp.x, pz = sp.z; for (let t = 0; t < 20; t++) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.5, x = sp.x + Math.cos(a) * r, z = sp.z + Math.sin(a) * r; if (!solidAt(Z, x, z, .4) && others.every(o => Math.hypot(o.x - x, o.z - z) > 1.6)) { px = x; pz = z; break; } } placeH(m, G.zone(), px, pz, 0); h.state = 'stalk'; G.audio()?.doorCreak?.(); G.line(pick(['(Behind you, the door. Somebody else has come in.)', '(A latch. Footsteps that stop when yours stop.)', '(The door again. Nobody says anything.)'])); } else h.state = 'away'; }
       if (h.vanAt && now() >= h.vanAt && G.zone() === 'road' && act) { h.vanAt = 0; vio().launchVan(m); }
-      if (m.kind === 'envy' && G.zone() === 'home') continue;
       if (h.where !== G.zone() || !act || R.scene) { const n = npcOf(m.k); if (n?.walking && !R.moves.some(mv => mv.k === m.k)) n.walking = false; continue; }
       const n = npcOf(m.k), o = n.object.position, p = playerPos(), d = Math.hypot(o.x - p.x, o.z - p.z), seen = sees(n);
       // v32: they do not pile up: anyone else hunting in the same room pushes them apart
@@ -2836,13 +2839,21 @@ export function createSociety(G) {
       const others = G.zone() === 'home' ? present().filter(x => x.key !== m.k && !live(x.key) && dist2(x) < 6.5).length : 0;
       if (h.state === 'withdraw') { const away = { x: o.x + (o.x - p.x), z: o.z + (o.z - p.z) }; stepH(m, away.x, away.z, .9, dt); if (d > 9 || (!seen && d > 6)) reHideH(m); continue; }
       if (seen && bold(m) && h.state === 'hide' && d < 9) h.state = 'stalk';
-      if (seen && bold(m) && (h.state === 'stalk' || h.state === 'faced') && !(others > 2 && !m.trap && m.kind !== 'envy')) { if (frontal(m, n, d, p, dt)) return; continue; }
+      if (seen && bold(m) && (h.state === 'stalk' || h.state === 'faced') && !(others > 2 && !m.trap && m.kind !== 'envy' && !(h.facedAt && now() - h.facedAt > 8))) { if (frontal(m, n, d, p, dt)) return; continue; }
       if (seen && m.kind === 'envy' && G.difficulty() >= 2 && (h.state === 'stalk' || h.state === 'faced') && d > 1.2) { stepH(m, p.x, p.z, DIFF([0, 0, .35, .55]), dt); G.turn(n, p.x, p.z, dt, 3); if (d < 1.15 && h.cd <= 0 && !S.ui) { strikeH(m); return; } continue; }
-      if (seen) { h.seenT += dt; n.walking = false; G.turn(n, p.x, p.z, dt, 2); if (h.state === 'stalk' && d < 3.2 && !h.faced && !S.ui) faceH(m, false); if (h.seenT > 6 && d > 5) { h.state = 'withdraw'; h.seenT = 0; } continue; }
+      // v63b: looked at, a stalker no longer turns to stone for good: it keeps coming, slowly, staring, to the
+      // face-off; once that has been and gone without being settled, it stops pretending (bold: see frontal)
+      if (seen) { h.seenT += dt; G.turn(n, p.x, p.z, dt, 2);
+        if (h.facedAt && now() - h.facedAt > 8 && !h.faced) m.bold = true;
+        if (d > (m.bold ? 1.7 : 2.2)) stepH(m, p.x, p.z, .5 + Math.min(.4, h.seenT * .04), dt); else n.walking = false;
+        if (h.state === 'stalk' && d < 3.2 && !h.faced && !S.ui) faceH(m, false); if (h.seenT > 14 && d > 6) { h.state = 'withdraw'; h.seenT = 0; } continue; }
       h.seenT = 0; if (d < 9) tense(dt * .012);
       if (h.state === 'hide' && (d < 5.5 || (h.t > 25 && Math.random() < dt * .05))) h.state = 'stalk';
       if (h.state === 'stalk' || h.state === 'faced') {
-        if (others && !m.trap) { n.walking = false; continue; }
+        // v63b: with the others close round him they do not do it in front of them, but they do not stop
+        // either: they come to arm's length and wait there, and the moment he is alone it happens
+        const crowd = others > 1 && !m.trap && m.kind !== 'envy' && !(h.facedAt && now() - h.facedAt > 8);
+        if (crowd && d < 1.7) { n.walking = false; G.turn(n, p.x, p.z, dt, 3); continue; }
         const sp = (1.05 + Math.min(.6, S.rel[m.k].grievance * .05)) * (B.wipe > 0 ? 2.2 : 1) * (now() < (h.boldUntil || 0) ? 1.5 : 1) * (m.kind === 'envy' ? (m.envySpeed || 1) * DIFF([.8, 1, 1.15, 1.3]) : 1);
         { const peers = stalkers().filter(q => q.hunt.where === h.where), idx = peers.indexOf(m), side = peers.length > 1 && d > 2.6 ? (idx % 2 ? 1 : -1) * (1 + Math.floor(idx / 2)) * 1.4 : 0, ux = (p.x - o.x) / (d || 1), uz = (p.z - o.z) / (d || 1); stepH(m, p.x - uz * side, p.z + ux * side, sp, dt); }
         if (d < 2.7) { h.cueT = (h.cueT || 0) - dt; if (h.cueT <= 0) { h.cueT = 2.2; G.audio()?.footstep?.('wood', false, Math.random() < .5 ? -1 : 1); if (Math.random() < .4) G.audio()?.mechanicalNoise(.8, 380, .7, .03, 0); } }
@@ -2854,7 +2865,7 @@ export function createSociety(G) {
   function reHideH(m) { const Z = zoneOf(m.hunt.where), sp = hidingSpot(Z, playerPos(), [9, 16]); if (!sp) return; m.hunt.state = 'hide'; m.hunt.t = 0; const n = npcOf(m.k); n.walking = false; n.object.position.set(sp.x, 0, sp.z); }
   // face to face, they are ordinary; whatever they needed is still the way out
   function faceH(m, asked) {
-    if (S.ui || R.scene) return; const h = m.hunt; h.faced = 1; h.state = 'faced';
+    if (S.ui || R.scene) return; const h = m.hunt; h.faced = 1; h.facedAt = now(); h.state = 'faced';
     if (m.kind === 'envy') { vio().envyFace(m); h.state = 'stalk'; h.boldUntil = now() + 4; later(20, () => { h.faced = 0; }); return; }
     G.line(`${UP(m.k)}: ${LIES[m.k] || '…'}`);
     const opts = [], give = returnTo(m.k);
