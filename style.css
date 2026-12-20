@@ -380,3 +380,9 @@ body:has(#nb-ping.visible) .objective{opacity:.25}
 #drown .dr-bar.low i { background: #a8231b; animation: drlow .5s steps(2) infinite; }
 @keyframes drlow { 50% { opacity: .35; } }
 #drown .dr-key { position: absolute; left: 50%; bottom: calc(12% + 14px); transform: translateX(-50%); font: 12px/1 'IBM Plex Mono', monospace; letter-spacing: .3em; color: rgba(232,224,206,.8); white-space: nowrap; }
+
+/* v64: the epilogue after every death and ending */
+#death-epilogue{max-width:620px;margin:14px auto 18px;text-align:left;font-family:var(--font-voice);font-style:italic;color:var(--paper-dim);font-size:15px;line-height:1.5;max-height:38vh;overflow:auto}
+#death-epilogue p,.epilogue p{margin:0 0 5px;padding-left:16px;border-left:1px solid var(--line)}
+#death-epilogue .ledger-head,.epilogue .ledger-head{font-style:normal;font-size:9px;letter-spacing:.22em;color:var(--gold,#c19a5a);margin:12px 0 8px;border:0;padding:0}
+.epilogue .epilogue-blank{border:0;color:var(--paper-dim);opacity:.6;letter-spacing:.1em}

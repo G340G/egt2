@@ -185,7 +185,7 @@ export function createViolence(C) {
     blast: { lead: 1.5, window: .8, late: .3, keys: { KeyE: 'drop', KeyS: 'run', ArrowDown: 'run' }, hint: 'E — LET GO OF IT    S — AWAY' }
   };
   function strike(m, kind, n, fromPose) {
-    if (V.scene || R.scene === 'dead') return;
+    if (V.scene || R.scene === 'dead' || G.rite?.()) return;   // v64: not during the house's own rites (the night he went out, the earplugs)
     const k = m.k, def = STRIKES[kind]; n = n || C.npcOf(k); if (!n) return;
     if (kind !== 'blast' && (!n.object.visible || !C.sameZone(n))) return;      // nobody can strike from where they are not
     C.closeUI(); R.scene = 'strike'; V.scene = { k, kind };
@@ -457,7 +457,7 @@ export function createViolence(C) {
   // finished. He never says the word. He gives permission, one person at a time.
   // ---------------------------------------------------------------------------------
   function primoTick() {
-    if (!V.primo.length || !canStart() || G.zone() !== 'home') return;
+    if (!V.primo.length || !canStart() || G.zone() !== 'home' || !C.alive('primo')) return;   // v64: once he has gone out, nobody gives permission at the sink
     for (const job of V.primo) { if (job.done || now() < job.at) continue; if (primoJob(job) !== false) return; }
     V.primo = V.primo.filter(j => !j.done);
   }
