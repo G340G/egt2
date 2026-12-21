@@ -1613,7 +1613,7 @@ function buildRoad() {
   const firstPrimo=makeNPC(z.group,-2.15,-5.45,'The First',0x4b463d,1);
   firstPrimo.isOpeningPrimo=true;firstPrimo.radius=4.0;firstPrimo.prompt='[ E ] SPEAK — IL PRIMO';
   if (firstPrimo.head) firstPrimo.head.material = headMaterial();
-  firstPrimo.dialogue={line:'You made it. I am glad. The road is unpleasant once the fog comes down. Come under the porch a moment; you must be cold.',choices:['Thank you. Have you been waiting long?','Do you know why I was called here?','Who are the people inside?'],replies:['Not long. I kept the lamp on because a person should not have to arrive at a dark door. That is all.','Only what the letter told me. You tune pianos, and you notice when a note is almost right. We have a room that needs that kind of attention.','Neighbours, mostly. They have been keeping one another company. It is easier to be here when somebody remembers to leave a place for you.']};
+  firstPrimo.dialogue={line:'You stopped for her. Most of them walk past. I am glad. The road is unpleasant once the fog comes down. Come under the porch a moment; you must be cold.',choices:['Thank you. Have you been waiting long?','Do you know why I was called here?','Who are the people inside?'],replies:['Not long. I kept the lamp on because a person should not have to arrive at a dark door. That is all.','Only what the letter told me. You tune pianos, and you notice when a note is almost right. We have a room that needs that kind of attention.','Neighbours, mostly. They have been keeping one another company. It is easier to be here when somebody remembers to leave a place for you.']};
   const windowGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.1), new THREE.MeshBasicMaterial({ color: 0xc08a4a, transparent: true, opacity: .48 })); windowGlow.position.set(3.8, 3.0, -8.35); z.group.add(windowGlow);
   // Small derelict industrial shed to the east.
   storyRef.shedMeshes=[addBox(z.group, 24, 2.2, 5, 16, 4.4, 12, M.darkWall), addBox(z.group, 24, 4.6, 5, 17, .3, 13, M.rust)];
@@ -1640,10 +1640,10 @@ function buildRoad() {
   abattoirDoor.radius = 4.8;
   abattoirDoor.requiredClues = 7;
   addLight(z.group, 0xffb35d, 1.25, 7, 27, 2.5, 27.6, { decay: 1.5 });
-  // Clue at the roadside mailbox.
-  addBox(z.group, -4.5, .63, 20, .55, 1.25, .48, M.rust);
-  addBox(z.group, -4.5, 1.32, 20, .7, .09, .58, M.darkWood);
-  addClueMesh(z.group,new THREE.Vector3(-4.42,1.366,20),'The 1977 Newspaper','A local clipping reports thirteen people found dead in a country church during the winter of 1977. Beside the bodies, a tape recorder was still running. The newspaper does not name the record.','clipping','paper');
+  // Clue at the roadside mailbox: the first thing on the way in, on the left, before the santella (js/padania.js).
+  addBox(z.group, -3.38, .63, 19.6, .55, 1.25, .48, M.rust);
+  addBox(z.group, -3.38, 1.32, 19.6, .7, .09, .58, M.darkWood); solid(z, -3.38, 19.6, .7, .58);
+  addClueMesh(z.group,new THREE.Vector3(-3.3,1.366,19.6),'The 1977 Newspaper','A local clipping reports thirteen people found dead in a country church during the winter of 1977. Beside the bodies, a tape recorder was still running. The newspaper does not name the record.','clipping','paper');
   // A wet-coated figure at the bridge, more like a stain than a person.
   const woman = makeNPC(z.group,-31,-3,'The Woman by the Canal',0x242a28,1);
   woman.prompt = '[ E ] SPEAK — THE WOMAN BY THE CANAL';
@@ -3054,6 +3054,7 @@ function inspectTarget(item) {
     return;
   }
   if (item.type === 'event') { if(item.used)return;item.used=true;const ix=zone.interactables.indexOf(item);if(ix>=0)zone.interactables.splice(ix,1);item.run?.();return; }
+  if (item.isOpeningPrimo && !herLampLit(item)) { sendToSantella(); return; }
   if (item.type === 'npc') { openDialogue(item); return; }
   if (item.type === 'door') {
     const required = item.requiredClues ?? (item.locked ? clueCount : 0);
@@ -3781,9 +3782,13 @@ function clueStep(id,zoneName,talkFlag,talkText,text){return[
 // chair; out to look for him (the road, the church, the Widow's); the archive under the house; the ditch; the
 // hospital; the ledger and the hooks; the platter. Things already done in another order still count.
 function missionSteps(){
-  const R=emptying?.RITE||{};
+  const R=emptying?.RITE||{}, clipping=(phase)=>clueStep('clipping','road',null,'','THE MAILBOX BY THE ROAD: A NEWSPAPER FROM 1977.').map(o=>({...o,phase}));
   return [
+    // the road in: the newspaper, the shrine, the man on the porch. Once her lamp is lit the porch comes first; a
+    // newspaper left behind is asked for again in Act II
+    ...(has('santella-road')||has('visited-home')?[]:[...clipping(0),{phase:0,id:'santella-road',zone:'road',done:()=>has('santella-road'),text:'THE SANTELLA IN THE MIDDLE OF THE ROAD. HER LAMP IS GOING OUT. LIGHT IT.'}]),
     {phase:0,id:'house',zone:'road',done:()=>has('visited-home'),text:'WALK UP THE LANE TO THE FARMHOUSE PORCH. A MAN IS WAITING UNDER THE LAMP.'},
+    ...(has('santella-road')&&!has('visited-home')?clipping(0):[]),
     // Act I — the fourteenth place: what the house is
     ...clueStep('list','home','talked-ines','SPEAK WITH INES, BY THE DINING TABLE.','TAKE THE SEATING LIST FROM THE TABLE.').map(o=>({...o,phase:1})),
     ...clueStep('fork','home','talked-ottavio','SPEAK WITH OTTAVIO, AT THE HARPSICHORD.','TAKE THE TUNING FORK FROM THE SIDE TABLE.').map(o=>({...o,phase:1})),
@@ -3792,7 +3797,7 @@ function missionSteps(){
     {phase:3,id:'empty-chair',zone:'home',done:()=>has('doubt-answered'),text:has('primo-gone')?'GO BACK TO THE TABLE. THEY ARE LOOKING AT HIS CHAIR.':'SIT AT THE TABLE. IL PRIMO IS STANDING UP.'},
     {phase:3,id:'porch',zone:'road',done:()=>has('primo-gone')&&has('porch-watch')&&has('prints-end'),text:'HE WENT OUT FOR A SMOKE. LOOK AT THE PORCH: '+(has('porch-watch')?'':'THE TABLE, ')+'THE STEP, THE WET FOOTPRINTS. FOLLOW THEM TO WHERE THEY STOP.'},
     // Act II — the house without him: where did he go?
-    ...clueStep('clipping','road',null,'','THE MAILBOX BY THE ROAD: A NEWSPAPER FROM 1977.').map(o=>({...o,phase:4})),
+    ...(has('visited-home')?clipping(4):[]),
     ...clueStep('mass','church','talked-remo','SPEAK WITH DON REMO.','READ THE MASS REGISTER ON THE LECTERN.').map(o=>({...o,phase:4})),
     {phase:4,id:'candles',zone:'church',done:()=>has('altar-lit'),text:'LIGHT THE THREE CANDLES ON THE ALTAR ('+candlesLit+' / 3). THEY OPEN THE SIDE DOOR UNDER THE HOUSE.'},
     ...clueStep('photo','ruin','talked-widow','SPEAK WITH THE WIDOW.','TAKE THE BURNED PHOTOGRAPH FROM THE TABLE.').map(o=>({...o,phase:4})),
@@ -6471,13 +6476,16 @@ Object.assign(AmbientSound.prototype, {
 // v6 — the opening: two title cards (1977, the poem), then Tobia walks up the
 // lane from his car. The HUD and the objective only appear when you can move.
 // =============================================================================
+// v67: where the walk in ends: everything there is to do is in front of him, on one line: the mailbox, the santella,
+// the porch, the bell tower
+const ARRIVE_Z = 27;
 function startIntroV6() {
   if (storyFlags.has('intro-seen')) return;
   storyFlags.add('intro-seen'); $('intro-dark').style.opacity = '1'; $('hud').classList.add('intro');
   playerAnchor.position.set(2.0, 0, 47); camera.position.set(0, 1.63, 0); camera.rotation.set(-.05, -2.5, 0);
-  storyScene = { type: 'intro', t: 8.8, dur: 35, i: 0, lines: [
+  storyScene = { type: 'intro', t: 8.8, dur: 32, i: 0, lines: [
     [17.5, 'Tobia: A man called. Cash, today.'],
-    [26.5, 'Tobia: Someone has left a lamp lit on the porch.']] };
+    [25, 'Tobia: Someone has left a lamp lit on the porch.']] };
   setStationCard('hidden'); epiLogo();
   $('skip-hint').classList.add('visible');
 }
@@ -6486,7 +6494,7 @@ function updateIntroV6(s, dt) {
   if (s.t >= 8.8 && !s.c2) { s.c2 = true; setStationCard('black', '', '', 'I engrave my memoirs\nwith a sunshine\nthat isn’t there;'); $('station-card').classList.add('poem'); }
   if (s.t >= 14.5 && !s.c3) { s.c3 = true; setStationCard('hidden'); $('station-card').classList.remove('poem'); audio?.knock(); }
   const k = THREE.MathUtils.smoothstep(s.t, 15, s.dur);
-  playerAnchor.position.set(THREE.MathUtils.lerp(2.0, 0, k), 0, THREE.MathUtils.lerp(47, 10, k));
+  playerAnchor.position.set(THREE.MathUtils.lerp(2.0, 0, k), 0, THREE.MathUtils.lerp(47, ARRIVE_Z, k));
   const walking = s.t > 15 && s.t < s.dur - .3, ph = s.t * 5.4;
   camera.position.set(0, 1.63 - (walking ? Math.abs(Math.sin(ph)) * .035 : 0), 0);
   const turn = THREE.MathUtils.smoothstep(s.t, 14.5, 21);
@@ -6498,9 +6506,9 @@ function updateIntroV6(s, dt) {
 function endIntroV6() {
   storyScene = null; clearTimeout(storyLine.timer); setStationCard('hidden'); $('skip-hint').classList.remove('visible'); $('intro-vinyl').style.opacity = '0'; $('station-card').classList.remove('poem');
   $('subtitle-wrap').classList.remove('visible'); $('intro-dark').style.opacity = '0';
-  playerAnchor.position.set(0, 0, 10); camera.position.set(0, 1.63, 0); camera.rotation.set(-.05, 0, 0); resetLook();
+  playerAnchor.position.set(0, 0, ARRIVE_Z); camera.position.set(0, 1.63, 0); camera.rotation.set(-.05, 0, 0); resetLook();
   $('hud').classList.remove('intro');
-  $('objective-text').textContent = 'Walk up to the porch. A man is waiting under the lamp.';
+  $('objective-text').textContent = 'There is something in the mailbox by the road.';
   requestMouseLock();
 }
 
@@ -7536,6 +7544,10 @@ function updatePorchPrimo(dt = 1 / 60) {
   updateSmoker(porch.smoker, dt);
   if (currentZone !== 'road' || storyFlags.has('porch-primo-gone')) return;
   const pp = currentPosition(), d = Math.hypot(pp.x - n.object.position.x, pp.z - n.object.position.z);
+  if (!herLampLit(n)) {   // v67: nobody comes in past her in the dark: he will not begin until her lamp is lit
+    n.porchOverride = true; porch.smoker.on = true; if (d < 11) turnNPC(n, pp.x, pp.z, dt, 2.5);
+    if (d < 6 && playerInputEnabled() && elapsed > (porch.sentAt || -99) + 16) sendToSantella(); return;
+  }
   if (porch.stage === 'smoke' || porch.stage === 'watch') {
     n.porchOverride = true; porch.smoker.on = true;
     if (d < 11) { porch.stage = 'watch'; turnNPC(n, pp.x, pp.z, dt, 2.5); }
@@ -7566,7 +7578,14 @@ function porchFirstGone(n, door) {
   if (door) { door.locked = false; door.openAngle = 1.45; if (door.doorPivot) door.doorPivot.rotation.y = 1.45; door.prompt = '[ E ] GO IN — THE FARMHOUSE'; }
   showToast('GO IN.');
 }
+const herLampLit = (n) => storyFlags.has('santella-road') || storyFlags.has('primo-first-contact') || n.talkedOnce;
+function sendToSantella() {
+  const first = !porch.sentAt; porch.sentAt = elapsed;
+  storyLine(first ? 'IL PRIMO: (Without getting up.) You walked past her. Go back and light her lamp. Nobody comes into this house past her in the dark.' : 'IL PRIMO: Her lamp first. I will still be here.');
+  if (padania) attend(padania.S.shrines.road.at.clone().setY(1.8), { dur: 2.6, fov: 30, tag: 'santella' });
+}
 function startPorchScene(n) {
+  if (porch.sentAt) n.dialogue.line = n.dialogue.line.replace('You stopped for her. Most of them walk past.', 'You went back for her. Thank you.');
   porch.stage = 'book'; keys.clear();
   const save = { rx: camera.rotation.x, ry: camera.rotation.y };
   storyScene = { type: 'v8', t: 0, dur: 4.6, lines: [], i: 0, update(s, dt) {
@@ -9297,6 +9316,8 @@ notebook = createNotebook({ elapsed: () => elapsed, society: () => society, zone
 nbUI = createNotebookUI(notebook, { bleed: nbBleed, sound: nbSound, unlock: () => { keys.clear(); controls.unlock(); }, lock: () => { if (gameStarted && !gameEnded) requestMouseLock(); },
   canOpen: () => gameStarted && !gameEnded && !dialogueOpen && !journalOpen && !settingsOpen && !docOpen && !bench && !listeningPending && !cultFateActive && (!storyScene || storyScene.type === 'hold'),
   quiet: () => !gameStarted, onOpen: () => updateMissions() });
+notebook.seed('clue-clipping', 'tobia', 'A mailbox by the road, on the left. There is a newspaper in it');
+notebook.seed('santella-road', 'tobia', 'A santella in the middle of the road. Her lamp is going out');
 notebook.seed('house', 'tobia', 'A man is waiting under the porch lamp. The lane goes up to him');
 // v60 — what the table does with Il Primo's absence (js/vanishing.js)
 const _vTimers = [];

@@ -10,7 +10,7 @@
 //
 // What it does: serves the repository on a local static server, opens the game
 // in Chromium (Playwright) with ?test, and walks the one road to the record
-// (STORY.md): the porch, the first three clues, the knife and the tape, the
+// (STORY.md): the newspaper, the santella, the porch, the three objects of the house, the knife and the tape, the
 // night Il Primo goes out for a smoke and "where is he?", the porch, the
 // church and its candles, the Widow and the Discman, the dark room, the ditch,
 // the hospital drive, Il Primo's ledger, the earplugs, and the platter.
@@ -215,6 +215,8 @@ const section = (t) => console.log(`\n${t}`);
 async function run() {
   section('ACT I — THE PORCH AND THE TABLE');
   await until('the title is gone, Tobia can move', canAct, { max: 60 });
+  await find('clue: the 1977 newspaper', 'road', 'clipping');
+  await task('the santella on the road: her lamp', 'road', 'santella-road', flag('santella-road'));
   await task('Il Primo on the porch', 'road', 'npc_the_first', flag('primo-first-contact'));
   await task('into the farmhouse', 'road', 'door_home', flag('visited-home'));
   await task('talk to Ines', 'home', 'npc_ines', flag('talked-ines'));
@@ -238,7 +240,6 @@ async function run() {
   await door('home', 'road');
   await task('his watch on the porch table', 'road', 'primo-watch', flag('porch-watch'));
   await task('where the wet footprints stop', 'road', 'primo-prints-end', flag('prints-end'));
-  await find('clue: the 1977 newspaper', 'road', 'clipping');
   await door('road', 'church');
   await task('talk to Don Remo', 'church', 'npc_don_remo', flag('talked-remo'));
   await find('clue: the mass register', 'church', 'mass');
