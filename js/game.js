@@ -338,7 +338,12 @@ const GradeShader = {
     varying vec2 vUv; uniform sampler2D tDiffuse; uniform float time; uniform float strength; uniform float grade; uniform float smear;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123); }
     void main(){
-      vec3 col = texture2D(tDiffuse, vUv).rgb; float l = dot(col, vec3(0.299, 0.587, 0.114)), r = length(vUv - 0.5);
+      vec3 col = texture2D(tDiffuse, vUv).rgb; 
+      // a shoulder: what is brighter than the scale is pressed back into it, keeps its hue, and goes a little to cream
+      float m = max(col.r, max(col.g, col.b)), sh = m < 0.55 ? m : 0.55 + 0.40 * (1.0 - exp(-(m - 0.55) / 1.1));
+      col *= sh / max(m, 0.0001);
+      col = mix(col, sh * (col.r > col.b ? vec3(1.0, 0.80, 0.54) : vec3(0.93, 0.97, 1.0)), smoothstep(0.7, 3.2, m) * 0.6);
+      float l = dot(col, vec3(0.299, 0.587, 0.114)), r = length(vUv - 0.5);
       float warm = smoothstep(0.02, 0.22, col.r - col.b);
       vec3 lead = mix(vec3(l), col, 0.55) * vec3(0.95, 1.0, 1.02);
       col = mix(col, lead, grade * (1.0 - warm * 0.75));

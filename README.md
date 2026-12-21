@@ -54,6 +54,10 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 
 **One grade.** Row tearing, chroma shift, scratches, scanlines and split-colour subtitles are gone. What is left is film grain, lead in the shadows, warm lamps and a light vignette. The ink pass stays, much lighter in play than in scenes.
 
+**The table.** Bright cloth is pressed back into the scale instead of burning out to yellow-green. In the introductions the lens looks for a place from which each face can be seen (Gabri's used to be behind a lamp).
+
+**The knife game.** The lens, the light and the knife follow the hand as it lies. They used to stay where it first came down, so the hand slid out of the frame and the timing panel covered the fingers.
+
 **Fixed.** A remark still in the queue is no longer spoken by somebody who has died in the meantime. The graveyard gate had a rail across it.
 
 ## Version 60 — one story, the empty chair, the find

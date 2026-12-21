@@ -3104,7 +3104,19 @@ export function createSociety(G) {
   const faceShot = (k, dist = 1.55, fov = 44) => {
     let fixed = null;
     const pos = () => { if (fixed) return fixed; const n = npcOf(k); if (!n) return G.playerAnchor.position.clone().setY(1.2); const o = n.object.getWorldPosition(new THREE.Vector3()), yaw = n.object.rotation.y, side = (k.length % 2 ? 1 : -1) * .35;
-      fixed = new THREE.Vector3(o.x + Math.sin(yaw + side) * dist, n.seated ? 1.2 : 1.55, o.z + Math.cos(yaw + side) * dist); return fixed; };
+      // v65: the lens looks for a place from which the face can be seen, with nothing hanging in front of it
+      const y = n.seated ? 1.2 : 1.55, grp = n.object.parent, B = G.home().bounds, ray = new THREE.Raycaster(); ray.camera = G.camera; let best = null, cost = 99;
+      const seen = (h) => { if (!h.object.isMesh || h.object.material?.opacity < .3) return false; for (let q = h.object; q; q = q.parent) if (q === n.object || !q.visible) return false; return true; };
+      for (const [a, up, k] of [[side, 0, 1], [-side, 0, 1], [0, 0, 1], [side * 2, 0, 1], [-side * 2, 0, 1], [side, .35, .85], [-side, .35, .85], [0, .4, .75], [side * 3, .2, .8], [-side * 3, .2, .8]]) {
+        const d = dist * k, to = new THREE.Vector3(o.x + Math.sin(yaw + a) * d, y + up, o.z + Math.cos(yaw + a) * d); if (to.x < B.minX + .4 || to.x > B.maxX - .4 || to.z < B.minZ + .4 || to.z > B.maxZ - .4) continue;
+        let c = 0; const rx = Math.cos(yaw + a) * .28, rz = -Math.sin(yaw + a) * .28;
+        for (const [sx, dy] of [[0, 0], [0, -.3], [-1, -.1], [1, -.1]]) {   // the face, the chest, and a little to either side of it
+          const at = new THREE.Vector3(o.x + rx * sx, y + dy, o.z + rz * sx), v = at.sub(to), L = v.length(); ray.set(to, v.normalize()); ray.near = 0; ray.far = L - .12;
+          const h = grp && ray.intersectObject(grp, true).find(seen); if (h && (!sx && !dy ? true : h.distance < .4)) c += !sx && !dy ? 3 : 1;
+        }
+        if (c < cost) { cost = c; best = to; } if (!c) break;
+      }
+      fixed = best || new THREE.Vector3(o.x + Math.sin(yaw + side) * dist, y, o.z + Math.cos(yaw + side) * dist); return fixed; };
     return { pos, look: headOf(k), fov, speed: 5 };
   };
   const headOf = (k) => () => { const p = k === 'primo' ? (G.firstNpc() && { npc: G.firstNpc() }) : who(k); if (!p) return null; const v = p.npc.object.getWorldPosition(new THREE.Vector3()); v.y += p.npc.seated ? 1.15 : 1.6; return v; };

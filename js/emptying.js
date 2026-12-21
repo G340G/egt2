@@ -170,8 +170,9 @@ export function createEmptying(G) {
       const F = P && P._clothF !== undefined ? handFrame(P) : null;
       if (!F) { const at = g.camAt || g.handAt || H; return { pos: clear(H, at.clone().add(V(0, .9, 0)).addScaledVector(g.camFrom || V(0, 0, 1), .7)), look: at.clone(), fov: 34, rate: 2.5, key: 'game0' }; }
       if (g.phase === 'play' || (g.phase === 'after' && g.cut && g.t < 3)) {
-        const pos = F.mid.clone().addScaledVector(F.fwd, .3).add(V(0, .4, 0));
-        return { pos, look: F.mid.clone().addScaledVector(F.fwd, -.02), fov: 34, rate: 8, key: 'gameplay' };
+        // v65: the lens looks at the fingers, not at the wrist, and leaves room under their tips for the beat
+        const pos = F.mid.clone().addScaledVector(F.fwd, .4).add(V(0, .46, 0));
+        return { pos, look: F.mid.clone().addScaledVector(F.fwd, .06), fov: 36, rate: 8, key: 'gameplay' };
       }
       const pos = F.mid.clone().addScaledVector(F.fwd, 1.05).add(V(0, .62, 0));
       return { pos, look: F.mid.clone().addScaledVector(F.fwd, -.28).add(V(0, .2, 0)), fov: 30, rate: 3, key: 'game' + (g.turn || '') };
@@ -619,10 +620,13 @@ export function createEmptying(G) {
     poseHand(A.H, 'spread', 1, 1, 1); layArm(P, 0, 46, 4, 58, -.4, 10);
   }
   function handFrame(P) {
-    if (P._hf) return P._hf;
-    const w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V());
-    const fwd = w.clone().sub(el).setY(0).normalize(), lat = V(-fwd.z, 0, fwd.x);
-    return (P._hf = { w, fwd, lat, mid: w.clone().addScaledVector(fwd, .085).setY(G.seats().topY + .006) });
+    // v65: the frame follows the hand as it really lies (the shoulders behind it turn and breathe), a little late,
+    // so that lens, light and knife all go where the fingers are and not where they were when it came down
+    const T = now(); if (P._hf && P._hf.T === T) return P._hf;
+    const w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V()), fwd = w.clone().sub(el).setY(0).normalize();
+    const H = P._hf || (P._hf = { w: w.clone(), fwd: fwd.clone(), lat: V(), mid: V() }), k = H.T === undefined ? 1 : Math.min(1, (T - H.T) * 7); H.T = T;
+    H.w.lerp(w, k); H.fwd.lerp(fwd, k).normalize(); H.lat.set(-H.fwd.z, 0, H.fwd.x); H.mid.copy(H.w).addScaledVector(H.fwd, .085).setY(G.seats().topY + .006);
+    return H;
   }
   function gaps(P) {   // the four spaces between the fingers of the left hand, on the cloth
     const F = handFrame(P);
@@ -885,7 +889,7 @@ export function createEmptying(G) {
     let el = document.getElementById('knife-hud');
     if (!el && on) {
       el = document.createElement('div'); el.id = 'knife-hud';
-      el.style.cssText = 'position:fixed;left:50%;bottom:4%;transform:translateX(-50%);width:min(360px,90vw);padding:6px 10px 5px;background:rgba(6,5,4,.55);border:1px solid rgba(220,200,170,.22);font:11px/1.3 "IBM Plex Mono",monospace;color:#d8cdb8;letter-spacing:.08em;z-index:40;pointer-events:none;text-align:center';
+      el.style.cssText = 'position:fixed;left:50%;bottom:1.2%;transform:translateX(-50%);width:min(360px,90vw);padding:6px 10px 5px;background:rgba(6,5,4,.55);border:1px solid rgba(220,200,170,.22);font:11px/1.3 "IBM Plex Mono",monospace;color:#d8cdb8;letter-spacing:.08em;z-index:40;pointer-events:none;text-align:center';
       el.innerHTML = '<div style="position:relative;height:22px;margin-bottom:4px" class="kb"></div><div class="kt"></div>';
       const bar = el.querySelector('.kb');
       KNIFE.fingers.forEach(o => { const f = document.createElement('div'); f.style.cssText = `position:absolute;top:3px;height:17px;width:11%;left:${(o + .075) / .15 * 100}%;transform:translateX(-50%);background:#8a6a55;border-radius:5px 5px 2px 2px`; bar.appendChild(f); });
