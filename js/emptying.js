@@ -2549,9 +2549,9 @@ export function createEmptying(G) {
     let away = to.clone(); if (third && !seated && at.y > 1.1) for (let k = .06; k <= .42; k += .06) { const q = to.clone().addScaledVector(dir, -k); if (!freeAt(Z, q.x, q.z)) break; away = q; }
     const sz = new THREE.Box3(); obj.traverse(o => { if (o.isMesh) sz.expandByObject(o); }); sz.getSize(E);
     const big = Math.max(E.x, E.z) > .55;   // a beam is not picked up: he goes down to it and puts his hand on it
-    G.scene.attach(obj); FIND.rel = null;
+    G.scene.attach(obj); FIND.rel = null; const glints = []; obj.traverse(o => { if (o.isPointLight) { o.userData.i0 ??= o.intensity; glints.push(o); } });
     const flat = item.kind === 'paper', half = flat ? .15 : item.kind === 'book' ? .12 : .065;
-    const f = FIND.on = { item, obj, at, dir, base, to, away, step: base.distanceTo(to), from: obj.position.clone(), q0: obj.quaternion.clone(), light, t: 0, dur: big ? 3.6 : 4.4, done, low, seated, big, third, flat, half, lean: 0, w: [0, 0], lift: 0, yaw: Math.atan2(dir.x, dir.z) };
+    const f = FIND.on = { item, obj, at, dir, base, to, away, step: base.distanceTo(to), from: obj.position.clone(), q0: obj.quaternion.clone(), light, t: 0, dur: big ? 3.6 : 4.4, done, low, seated, big, third, flat, half, lean: 0, w: [0, 0], lift: 0, glints, yaw: Math.atan2(dir.x, dir.z) };
     if (third && !seated) { body().rise = null; body()._lastPose = 'stand'; anchor.position.x = base.x; anchor.position.z = base.z; body().root.rotation.y = f.yaw; }
     if (third) f.lens = findLens(f);
     G.block?.(true); G.hud?.(false); TP.snap = true;
@@ -2622,6 +2622,7 @@ export function createEmptying(G) {
     if (f.big) f.light.position.copy(f.at).lerp(V(anchor.position.x, 0, anchor.position.z), .45).setY(f.at.y + .42);
     else f.light.position.copy(f.obj.position).addScaledVector(D, f.third ? .26 : -.05).add(V(0, f.third ? .3 - .4 * f.lift : -.12, 0));
     f.light.intensity = (f.big ? 3 : f.third ? .8 + .35 * f.lift : .8 - .55 * f.lift) * sm((t - .2) / .8);
+    if (!f.big) for (const o of f.glints) o.intensity = o.userData.i0 * (1 - f.lift);   // the glow that shows where it lies stays behind: held up, it burned a disc on his chest
     if (t >= f.dur) endFind();
   }
   // first person: up to the eye, set against the lens as it is drawn (its sway and step included), so it holds still

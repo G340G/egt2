@@ -25,7 +25,7 @@ const nm = (k) => NAME[k] || k;
 // short, in his own hand, with the name of whoever said it in front.
 const LEADS = {
   'house': { soon: 4, p: 'Come up to the house. Somebody has to open the door for you, and tonight it is me.', n: 'a man under the porch lamp, waiting for me' },
-  'santella-road': { soon: 60, p: 'Light her lamp before you come up. She likes to see who it is.', n: 'the santella in the road — light her lamp first' },
+  'santella-road': { soon: 60, p: 'Light her lamp before you come up. She likes to see who it is.', n: 'the santella on the roadside — light her lamp first' },
   'talk-list': { soon: 10, p: 'Ines is at the table. Let her look at you before you look at anything.', c: 'I am at the table. Come and sit with me before they start on you.', f: 'Ines first. She decides who eats.', d: 'Talk to Ines. She is the only one here who will tell you to go home.', n: 'speak to Ines first — the table' },
   'clue-list': { p: 'There is a list on the table of who sits where. Nobody has crossed you out yet.', c: 'The seating list is on the table. Take it. Better you have it than Dario.', f: 'Read the list on the table. Find where you sit.', d: 'There’s a list on the table. Your name’s on it already. Nobody asked you.', n: 'a seating list on the table, with my name' },
   'talk-fork': { p: 'Ottavio listens with his hands. Let him listen to you.', c: 'Go and stand by Ottavio at the harpsichord. Let him feel you there.', f: 'Ottavio. At the harpsichord. He keeps the record.', d: 'The deaf one at the harpsichord. He knows more than all of us.', o: 'harpsichord. me. come.', n: 'Ottavio, at the harpsichord' },

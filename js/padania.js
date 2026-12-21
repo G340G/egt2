@@ -7,7 +7,7 @@
 //   THE AXIS  the road is a nave: lamps and pollarded mulberries in pairs, the farmhouse at the end, and behind its
 //             roof, on the same line, a bell tower with no church under it. Its clock is lit. It says 03:17.
 //   SANTELLE  three roadside shrines, each at the end of its own axis (js: SITES). Each holds one thing back:
-//             the road       in the middle of it, the farmhouse and the tower rising behind her: a Madonna with her face scraped away, thirteen tin hearts; later there are fourteen
+//             the road       on the left verge, between two mulberries, the arches behind her: a Madonna with her face scraped away, thirteen tin hearts; later there are fourteen
 //             the ditch      a Madonna whose nose has bled down the plaster
 //             the graveyard  no Madonna: the pale shape where she was, and a tape reel in her place
 //             E lights the lamp and holds the frame. After Il Primo goes out, somebody has put them all out again.
@@ -76,7 +76,7 @@ export function createPadania(G) {
     const lx = s * 6.13; halo(lx, 4.15, zz, 0xf4a65c, 4.6, .2); addLightShaft(root, V(lx, 4.2, zz), V(lx, 0, zz), 2.1, 0xffa860, .022); pool(lx, zz, 11, 0xf0924a, .17);
   }
   // the newspaper in the mailbox, until he takes it: the one pale thing on the left of the road
-  const post = { halo: halo(-3.3, 1.5, 19.75, 0xf2d6a0, 1.5, 0), pool: pool(-3.3, 19.9, 4, 0xe8b878, .16), light: new THREE.PointLight(0xffd9a0, 0, 3.4, 1.5), k: 1 }; post.light.position.set(-3.1, 1.95, 20.2); root.add(post.light);
+  const post = { halo: halo(-7.22, 1.5, 20.1, 0xf2d6a0, 1.5, 0), pool: pool(-7.1, 20.2, 4, 0xe8b878, .16), light: new THREE.PointLight(0xffd9a0, 0, 3.4, 1.5), k: 1 }; post.light.position.set(-6.9, 1.95, 20.5); root.add(post.light);
   pool(0, -7.4, 12, 0xf0924a, .15);   // the porch
   pool(35.2, -17, 10, 0xf0924a, .05); pool(38.8, -17, 10, 0xf0924a, .05);   // the church lanterns
   // pollarded mulberries (gelsi a capitozza), cut every winter to the same fist
@@ -119,8 +119,8 @@ export function createPadania(G) {
       hand((3 + 17 / 60) * 30, 58, 15); hand(17 * 6, 92, 9); });   // 03:17
     const clock = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40), new THREE.MeshBasicMaterial({ map: face, color: 0xb09a68, transparent: true, fog: false })); clock.position.set(0, H - 2.3, W / 2 + .12); tower.add(clock); S.clock = clock;
     halo(0, H - 2.3, -35 + W / 2 + .7, 0xd9b878, 9, .13); }
-  // the barchessa: five arches, a lamp in the middle one, closing the field on the left where he comes in
-  { const g = new THREE.Group(); g.position.set(-25, 0, 31); g.rotation.y = Math.PI / 2; root.add(g); const W = 18, H = 4.6, sh = new THREE.Shape([[-W / 2, 0], [W / 2, 0], [W / 2, H], [-W / 2, H]].map(p => new THREE.Vector2(...p)));
+  // the barchessa: five arches, a lamp in the middle one, across the field on the left: the santella stands in front of its middle arch
+  { const g = new THREE.Group(); g.position.set(-31.5, 0, 13); g.rotation.y = Math.PI / 2; root.add(g); const W = 18, H = 4.6, sh = new THREE.Shape([[-W / 2, 0], [W / 2, 0], [W / 2, H], [-W / 2, H]].map(p => new THREE.Vector2(...p)));
     for (let i = -2; i <= 2; i++) { const x = i * 3.45, r = 1.2, h = new THREE.Path(); h.moveTo(x - r, .02); h.lineTo(x - r, 2.3); h.absarc(x, 2.3, r, Math.PI, 0, true); h.lineTo(x + r, .02); h.closePath(); sh.holes.push(h); }
     const geo = new THREE.ExtrudeGeometry(sh, { depth: .5, bevelEnabled: false, curveSegments: 14 }), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.2, uv.getY(i) / 2.2);
     const front = new THREE.Mesh(geo, M.brick); front.castShadow = front.receiveShadow = true; g.add(front);
@@ -128,8 +128,8 @@ export function createPadania(G) {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 1.2, .22, 7.6), M.rust); roof.position.set(0, H + .75, -2.45); roof.rotation.x = .2; roof.castShadow = true; g.add(roof);
     const gel = canvasTex(256, 384, (c, w, h) => { c.clearRect(0, 0, w, h); const s = 32; for (let y = 0; y < h / s; y++) for (let x = 0; x < w / s; x++) if ((x + y) % 2 || y % 4 === 3) { c.fillStyle = ['#6d5346', '#624a3e', '#745a4a'][(x * 7 + y * 3) % 3]; c.fillRect(x * s + 1, y * s + 1, s - 2, s - 2); } });
     for (const i of [-2, 2]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 3.55), new THREE.MeshStandardMaterial({ map: gel, alphaTest: .5, roughness: 1, side: THREE.DoubleSide })); p.position.set(i * 3.45, 1.76, .1); g.add(p); }
-    addLamp(g, 0, 3.0, -2.6, { style: 'pendant', color: 0xffa250, intensity: 5, distance: 11, flicker: .05 }); pool(-26, 31, 16, 0xf0924a, .14); halo(-26.4, 2.5, 31, 0xf4a65c, 7, .3);
-    solid(Z, -27.6, 31, 6.0, 18.4); }
+    addLamp(g, 0, 3.0, -2.6, { style: 'pendant', color: 0xffa250, intensity: 5, distance: 11, flicker: .05 }); pool(-32.5, 13, 16, 0xf0924a, .14); halo(-32.9, 2.5, 13, 0xf4a65c, 7, .3);
+    solid(Z, -34.1, 13, 6.0, 18.4); }
   // crows on the crossarms
   { const cr = mergeGeometries([new THREE.SphereGeometry(.1, 8, 6).scale(.8, .85, 1.7), new THREE.SphereGeometry(.062, 8, 6).translate(0, .1, .13), new THREE.ConeGeometry(.02, .09, 5).rotateX(Math.PI / 2).translate(0, .095, .22), new THREE.BoxGeometry(.07, .02, .2).translate(0, -.02, -.22)].map(x => x.toNonIndexed()));
     const at = [[10.0, 42], [10.35, 42], [11.9, 42], [14.8, 25], [16.4, 25], [16.8, 25], [10.6, 8]], im = new THREE.InstancedMesh(cr, M.black, at.length); at.forEach(([x, z], i) => im.setMatrixAt(i, new THREE.Matrix4().compose(V(x, 9.86, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -.5 - (i % 3) * .4), V(1, 1, 1)))); root.add(im); }
@@ -171,7 +171,7 @@ export function createPadania(G) {
   const tin = new THREE.MeshStandardMaterial({ color: 0xa39e90, roughness: .4, metalness: .35 }), newTin = new THREE.MeshStandardMaterial({ color: 0xf2eee2, roughness: .2, metalness: .3, emissive: 0x8f8a78 });
   const heartGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, -.05); s.bezierCurveTo(-.062, -.002, -.045, .045, -.018, .042); s.quadraticCurveTo(0, .04, 0, .022); s.quadraticCurveTo(0, .04, .018, .042); s.bezierCurveTo(.045, .045, .062, -.002, 0, -.05); return new THREE.ExtrudeGeometry(s, { depth: .006, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 1 }); })();
   const SITES = {
-    road: { at: [0, 13], yaw: 0, kind: 'scraped', words: 'O · VOI · CHE · PASSATE' },
+    road: { at: [-7.95, 13], yaw: Math.PI / 2, kind: 'scraped', words: 'O · VOI · CHE · PASSATE' },
     ditch: { at: null, yaw: 0, kind: 'bleeding', words: 'PER · GRAZIA · RICEVUTA' },
     graves: { at: [51.2, 18], yaw: -Math.PI / 2, kind: 'gone', words: 'ORA · PRO · NOBIS · 1977' }
   };
@@ -210,7 +210,7 @@ export function createPadania(G) {
     const sw = Math.abs(Math.sin(yaw)) > .5; solid(Z, at[0], at[1], sw ? D + .5 : W + .4, sw ? W + .4 : D + .5);
     const f = V(Math.sin(yaw), 0, Math.cos(yaw)), P = pool(at[0] + f.x * .9, at[1] + f.z * .9, 5, 0xff4a1c, .2); P.k = 0;
     const H1 = halo(at[0] + f.x * .55, 1.42, at[1] + f.z * .55, 0xff4a20, 1.5, 0);
-    const o = S.shrines[id] = { id, low: id === 'road' ? .16 : 0, g, light, cup, hearts, pool: P, halo: H1, f, at: V(at[0], 0, at[1]), k: 0, want: 0, seen: 0 };
+    const o = S.shrines[id] = { id, low: id === 'road' ? .3 : 0, g, light, cup, hearts, pool: P, halo: H1, f, at: V(at[0], 0, at[1]), k: 0, want: 0, seen: 0 };
     Z.interactables.push({ id: 'santella-' + id, type: 'story', object: g, point: V(at[0] + f.x * .7, 1.2, at[1] + f.z * .7), radius: 2.6, get prompt() { return o.want ? '[ E ] THE SANTELLA' : '[ E ] LIGHT THE LAMP'; }, run: () => look(o) });
     return o;
   }
@@ -250,7 +250,7 @@ export function createPadania(G) {
     const F = G.scene.fog?.color, bg = G.scene.background; if (F) fogU.uCol.value.copy(bg?.isColor ? bg : F).multiplyScalar(Z.group.visible ? 2.1 : 1.35);
     { G.camera.getWorldPosition(cam); const d = Math.hypot(cam.x, cam.z + 35), k = Math.max(0, Math.min(1, (d - 30) / 16)); S.shape.material.opacity = k * .8; S.shape.visible = k > .01; if (F) S.shape.material.color.copy(bg?.isColor ? bg : F).multiplyScalar(.5); }
     { const on = Z.interactables.some(i => i.id === 'clipping') ? 1 : 0; post.k += (on - post.k) * Math.min(1, dt * 1.5); const b = post.k * (.85 + Math.sin(t * 1.4) * .15); post.halo.material.opacity = b * .3; post.pool.k = b; post.light.intensity = b * 1.7; }
-    for (const o of Object.values(S.shrines)) { const to = Math.max(o.want, o.low * (.55 + .45 * Math.sin(t * 2.3) * Math.sin(t * .9)));   /* the road's lamp is guttering when he comes: a red point on the axis */ o.k += (to - o.k) * Math.min(1, dt * 1.6); const fl = o.k * (.86 + Math.sin(t * 7.3 + o.at.x) * .07 + Math.sin(t * 17.1) * .05); o.light.intensity = Math.max(.001, fl * 3.6); o.cup.emissiveIntensity = fl * 2.4; o.halo.material.opacity = fl * .34; o.pool.k = fl; }
+    for (const o of Object.values(S.shrines)) { const to = Math.max(o.want, o.low * (.55 + .45 * Math.sin(t * 2.3) * Math.sin(t * .9)));   /* the road's lamp is guttering when he comes: a red point on the verge */ o.k += (to - o.k) * Math.min(1, dt * 1.6); const fl = o.k * (.86 + Math.sin(t * 7.3 + o.at.x) * .07 + Math.sin(t * 17.1) * .05); o.light.intensity = Math.max(.001, fl * 3.6); o.cup.emissiveIntensity = fl * 2.4; o.halo.material.opacity = fl * .34; o.pool.k = fl; }
     if (!Z.group.visible) { for (const c of fogU.uC.value) c.setRGB(0, 0, 0); return; }
     // the nine pools of light nearest the eye
     G.camera.getWorldPosition(cam); order.length = 0; for (const l of lamps) { l.d = (l.x - cam.x) ** 2 + (l.z - cam.z) ** 2; order.push(l); } order.sort((p, q) => p.d - q.d);
