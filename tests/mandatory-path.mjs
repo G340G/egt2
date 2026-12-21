@@ -11,7 +11,7 @@
 // What it does: serves the repository on a local static server, opens the game
 // in Chromium (Playwright) with ?test, and walks the one road to the record:
 // the clues and the talks that open them, the three candles, the eighth clue,
-// the dark room (the archive), the church coming down, the tea with Il Primo,
+// the dark room (the archive), the church coming down, the night Il Primo goes out for a smoke,
 // the hooks, then the house's own four: the knife and the tape, the ditch, the
 // hospital drive, the earplugs, and finally the platter.
 //
@@ -236,10 +236,9 @@ async function run() {
   section('THE CHURCH COMES DOWN');
   await until('the church comes down (watched from the road)', flag('church-collapsed'), { max: 400, chunk: 1000 });
 
-  section('THE TEA, AND THE HOOKS');
+  section('THE FOREST, AND THE HOOKS');
   await door('road', 'abattoir');
   await until('the forest is counted as done (car cut)', flag('escaped-forest'), { max: 30 });
-  await task('tea with Il Primo', 'abattoir', 'npc_the_first', flag('first-tea'), { max: 300 });
   await task('the hanging bodies', 'abattoir', 'abattoir_ropes', flag('carcasses-decided'));
   await door('abattoir', 'road');
   await door('road', 'home');
@@ -249,7 +248,13 @@ async function run() {
   await until('Dario sets the recorder on the table', rite('R.game || R.gameDone'), { max: 400, chunk: 1000 });
   await until('the knife is laid in front of Tobia', rite('R.game?.phase === "offer" || R.gameDone'), { max: 300, chunk: 1000 });
   await until('he does not take it; the knife goes back', rite('R.gameDone'), { max: 120, chunk: 1000 });
+
+  section('THE NIGHT HE WENT OUT FOR A SMOKE');
+  await atTable();
+  await until('Il Primo goes out for a smoke', flag('primo-gone'), { max: 400, chunk: 1000 });
   await door('home', 'road');
+  await task('his watch on the porch table', 'road', 'primo-watch', flag('porch-watch'));
+  await task('where the wet footprints stop', 'road', 'primo-prints-end', flag('prints-end'));
 
   section('THE DITCH');
   await task('look into the water by the white stake', 'road', 'canal-rope', rite('R.ropeFound'));

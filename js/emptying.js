@@ -12,6 +12,7 @@ import { bloodTexture, paintDrop, fleshMats } from './flesh.js';
 import { ROAD, headBeams } from './drive.js';
 import { pillMesh, amberVial, scatter as scatterPills } from './pills.js';
 import * as TREES from './trees.js';
+import { createPrimoNight } from './primo.js';
 
 export function createEmptying(G) {
   const THREE = G.THREE, cam = G.camera, anchor = G.anchor;
@@ -1068,7 +1069,7 @@ export function createEmptying(G) {
       if (t > 26) {
         TP.shot = null; cam.position.copy(save.p); cam.quaternion.copy(save.q); cam.fov = save.fov; cam.updateProjectionMatrix();
         drops.forEach(d => { if (!d.dead) Z.remove(d.m); }); Z.remove(knife); release(n); quietTable(false); n.wounded = 'hand'; bandageOn(n);
-        G.endStory(); G.resetLook?.(); G.block(false); TP.snap = true; RITE.hemoT = 0;
+        G.endStory(); G.resetLook?.(); G.block(false); TP.snap = true; RITE.hemoT = 0; RITE.hemoEndAt = now();
         BODY.implicated += .25; raise(.1); G.flags?.()?.add('franco-hand');
         X().truths().push(how === 'self' ? 'After the knife game Franco put the knife through his own hand to show the guest what it was for, and held it up to the lamp while it pumped. Il Primo told him to use the bread.' : 'Franco unwrapped the hand Tobia had opened and held it up to the lamp while it pumped into his plate. Il Primo told him to use the bread.');
         G.journal({ id: 'franco-hand', title: 'Franco’s hand', description: (how === 'self' ? 'Franco took the knife and put it through the back of his own hand, into the table, to show me what the game was for. ' : 'Franco unwrapped the hand I had opened and made all of us look. ') + 'It did not drip. It pumped, in time with him, and he held it up to the lamp and turned it like a cut of meat. He squeezed it into his plate. Il Primo, peeling a pear, told him to use the bread. He did. He ate it.', kind: 'witness account', zone: 'home' });
@@ -1232,7 +1233,7 @@ export function createEmptying(G) {
       get prompt() { return RITE.ropeFound ? '[ E ] THE STAKE' : '[ E ] LOOK INTO THE WATER'; },
       run: () => {
         if (RITE.ropeFound) { G.line('(The rope is still tied to the stake. Somebody knew to tie it where it would not be seen from the road.)'); return; }
-        if (!RITE.gameDone) { G.attend?.(at.clone(), { dur: 2.2, fov: 40, tag: 'rope' }); G.line('(A rope tied to the stake on the bank, going down into the water, and something pale tied to it, just above the surface. It is too cold to put your arm in. Not yet.)'); return; }
+        if (!RITE.gameDone || !G.flags?.()?.has('primo-gone')) { G.attend?.(at.clone(), { dur: 2.2, fov: 40, tag: 'rope' }); G.line('(A rope tied to the stake on the bank, going down into the water, and something pale tied to it, just above the surface. It is too cold to put your arm in. Not yet.)'); return; }
         takeRope(at, loop, knot);
       } };
     Z.interactables.push(entry); RITE.ropeEntry = entry;
@@ -2167,6 +2168,28 @@ export function createEmptying(G) {
       Pl.nextDrop -= dt; if (Pl.nextDrop <= 0) { Pl.drops++; Pl.nextDrop = 9 - Math.min(4, Pl.drops * .6); dropOut(Math.min(4.5, 1.1 + Pl.drops * .45)); }
       BI.level = Math.min(1, BI.level + dt * .004);
     }
+    // v64: everyone has orange foam in except Tobia, who has his: Il Primo's pair, from beside his plate
+    if (Pl.phase === 'notice' && !Pl.asked && Pl.t > 2.5 && G.flags?.()?.has('primo-gone') && !soc()?.S?.ui) {
+      Pl.asked = true; const B = X()?.belong?.('earplugs'), where = B?.state === 'carried' ? 'in your pocket' : 'beside your plate, where he put them';
+      soc()?.offerExt?.('HIS EARPLUGS', `(Everyone at the table has orange foam in their ears. Everyone but you. His are ${where}: the orange pair, still the shape of his ears.)`, [
+        ['Leave them out.', () => { X()?.truths?.()?.push('Everyone at the table had their earplugs in. You had his, and left them out.'); }],
+        ['Put them in.', () => watcher(Pl)]
+      ], { timeout: 22, onTimeout: () => {} });
+    }
+    if (Pl.phase === 'watcher') {
+      // the plugs are in. Nothing: not the fridge, not his breath. They get up and come and look at him, close
+      const p = anchor.position, mem = Pl.all.filter(n => n.object.visible), B = G.home().bounds;
+      mem.forEach((n, i) => { const a = i / Math.max(1, mem.length) * Math.PI * 2, r = .85 + (i % 2) * .5;
+        const tx = Math.max(B.minX + .5, Math.min(B.maxX - .5, p.x + Math.cos(a) * r)), tz = Math.max(B.minZ + .5, Math.min(B.maxZ - .5, p.z + Math.sin(a) * r));
+        X().crowdStep(n, tx, tz, .7, dt, mem, { delay: n._plugDelay || 0, stop: .1, face: p }); n.lookAt = tobiaHead(); n.stareUntil = now() + 2; });
+      if (Pl.t > 3 && !Pl.w1) { Pl.w1 = true; G.line('(Through the foam, nothing. Not the fridge. Not the rain on the window. Not your own breath. They are all looking at you now: not at your face. At your ears.)'); }
+      if (Pl.t > 8 && !Pl.w2) { Pl.w2 = true; G.line('(You are the one who watches now. You see their mouths move. You see Franco pick up the knife. You hear it arrive a second late, the way he always said it would.)'); G.peril?.shake?.(.6); }
+      if (Pl.t > 12.5 && !Pl.w3) { Pl.w3 = true; G.block(true); veilTo('#000', 1, 1.2);
+        later(1.4, () => G.end({ id: 'watcher', title: 'The Watcher', copy: 'You put his earplugs in. In the silence they were very gentle with you. They stood round your chair so close you could not see the table, and nobody said anything you could hear, and when it was done Ines put your bowl beside Aurelio’s and set the place again.', small: 'ENDING / THE WATCHER', voice: 'He wore them so the sound could not make a claim on him. It made one on you.',
+          ledger: ['Everyone at the table had their earplugs in.', 'You had his. You put them in.', 'The house did the rest without a sound.'] }));
+        later(4, () => { veilTo('#000', 0, 2.4); G.audio()?.setMuffle?.(false, 1); }); }
+      return;
+    }
     if (Pl.phase === 'notice') {
       if (Pl.t > Pl.next && Pl.shot < Pl.order.length) {
         const n = Pl.order[Pl.shot++], e = earOf(n); Pl.next = Pl.t + 6;
@@ -2202,7 +2225,8 @@ export function createEmptying(G) {
     }
     if (Pl.phase === 'void') {
       const T = RITE.voidTable, p = anchor.position;
-      if (T) { T.position.z = Math.min(T.position.z - dt * .25, p.z - 14); }   // it is always a little further away: walk toward it and it does not come
+      if (T) { T.position.z = Math.min(T.position.z - dt * .25, p.z - 14); }
+      if (RITE.voidSmoker) G.updSmoker?.(RITE.voidSmoker, dt);   // it is always a little further away: walk toward it and it does not come
       if (Pl.t > 5 && !Pl.f1) { Pl.f1 = true; fragment(); }
       if (Pl.t > 13 && !Pl.f2) { Pl.f2 = true; G.audio()?.mechanicalNoise(2.2, 640, .6, .05, 0); }
       if (Pl.t > 26 && !Pl.out) { Pl.out = true; veilTo('#fff', 1, 2.2); later(2.4, wake); }
@@ -2213,12 +2237,20 @@ export function createEmptying(G) {
       if (Pl.t > 3.8 && !Pl.up) { Pl.up = true; G.block(false); RITE.plugs = null; RITE.plugsDone = true; }
     }
   }
+  function watcher(Pl) {
+    if (!Pl || Pl.phase === 'fall') return;
+    Pl.phase = 'watcher'; Pl.t = 0; TP.witness = null; G.flags?.()?.add('earplugs-in'); X()?.truths?.()?.push('You put Il Primo’s earplugs in. The house killed you in the silence.');
+    const B = X()?.belong?.('earplugs'); if (B?.mesh) B.mesh.visible = false;
+    G.audio()?.setMuffle?.(true, .4); dropOut(14); BI.level = 1;
+    let beat = 0; for (const n of Pl.all) { X().keepHome?.(n); X().crowdReset?.(n); n._plugDelay = beat; beat += .3 + Math.random() * .4; n.posed = true; if (!n.seated) n.object.position.y = 0; }
+  }
   function startPlugs() {
     const ps = G.people().map(q => q.npc).filter(n => n.object?.visible), primo = G.first?.();
     const p = anchor.position, d = (n) => n.object.position.distanceTo(p);
     const order = ps.filter(n => n !== primo).sort((a, b) => d(a) - d(b)).slice(0, 3); if (primo && ps.includes(primo)) order.push(primo);
     for (const n of ps) G.setEarplugs?.(n, true);   // silently: it has already happened when he looks
     RITE.plugs = { phase: 'notice', t: 0, all: ps, order, primo, shot: 0, next: 3, drops: 0, nextDrop: 5 };
+    { const R = soc()?._req; if (R) R.trap = null; }   // v64: a promise to meet somebody somewhere is void now: the house has its own plans for him
     raise(.1);
   }
   function standUp(Pl) {
@@ -2263,6 +2295,8 @@ export function createEmptying(G) {
     const chair = (x, zz, ry) => { const c = new THREE.Group(); const s = new THREE.Mesh(new THREE.BoxGeometry(.44, .04, .42), grey); s.position.y = .46; c.add(s); const b = new THREE.Mesh(new THREE.BoxGeometry(.44, .5, .04), grey); b.position.set(0, .72, -.2); c.add(b); for (const [a, bb] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.035, .46, .035), grey); l.position.set(a, .23, bb); c.add(l); } c.position.set(x, 0, zz); c.rotation.y = ry; T.add(c); return c; };
     for (let i = 0; i < 6; i++) { chair(-.85, -3 + i * 1.2, Math.PI / 2); chair(.85, -3 + i * 1.2, -Math.PI / 2); }
     chair(0, -4.1, 0);
+    // v64: far off, at the end of it, a man in shirtsleeves sits with his back to you, smoking. He never comes closer
+    if (G.extraFigure && G.flags?.()?.has('primo-gone')) { chair(0, -5.2, Math.PI); const m = G.extraFigure(T, 0, -5.2, 'The First', 0x0d0d0d, 1); if (m) { G.peril?.seat?.(m, 0, -5.2, Math.PI); PN.shirt(m); try { RITE.voidSmoker = G.smoker?.(m, z.group); } catch (e) { RITE.voidSmoker = null; } } }
     // at the near end, his place: pulled out, a plate, two orange earplugs on it
     const mine = chair(0, 4.4, Math.PI); mine.position.z = 4.75;
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(.13, .1, .015, 24), wht); plate.position.set(0, .79, 3.2); T.add(plate);
@@ -2487,9 +2521,11 @@ export function createEmptying(G) {
   }
   function onEnterZone(name) { if (name === 'home') { buildAurelio(); buildTapes(); if (RITE.hospital?.phase === 'report-due') RITE.hospital.reportAt = now() + 1.5; } TP.snap = true; }
 
+  // v64: the night Il Primo disappears (js/primo.js)
+  const PN = createPrimoNight(G, { TP, RITE, X, soc, later, veilTo, dropOut, now, tobiaHead, headOf, npcKey, anchor, cam, override, release, SPOT, WY, CZ });
   return {
-    update: (dt) => { update(dt); spurtTick(dt); pillTick(dt); autoTick(); carryTick(); fewTick(dt); if (RITE.hemoPending && !RITE.hemoDone && G.zoneName() === 'home' && G.canAct() && soc()?.seated && !RITE.game) hemorrhage(RITE.hemoPending === true ? 'self' : RITE.hemoPending); if (RITE.aurelio && !RITE.aurelio.whole && X()?.has('skull-given')) completeAurelio(); },
-    renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept,
+    update: (dt) => { update(dt); PN.update(dt); spurtTick(dt); pillTick(dt); autoTick(); carryTick(); fewTick(dt); if (RITE.hemoPending && !RITE.hemoDone && G.zoneName() === 'home' && G.canAct() && soc()?.seated && !RITE.game) hemorrhage(RITE.hemoPending === true ? 'self' : RITE.hemoPending); if (RITE.aurelio && !RITE.aurelio.whole && X()?.has('skull-given')) completeAurelio(); },
+    renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept: (it) => intercept(it) || PN.intercept(it), primo: PN,
     get third() { return TP.on; }, get busy() { return !!(RITE.game && RITE.game.phase !== 'offer' && RITE.game.phase !== 'gabri'); }, get mode() { return TP.mode; },
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
     urgent: () => urgent(),
