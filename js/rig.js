@@ -454,6 +454,7 @@ export function updatePerson(P, dt, t, camPos) {
     shX = [mx(shX[0], -0.48, c), mx(shX[1], -0.48, c)]; shZ = [mx(shZ[0], 0.2, c), mx(shZ[1], -0.2, c)]; elX = [mx(elX[0], -1.28, c), mx(elX[1], -1.28, c)];
     neckX += c * 0.4; chestX += c * 0.05;
   }
+  if (P.reachLean) { spineX += P.reachLean; neckX -= P.reachLean * 0.3; }   // v66: the back goes the last hand's breadth the arm is short of
   // walking: distance-driven gait (see gaitPose). Internal walks move the root here;
   // external walks (the game moving the object) report the distance covered in P.extWalk.
   let dist = 0, moving = false;
@@ -469,8 +470,11 @@ export function updatePerson(P, dt, t, camPos) {
   if (wasSit && P.pose === 'stand' && !P.noRise) startRise(P);
   P._lastPose = P.pose;
   const ov = P.rise ? risePose(P, dt) : gaitPose(P, dt, moving, dist, !!(P.extWalk && P.extWalk.pre));
+  // v66: bending to something ends the stride; the gait used to hold the back straight until it had died away, and
+  // then let the whole bend through in one frame
+  if (ov && !ov.rise && P.bend > 0) ov.w *= 1 - Math.min(1, P.bend * 1.6);
   P.walking = !!(ov && !ov.rise && ov.w > 0.3);
-  if (ov && !ov.rise && ov.w > 0.05) { spineX = ov.lean; }
+  if (ov && !ov.rise && ov.w > 0.05) { spineX = P.bend > 0 ? spineX + (ov.lean - spineX) * Math.min(1, ov.w) : ov.lean; }
   // laughter: shoulders shake, head goes back, mouth opens
   const lg = P.laughFrozen ? 0 : P.laugh;
   if (lg > 0) { const sh = Math.sin(t * 22 + P.t0) * 0.5 + 0.5; chestX -= lg * (0.12 + sh * 0.05); neckX -= lg * 0.2; shZ[0] += lg * 0.05 * sh; shZ[1] -= lg * 0.05 * sh; hipsY += lg * sh * 0.008; }

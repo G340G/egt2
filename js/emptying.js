@@ -216,6 +216,7 @@ export function createEmptying(G) {
     Pb.holdArm = TORCH.k > .3 ? 0 : -1; Pb.holdShape = 'hold';
     updatePerson(Pb, dt, now(), cam.getWorldPosition(V()));
     torchArm(Pb, dt);
+    findHands(dt, Pb);
     if (RITE.game?.tobiaArms) RITE.game.tobiaArms(Pb, dt);
     if (RITE.drown?.pose) RITE.drown.pose(Pb, dt);
     if (drv) driveArms(Pb, drv);
@@ -327,6 +328,7 @@ export function createEmptying(G) {
       return;
     }
     if (mode === 'fp') {
+      if (FIND.on && !FIND.on.third) eyeHold();
       Pb.root.visible = false; if (TORCH.mesh) TORCH.mesh.visible = false;   // the eye's own torch is the camera's
       const Hd = RITE.hospital;
       if (Hd?.phase === 'drive') {   // his own body at the wheel: from his eyes, no head; in the held shots, all of him
@@ -1215,7 +1217,7 @@ export function createEmptying(G) {
     { const w = TREES.whiteWillow(77, { h: 17, lean: .2 }); w.position.set(SPOT.x - 18, 0, CZ + TOPH + 1.6); w.rotation.y = -Math.PI / 2; poplars.add(w); Z.solids.push({ minX: SPOT.x - 18.7, maxX: SPOT.x - 17.3, minZ: w.position.z - .7, maxZ: w.position.z + .7 }); }
     // mist lying on the water and drifting east, thicker over the pioppeto
     const mt = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 26; i++) { const x = 20 + Math.random() * 88, y = 40 + Math.random() * 48, r = 14 + Math.random() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-    for (let i = 0; i < 70; i++) { const over = i >= 52, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: 0x8d918c, transparent: true, depthWrite: false, opacity: 0 }));
+    for (let i = 0; i < 70; i++) { const over = i >= 52, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: 0xa08c6c, transparent: true, depthWrite: false, opacity: 0 }));
       const x = over ? -72 + Math.random() * 40 : X0 + 20 + Math.random() * (len - 20); if (!over && Math.abs(x) < ROADX) continue;
       m.position.set(x, over ? 1 + Math.random() * 3 : WY + .25 + Math.random() * .7, over ? -64 - Math.random() * 10 : CZ + (Math.random() - .5) * 2.6);
       const sc = over ? 11 + Math.random() * 7 : 5 + Math.random() * 4; m.scale.set(sc, sc * (over ? .3 : .22), 1); m.renderOrder = 4;
@@ -2508,88 +2510,166 @@ export function createEmptying(G) {
   function onEnterZone(name) { if (name === 'home') { buildAurelio(); buildTapes(); if (RITE.hospital?.phase === 'report-due') RITE.hospital.reportAt = now() + 1.5; } TP.snap = true; }
 
   // ---------------------------------------------------------------------------------------------
-  // v60: the find. Every clue is picked up by hand. He steps to it, goes down to it (bent over a table, on one
-  // knee on the floor), takes it, and comes up holding it in both hands in front of his chest, his head bowed
-  // over it, one warm light under it. The camera is square on him for the hold: the thing in the middle of the
-  // frame, his face above it. Only then is it read. In first person it comes up to the eye instead.
+  // The find (v60, rebuilt in v66). Every clue is picked up by hand, in one unbroken shot. He takes the free
+  // place nearest the thing, leans over it (or goes down on one knee), and his right hand gets to it before it
+  // moves; it comes up in that hand, the left one closes on the other side, and he holds it under his face.
+  // The thing follows one path and both hands follow the thing (two-bone IK), so nothing floats and nothing
+  // passes through a palm. In first person it comes up to the eye instead.
   // ---------------------------------------------------------------------------------------------
-  const FIND = { on: null };
+  const FIND = { on: null, rel: null };
+  const BODY_R = .37;   // a little more than the radius he walks with (.34): where a find leaves him, he can always walk away from
+  const freeAt = (Z, x, z, r = BODY_R) => { const b = Z?.bounds; return !(b && (x < b.minX + .02 || x > b.maxX - .02 || z < b.minZ + .02 || z > b.maxZ - .02)) && !(Z?.solids || []).some(o => x + r > o.minX && x - r < o.maxX && z + r > o.minZ && z - r < o.maxZ); };
+  const freeLine = (Z, a, b) => { const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .08)); for (let i = 1; i <= n; i++) if (!freeAt(Z, a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n, .34)) return false; return true; };
+  // where he stands to pick it up: arm's length from it, on free floor, on his own side of the furniture
+  function standFor(Z, at, base, low) {
+    const want = low ? .56 : .66, a0 = Math.atan2(base.x - at.x, base.z - at.z); let best = null, cost = 99;
+    for (let i = 0; i < 24; i++) for (let d = want; d <= 1.3; d += .06) {
+      const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, q = V(at.x + Math.sin(a) * d, 0, at.z + Math.cos(a) * d); if (!freeAt(Z, q.x, q.z)) continue;
+      const c = (d - want) * 3.2 + Math.hypot(q.x - base.x, q.z - base.z) * .5 + (freeLine(Z, base, q) ? 0 : 1.6); if (c < cost) { cost = c; best = q; } break;
+    }
+    return best;
+  }
   function find(item, done) {
     const obj = item?.object;
     if (!obj?.parent || FIND.on) { done(); return; }
-    const Z = zoneObj(), at = obj.getWorldPosition(V()), base = anchor.position.clone();
-    const dir = at.clone().sub(base).setY(0); if (dir.lengthSq() < 1e-4) { cam.getWorldDirection(dir); dir.setY(0); } dir.normalize();
-    // walk up to it, but not into the furniture it sits on
-    const far = Math.hypot(at.x - base.x, at.z - base.z), want = Math.max(0, far - (at.y < .45 ? .5 : .78)), r = .32;
-    const hit = (x, z) => (Z?.solids || []).some(o => x + r > o.minX && x - r < o.maxX && z + r > o.minZ && z - r < o.maxZ);
-    const seated = !!soc()?.seated;
-    let step = 0; if (!seated) for (let d = .05; d <= want; d += .05) { if (hit(base.x + dir.x * d, base.z + dir.z * d)) break; step = d; }
-    const light = new THREE.PointLight(0xffd2a0, 0, 2.4, 1.6); G.scene.add(light);
-    const sz = new THREE.Box3().setFromObject(obj).getSize(V()), big = Math.max(sz.x, sz.z) > .55;   // a beam is not picked up: he goes down to it and puts his hand on it
-    G.scene.attach(obj);
-    FIND.on = { item, obj, at, dir, base, step, from: obj.position.clone(), q0: obj.quaternion.clone(), light, t: 0, dur: 3.9, done, low: at.y < .45, seated, big, third: TP.on, hand: V(), yaw: Math.atan2(dir.x, dir.z) };
+    // seated, he takes what is within reach; anything further down the table, he gets up for
+    { const q = soc()?.seated, at = obj.getWorldPosition(V()); if (q && (Math.hypot(at.x - q.x, at.z - q.z) > .95 || at.y < .5)) soc().standExt?.(); }
+    const Z = zoneObj(), at = obj.getWorldPosition(V()), here = anchor.position.clone(), low = at.y < .45, seated = !!soc()?.seated, third = TP.on;
+    let base = here.clone(), to = here.clone();
+    if (!seated && third) {
+      to = standFor(Z, at, here, low) || to;
+      const back = here.clone().sub(to).setY(0); if (back.length() > .5) back.setLength(.5); base = to.clone().add(back); if (!freeAt(Z, base.x, base.z, .34) || !freeLine(Z, base, to)) base = to.clone();
+    } else if (!seated) {
+      const d = at.clone().sub(here).setY(0), far = d.length(); if (far > 1e-3) d.normalize();
+      for (let k = .05; k <= far - (low ? .5 : .78); k += .05) { const q = here.clone().addScaledVector(d, k); if (!freeAt(Z, q.x, q.z)) break; to = q; }
+    }
+    const dir = at.clone().sub(to).setY(0); if (dir.lengthSq() < 1e-4) { cam.getWorldDirection(dir); dir.setY(0); } dir.normalize();
+    const light = new THREE.PointLight(0xffc68c, 0, 2.6, 1.6); G.scene.add(light);
+    // off something as high as his chest he takes it with a step back, so it does not come down through the box
+    let away = to.clone(); if (third && !seated && at.y > 1.1) for (let k = .06; k <= .42; k += .06) { const q = to.clone().addScaledVector(dir, -k); if (!freeAt(Z, q.x, q.z)) break; away = q; }
+    const sz = new THREE.Box3(); obj.traverse(o => { if (o.isMesh) sz.expandByObject(o); }); sz.getSize(E);
+    const big = Math.max(E.x, E.z) > .55;   // a beam is not picked up: he goes down to it and puts his hand on it
+    G.scene.attach(obj); FIND.rel = null;
+    const flat = item.kind === 'paper', half = flat ? .15 : item.kind === 'book' ? .12 : .065;
+    const f = FIND.on = { item, obj, at, dir, base, to, away, step: base.distanceTo(to), from: obj.position.clone(), q0: obj.quaternion.clone(), light, t: 0, dur: big ? 3.6 : 4.4, done, low, seated, big, third, flat, half, lean: 0, w: [0, 0], lift: 0, yaw: Math.atan2(dir.x, dir.z) };
+    if (third && !seated) { body().rise = null; body()._lastPose = 'stand'; anchor.position.x = base.x; anchor.position.z = base.z; body().root.rotation.y = f.yaw; }
+    if (third) f.lens = findLens(f);
     G.block?.(true); G.hud?.(false); TP.snap = true;
-    const A = G.audio(); if (A?.ctx) later(1.25, () => { A.mechanicalTone(220, 218, 2.6, 'sine', .012, 0); A.mechanicalTone(329.6, 327, 2.2, 'sine', .007, 0); });
+    const A = G.audio(); if (A?.ctx) { later(1.4, () => A.mechanicalNoise(.22, flat ? 3200 : 900, .8, .035, 0)); later(1.7, () => { A.mechanicalTone(220, 218, 2.6, 'sine', .012, 0); A.mechanicalTone(329.6, 327, 2.2, 'sine', .007, 0); }); }
   }
+  // before the body moves: where he is, how far down he is, where he looks
   function findTick(dt, Pb) {
-    const f = FIND.on; if (!f) return false;
-    f.t += dt; const t = f.t;
-    // the step: the anchor (the eye, the body) goes up to the thing
-    if (!f.seated) { const w = sm(t / .75); anchor.position.x = f.base.x + f.dir.x * f.step * w; anchor.position.z = f.base.z + f.dir.z * f.step * w; }
-    if (f.seated) { Pb.noGesture = true; Pb.bend = 0; Pb.cradle = sm((t - 1.0) / .7) * (1 - sm((t - f.dur + .35) / .35)); }   // at the table: he only takes it up off the cloth
-    else if (f.third) {
-      Pb.root.position.set(anchor.position.x, 0, anchor.position.z);
-      let dy = f.yaw - Pb.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); Pb.root.rotation.y += dy * Math.min(1, dt * 7); Pb.root.rotation.z = 0;
-      Pb.pose = 'stand'; Pb.kneel = f.low; Pb.noGesture = true; Pb.look = null;
-      Pb.bend = sm((t - .55) / .6) * (1 - (f.big ? sm((t - f.dur + .45) / .45) : sm((t - 1.4) / .75)));
-      Pb.cradle = f.big ? 0 : sm((t - 1.45) / .7) * (1 - sm((t - f.dur + .35) / .35));
-      Pb.look = t > 1.2 ? (f.big ? f.at : f.obj.position) : null; Pb.lookW = 1;
-      Pb.extWalk = { on: t < .75 && f.step > .1, dist: t < .75 ? f.step * (sm(t / .75) - sm((t - dt) / .75)) : 0 };
+    const f = FIND.on;
+    if (!f) {   // letting go: the arms and the back come down by themselves, not in one frame
+      const r = FIND.rel; if (!r) return false; r.k = Math.max(0, r.k - dt / .5); const w = sm(r.k);
+      Pb.bend = r.bend * w; Pb.cradle = r.cradle * w; Pb.reachLean = 0; if (!r.k) { FIND.rel = null; Pb.kneel = false; } return false;
     }
-    // the thing: still until his hand reaches it, then up into his hands (or up to the eye)
-    let hold;
+    f.t += dt; const t = f.t, walk = Math.min(1, t / .75), end = f.big ? sm((t - f.dur + .8) / .8) : 0;
+    if (!f.seated) { const w = sm(walk); anchor.position.x = f.base.x + (f.to.x - f.base.x) * w; anchor.position.z = f.base.z + (f.to.z - f.base.z) * w; const b = sm((t - 1.55) / .8); anchor.position.x += (f.away.x - f.to.x) * b; anchor.position.z += (f.away.z - f.to.z) * b; }
+    Pb.noGesture = true;
+    const down = sm((t - .5) / .75) * (f.big ? 1 - end : 1 - sm((t - 1.5) / .95)); f.down = down;
     if (f.third) {
-      Pb.root.updateMatrixWorld(true);
-      const a = Pb.arms[0].wr.getWorldPosition(V()), b = Pb.arms[1].wr.getWorldPosition(V());
-      hold = a.add(b).multiplyScalar(.5).addScaledVector(f.dir, .07).add(V(0, -.02, 0));
-    } else {
-      cam.getWorldPosition(E); cam.getWorldDirection(F);
-      hold = E.clone().addScaledVector(F, .42).add(V(0, -.1, 0));
+      if (!f.seated) {
+        Pb.root.position.set(anchor.position.x, 0, anchor.position.z); Pb.root.rotation.y = f.yaw; Pb.root.rotation.z = 0; Pb.pose = 'stand'; Pb.kneel = f.low;
+        const bk = f.to.distanceTo(f.away) * (sm((t - 1.55) / .8) - sm((t - dt - 1.55) / .8));
+        Pb.extWalk = bk > 1e-5 ? { on: true, dist: -bk } : { on: walk < 1 && f.step > .12, dist: walk < 1 ? f.step * (sm(walk) - sm(Math.max(0, t - dt) / .75)) : 0 };
+      }
+      Pb.bend = f.seated ? 0 : down; Pb.reachLean = f.lean * down;
+      Pb.cradle = f.big ? 0 : sm((t - 1.6) / .8); Pb.look = t > .35 ? f.obj.position : null; Pb.lookW = 1;
     }
-    const lift = f.big ? 0 : f.seated ? sm((t - .9) / .8) : sm((t - 1.2) / .8);
-    f.obj.position.copy(f.from).lerp(hold, lift);
-    // tilted toward his face, and turning a little in the hands while he looks
-    const tilt = new THREE.Quaternion().setFromAxisAngle(V(-f.dir.z, 0, f.dir.x), (f.third ? .75 : 1.05) * lift);
-    const turn = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.max(0, t - 1.6) * .16);
-    f.obj.quaternion.copy(f.q0).premultiply(turn).premultiply(tilt);
-    // one light, low and warm, under the thing: it lights his hands and the underside of his face
-    if (f.big) f.light.position.copy(f.at).lerp(V(anchor.position.x, 0, anchor.position.z), .45).setY(f.at.y + .42);
-    else f.light.position.copy(f.obj.position).addScaledVector(f.dir, f.third ? .34 : -.05).add(V(0, f.third ? -.06 : -.12, 0));
-    f.light.intensity = (f.big ? 3.2 : 2.2) * sm((t - (f.big ? .5 : 1.3)) / .6) * (1 - sm((t - f.dur + .4) / .4));
-    if (t >= f.dur) endFind();
     return true;
+  }
+  // after the body has moved: the hands go to the thing, the thing goes where the hands take it
+  const basis = (x, y, z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  function setHand(A, q, w) { A.sh.updateWorldMatrix(true, true); const p = A.wr.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q); A.wr.quaternion.slerp(p, w); A.wr.updateMatrixWorld(true); }
+  function findHands(dt, Pb) {
+    const f = FIND.on; if (!f) return; const t = f.t, up = V(0, 1, 0);
+    if (!f.third) f.lift = f.big ? 0 : sm((t - .5) / 1.1);
+    else {
+      const yaw = Pb.root.rotation.y, fw = V(Math.sin(yaw), 0, Math.cos(yaw)), X = V(Math.cos(yaw), 0, -Math.sin(yaw));
+      Pb.root.updateMatrixWorld(true);
+      const S = Pb.arms.map(a => a.sh.getWorldPosition(V())), mid = S[0].clone().add(S[1]).multiplyScalar(.5);
+      // up in an arc: off the table first, then toward him
+      const k = f.lift = f.big ? 0 : sm((t - 1.45) / .95), hold = mid.clone().addScaledVector(fw, .35).add(V(0, f.flat ? -.2 : -.25, 0));
+      const q = f.obj.position; q.copy(f.from).lerp(hold, k); q.y += Math.sin(Math.PI * k) * .05;
+      if (k > .95) { const b = Math.sin(t * 1.7) * .004; q.y += b; }
+      f.obj.quaternion.copy(f.q0).slerp(heldQ(f, fw, 0), k);
+      // the grips: over the near edge of it to begin with; then from both sides, behind the sheet or under the thing
+      const n = up.clone().applyQuaternion(f.obj.quaternion);
+      for (const i of [0, 1]) {
+        const A = Pb.arms[i], lat = X.clone().multiplyScalar(A.sd), inw = lat.clone().negate();
+        const w = f.w[i] = i === 0 ? sm((t - .7) / .65) * (f.big ? 1 - sm((t - f.dur + .8) / .7) : 1) : f.big ? 0 : sm((t - 1.75) / .65);
+        if (w <= 0) continue;
+        // taking: palm down, fingers forward and a little down onto it
+        const f0 = fw.clone().addScaledVector(up, f.big ? -.12 : -.42).normalize(), y0 = f0.clone().negate(), x0 = V().crossVectors(y0, up).normalize(), z0 = V().crossVectors(x0, y0);
+        const p0 = f.big ? f.at.clone().addScaledVector(fw, -.1).setY(f.at.y + .2) : q.clone().addScaledVector(lat, f.flat ? .05 : .01).addScaledVector(f0, -.15).add(V(0, .015, 0));
+        let p = p0, r = basis(x0, y0, z0);
+        if (!f.big) {
+          let f1, z1, p1;
+          if (f.flat) { f1 = inw.clone().multiplyScalar(.8).addScaledVector(fw, .3).addScaledVector(up, .35).normalize(); z1 = n.clone().negate(); z1.addScaledVector(f1, -z1.dot(f1)).normalize(); p1 = q.clone().addScaledVector(lat, f.half - .045).addScaledVector(f1, -.115).addScaledVector(z1, .017); }
+          else { f1 = inw.clone().multiplyScalar(.62).addScaledVector(fw, .75).normalize(); z1 = up.clone().negate(); z1.addScaledVector(f1, -z1.dot(f1)).normalize(); p1 = q.clone().addScaledVector(lat, f.half * .55).addScaledVector(f1, -.085).add(V(0, -.024, 0)); }
+          const y1 = f1.clone().negate(), x1 = V().crossVectors(y1, z1), g = i === 0 ? sm((k - .25) / .6) : 1;
+          p = p0.lerp(p1, g); r.slerp(basis(x1, y1, z1), g);
+        }
+        // he leans exactly as far as his arm is short
+        if (i === 0 && t < 1.5) { const short = S[0].distanceTo(p) - .54; f.lean = THREE.MathUtils.clamp(f.lean + short * dt * 7, f.seated ? 0 : -.3, f.seated ? .75 : .6); f.short = short; }
+        reachArm(Pb, i, p, lat.clone().multiplyScalar(.7).add(V(0, -.8, 0)).addScaledVector(fw, -.35), w); setHand(A, r, w);
+        poseHand(A.H, f.big ? 'open' : f.flat ? 'relaxed' : 'open', 1, dt, A.sd);
+      }
+    }
+    // one light, low and warm, under the thing: his hands and the underside of his face
+    const D = f.dir;
+    if (f.big) f.light.position.copy(f.at).lerp(V(anchor.position.x, 0, anchor.position.z), .45).setY(f.at.y + .42);
+    else f.light.position.copy(f.obj.position).addScaledVector(D, f.third ? .26 : -.05).add(V(0, f.third ? .3 - .4 * f.lift : -.12, 0));
+    f.light.intensity = (f.big ? 3 : f.third ? .8 + .35 * f.lift : .8 - .55 * f.lift) * sm((t - .2) / .8);
+    if (t >= f.dur) endFind();
+  }
+  // first person: up to the eye, set against the lens as it is drawn (its sway and step included), so it holds still
+  function eyeHold() {
+    const f = FIND.on; cam.updateMatrixWorld(true); cam.getWorldPosition(E); cam.getWorldDirection(F);
+    const up = V(0, 1, 0).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion())), hold = E.clone().addScaledVector(F, .44).addScaledVector(up, -.05 + Math.sin(f.t * 1.7) * .003);
+    f.obj.position.copy(f.from).lerp(hold, f.lift); f.obj.quaternion.copy(f.q0).slerp(heldQ(f, V(F.x, 0, F.z).normalize(), 1), f.lift);
+    if (!f.big) f.light.position.copy(f.obj.position).addScaledVector(F, -.12).addScaledVector(up, -.2);
+  }
+  // how it lies in his hands: its face turned up to his, its top away from him
+  function heldQ(f, fw, eye) {
+    const a = eye ? 1.25 : f.flat ? .85 : .5, n = V(0, Math.cos(a), 0).addScaledVector(fw, -Math.sin(a)), z = V().crossVectors(V().crossVectors(V(0, 1, 0), fw), n);
+    if (z.dot(fw) > 0) z.negate(); return basis(V().crossVectors(n, z), n, z);
   }
   function endFind() {
     const f = FIND.on; if (!f) return; FIND.on = null;
     G.scene.remove(f.light); f.light.dispose?.();
-    const Pb = body(); Pb.bend = 0; Pb.cradle = 0; Pb.kneel = false; Pb.noGesture = false; Pb.look = null; Pb.lookW = 0; Pb.extWalk = { on: false, dist: 0 };
+    const Pb = body(); FIND.rel = f.third ? { k: 1, bend: Pb.bend || 0, cradle: Pb.cradle || 0 } : null; Pb.noGesture = false; Pb.look = null; Pb.lookW = 0; Pb.reachLean = 0; Pb.extWalk = { on: false, dist: 0 };
+    if (f.third && !f.seated) { cam.rotation.set(-.12, Math.atan2(-f.dir.x, -f.dir.z), 0, 'YXZ'); G.resetLook?.(); }   // the view comes back over his own shoulder
     G.block?.(false); G.hud?.(true); TP.snap = true;
     f.done();
   }
+  // The lens is square to him across the thing. If something stands there (the post under the mailbox, a wall) it
+  // goes round him in even steps until both the thing and his face can be seen, from the start and to the end.
+  function findLens(f) {
+    const Z = zoneObj(), me = body().root, R0 = f.seated ? me.position.clone() : f.away, ray = new THREE.Raycaster(); ray.camera = cam;
+    const opaque = (h) => { if (!h.object.isMesh || h.object.material?.transparent && h.object.material.opacity < .5 || h.object.material?.depthWrite === false) return false; for (let q = h.object; q; q = q.parent) if (!q.visible || q === me || q === f.obj) return false; return true; };
+    const open = (a, b) => { const d = b.clone().sub(a), L = d.length(); ray.set(a, d.normalize()); ray.far = L; return !ray.intersectObject(Z.group, true).some(opaque); };
+    let best = null, cost = 99;
+    for (const dist of [1, .72]) for (const off of [0, .45, -.45, .9, -.9, 1.35, -1.35]) {
+      const c = Math.abs(off) + (1 - dist) * 1.2; if (c >= cost) continue;
+      const L = { off, dist }, A = findFrame(f, L, R0, 0), B = findFrame(f, L, R0, 1), face = V(R0.x, f.seated ? 1.22 : 1.62, R0.z), hands = V(R0.x, f.seated ? .98 : 1.18, R0.z).addScaledVector(f.dir, .36);
+      let bad = 0; if (!open(f.at.clone().add(V(0, .05, 0)), A.pos)) bad += 2; if (!open(face, A.pos)) bad++; if (!f.big) { if (!open(face, B.pos)) bad += 2; if (!open(hands, B.pos)) bad++; }
+      if (c + bad * 2 < cost) { cost = c + bad * 2; best = L; }
+    }
+    return best;
+  }
+  // k: 0 across the thing, him coming down into the frame toward it; 1 on what he holds, and his face over it
+  function findFrame(f, L, R0, k) {
+    const a = f.yaw + L.off, w = V(Math.sin(a), 0, Math.cos(a)), O = f.at, S = f.seated;
+    const A = O.clone().addScaledVector(w, (f.low ? 1.55 : 1.2) * L.dist).setY(f.low ? .8 : O.y + .64), la = O.clone().lerp(V(R0.x, 0, R0.z), .4).setY(f.low ? .62 : S ? .98 : O.y + .3);
+    const C = V(R0.x, 0, R0.z).addScaledVector(f.dir, .2), B = C.clone().addScaledVector(w, 1.42 * L.dist).setY(S ? 1.16 : 1.42), lb = C.clone().setY(S ? 1.1 : 1.36);
+    return { pos: A.lerp(B, k), look: la.lerp(lb, k) };
+  }
   function findCam() {
-    const f = FIND.on, R0 = body().root.position, H = V(R0.x, f.seated ? 1.2 : 1.62, R0.z);
-    if (f.big || f.t < (f.seated ? .9 : 1.45)) {   // across the thing, square to him: he comes down into the frame toward it
-      const O = f.at.clone(), pos = clear(V(O.x, Math.max(1.2, O.y + .6), O.z), O.clone().addScaledVector(f.dir, f.low ? 1.7 : 1.35).setY(f.low ? .95 : O.y + .78));
-      return { pos, look: O.clone().lerp(H, f.low ? .5 : .38).setY(f.low ? .78 : O.y + .28), fov: (f.low ? 46 : 40) - (f.big ? 8 * sm(f.t / f.dur) : 0), rate: 4, key: 'find-a' };
-    }
-    // the hold: straight on, a little below his hands, his face at the top of the frame
-    const k = sm((f.t - 1.45) / (f.dur - 1.45)), C = V(R0.x, 0, R0.z), fwd = V(Math.sin(body().root.rotation.y), 0, Math.cos(body().root.rotation.y));
-    if (f.seated) {   // across the table, long lens, just over the cloth: his hands and his face, one above the other
-      const pos = clear(V(C.x, 1.2, C.z), C.clone().addScaledVector(fwd, 1.8 - .2 * k).setY(1.2));
-      return { pos, look: C.clone().addScaledVector(fwd, .2).setY(1.02), fov: 27 - 4 * k, rate: 2.2, key: 'find-b' };
-    }
-    const pos = clear(V(C.x, 1.18, C.z), C.clone().addScaledVector(fwd, 1.55 - .3 * k).setY(1.18));
-    return { pos, look: C.clone().addScaledVector(fwd, .12).setY(1.36), fov: 33 - 4 * k, rate: 2.2, key: 'find-b' };
+    const f = FIND.on, R0 = f.seated ? body().root.position : f.away, L = f.lens || { off: 0, dist: 1 };
+    const k = f.big ? 0 : sm((f.t - 1.35) / 1.25), D = findFrame(f, L, R0, k), push = f.t / f.dur;
+    return { pos: D.pos, look: D.look, fov: (f.low ? 48 : 44) + (36 - 44) * k - (f.big ? 7 : 3) * push + (1 - L.dist) * 34, rate: 9, key: 'find' };
   }
 
   // v64: the night Il Primo disappears (js/primo.js)
@@ -2603,6 +2683,6 @@ export function createEmptying(G) {
     _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
     _start: startGame, _canal: (live = true) => startCanal(live), _ditch: () => RITE.ditch, _ditchStart: () => { RITE.ditch = RITE.ditch || { phase: 'wait', t: 0 }; ditchStart(); }, _drown: (how = 'accuse') => { const D = RITE.ditch || (RITE.ditch = {}); D.who = ditchPair(); D.phase = 'drown'; drownStart(D, how); return D.who; }, _drownKey: (c) => drownKey(c), _dbgShot: (o) => { TP.dbgShot = o ? { pos: V(...o.pos), look: V(...o.look), fov: o.fov } : null; }, _drownR: () => RITE.drown, _cold: (w) => ditchCold(w || ditchPair()), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _hospR: () => RITE.hospital, _tp: () => TP, _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
-    _now: () => now(), _find: () => FIND.on && { t: FIND.on.t, obj: FIND.on.obj.position.toArray(), body: body().root.position.toArray(), cam: TP.pos.toArray(), look: TP.look.toArray(), seated: !!soc()?.seated }, _hemo: (how = 'self') => { RITE.hemoDone = false; hemorrhage(how); }, _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
+    _now: () => now(), _find: () => FIND.on && { t: FIND.on.t, obj: FIND.on.obj.position.toArray(), lens: FIND.on.lens, short: FIND.on.short, lean: FIND.on.lean, step: FIND.on.step, body: body().root.position.toArray(), cam: TP.pos.toArray(), look: TP.look.toArray(), seated: !!soc()?.seated }, _hemo: (how = 'self') => { RITE.hemoDone = false; hemorrhage(how); }, _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
   };
 }

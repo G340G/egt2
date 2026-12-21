@@ -42,6 +42,16 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 66 — earth colours, and hands that take things
+
+**Fixed: stuck after a clue.** Stepping up to a clue used a slightly narrower body than walking does, so Tobia could be left a centimetre inside the table (the burned photograph was the usual place) with every direction refused. He now always takes a free place beside the thing. As a general safety, if anything ever leaves him inside furniture he is walked back out.
+
+**The find, rebuilt.** One unbroken shot instead of cuts. He leans exactly as far as his arm is short, his right hand reaches the thing before it moves, it comes up in that hand and the left one closes on the other side. The hands follow the thing (two-bone IK): sheets are held by the edges, small things and books lie on the palms. If something stands in front of the lens, it goes round him to a clear angle. From the table he only takes what is within reach; for the rest he gets up.
+
+**The plain is made of earth.** Outside, the blue-grey is gone: umber nights, tobacco fog, ochre grass, clay walls, rust leaves, brown water, amber lamps. The rooms keep their lead shadows, so a door is a change of colour. The Widow's house is half-way between.
+
+**Test.** After every clue, `tests/mandatory-path.mjs` now makes Tobia walk away from it with the real keys.
+
 ## Version 65 — la Bassa: fog, santelle, the axis
 
 **The merge.** This version joins the rewrite (Version 60, below) with Versions 59–64. Where the two told the same event twice, one was kept: Il Primo's exit is Version 64's (*he went out for a smoke*), and the table's question, *where is he?*, follows it. The empty chair after a blackout, his voice on an answering machine and the tea among the hooks are gone. The earplugs are back, but the fall is black and ends on the cellar floor: there is no white room.

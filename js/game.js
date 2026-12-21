@@ -332,10 +332,10 @@ const FleshShader = {
 // v65: one grade, and nothing that pretends to be a broken tape. Winter in the low plain: lead in the shadows, the
 // colour drained out of the middle, the lamps left warm; a little film grain, a little less light at the corners.
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, strength: { value: .9 }, grade: { value: 0.6 }, smear: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, strength: { value: .9 }, grade: { value: 0.6 }, smear: { value: 0 }, earth: { value: 0 } },
   vertexShader: GlitchShader.vertexShader,
   fragmentShader: `
-    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float time; uniform float strength; uniform float grade; uniform float smear;
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float time; uniform float strength; uniform float grade; uniform float smear; uniform float earth;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123); }
     void main(){
       vec3 col = texture2D(tDiffuse, vUv).rgb; 
@@ -345,9 +345,10 @@ const GradeShader = {
       col = mix(col, sh * (col.r > col.b ? vec3(1.0, 0.80, 0.54) : vec3(0.93, 0.97, 1.0)), smoothstep(0.7, 3.2, m) * 0.6);
       float l = dot(col, vec3(0.299, 0.587, 0.114)), r = length(vUv - 0.5);
       float warm = smoothstep(0.02, 0.22, col.r - col.b);
-      vec3 lead = mix(vec3(l), col, 0.55) * vec3(0.95, 1.0, 1.02);
+      // indoors the shadows are lead; outside (earth) they are umber: the plain is mud, straw, rust and tobacco
+      vec3 lead = mix(vec3(l), col, mix(0.55, 0.64, earth)) * mix(vec3(0.95, 1.0, 1.02), vec3(1.05, 1.0, 0.86), earth);
       col = mix(col, lead, grade * (1.0 - warm * 0.75));
-      col += vec3(0.004, 0.008, 0.010) * (1.0 - smoothstep(0.0, 0.25, l)) * grade;
+      col += mix(vec3(0.004, 0.008, 0.010), vec3(0.012, 0.009, 0.004), earth) * (1.0 - smoothstep(0.0, 0.25, l)) * grade;
       col *= mix(1.0, smoothstep(1.0, 0.25, r), grade * 0.38);
       col += (hash(vUv * vec2(900.0, 650.0) + fract(time) * 13.0) - 0.5) * 0.035 * strength * (0.35 + 0.65 * smoothstep(0.0, 0.3, l) * (1.0 - smoothstep(0.6, 1.0, l)));
       gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
@@ -641,7 +642,7 @@ function mat(color, rough = .92, options = {}) {
   return m;
 }
 const M = {
-  grass: mat(0x6b7a44, 1, { map: TEX.grass }), ground: mat(0x777b73, 1, { map: TEX.concrete }), asphalt: mat(0x343a38, 1, { map: TEX.road }), wall: mat(0x8a877b, 1, { map: TEX.plaster, normalMap: TEX.plasterN, normalScale: .7 }),
+  grass: mat(0x80693c, 1, { map: TEX.grass }), ground: mat(0x85745f, 1, { map: TEX.concrete }), asphalt: mat(0x3d352c, 1, { map: TEX.road }), wall: mat(0x8a877b, 1, { map: TEX.plaster, normalMap: TEX.plasterN, normalScale: .7 }),
   darkWall: mat(0x66665f, 1, { map: TEX.plaster, normalMap: TEX.plasterN, normalScale: .8 }), wood: mat(0x806650, .9, { map: TEX.wood }), darkWood: mat(0x5a4636, .82, { map: TEX.darkwood, normalMap: TEX.darkwoodN, normalScale: .6 }),
   rust: mat(0x9a7a68, .9, { map: TEX.rust, normalMap: TEX.rustN, metalness: .25 }), brick: mat(0xa08878, 1, { map: TEX.brick, normalMap: TEX.brickN }), black: mat(0x101210, 1), metal: mat(0x4a4e4c, .62, { metalness: .5, map: TEX.metal }),
   floor: mat(0x8c7660, .86, { map: TEX.planks, normalMap: TEX.planksN, normalScale: .8 }), stone: mat(0xb2ada0, .96, { map: TEX.stone, normalMap: TEX.stoneN }),
@@ -1563,11 +1564,11 @@ function addMachineComplex(group) {
 }
 
 function buildRoad() {
-  const z = newZone('road', 0xb6b9b5, .021, { minX: -68, maxX: 68, minZ: -65, maxZ: 65 }, [0, 0, 29]);
+  const z = newZone('road', 0xb09a7b, .021, { minX: -68, maxX: 68, minZ: -65, maxZ: 65 }, [0, 0, 29]);
   // Road, drainage ditches, canal and the flat Po Valley horizon.
   addPlane(z.group, 0, .005, 0, 12, 130, M.asphalt);
   for (let x of [-6.6, 6.6]) addBox(z.group, x, .08, 0, .17, .15, 130, M.darkWood, { castShadow: false });
-  const canalMat = new THREE.MeshStandardMaterial({ color: 0x414c4b, roughness: .18, metalness: .38, transparent: true, opacity: .86 });
+  const canalMat = new THREE.MeshStandardMaterial({ color: 0x4a3f30, roughness: .18, metalness: .38, transparent: true, opacity: .86 });
   addPlane(z.group, -31, -.01, -27, 13, 95, canalMat);
   for (let i = 0; i < 13; i++) { const reed = addBox(z.group, -38 + Math.random() * 14, .62 + Math.random() * .35, -67 + Math.random() * 78, .035, 1.3, .035, M.wood); reed.rotation.z = (Math.random() - .5) * .2; }
   // Bridge over the canal.
@@ -1591,10 +1592,10 @@ function buildRoad() {
   addCropRows(z.group,48,-7,4,25,.98,'maize',31);
   addCropRows(z.group,-51,24,4,22,.94,'maize',42);
   addCropRows(z.group,-48,-42,3,18,.78,'wheat',57);
-  const paddy=new THREE.Mesh(new THREE.PlaneGeometry(20,.01),new THREE.MeshStandardMaterial({color:0x4d5d57,roughness:.16,metalness:.23,transparent:true,opacity:.78}));paddy.rotation.x=-Math.PI/2;paddy.position.set(45,.025,-42);z.group.add(paddy);
+  const paddy=new THREE.Mesh(new THREE.PlaneGeometry(20,.01),new THREE.MeshStandardMaterial({color:0x574b38,roughness:.16,metalness:.23,transparent:true,opacity:.78}));paddy.rotation.x=-Math.PI/2;paddy.position.set(45,.025,-42);z.group.add(paddy);
   for(let x=35;x<=55;x+=2){addBox(z.group,x,.08,-52,.12,.16,20,M.wood,{castShadow:false});}
   for(let i=0;i<110;i++){
-    const leaf=new THREE.Mesh(new THREE.PlaneGeometry(.16+Math.random()*.2,.055+Math.random()*.08),new THREE.MeshStandardMaterial({color:[0x54503a,0x5f563e,0x343a2c][i%3],side:THREE.DoubleSide,roughness:1}));
+    const leaf=new THREE.Mesh(new THREE.PlaneGeometry(.16+Math.random()*.2,.055+Math.random()*.08),new THREE.MeshStandardMaterial({color:[0x6a4a2a,0x7a5a34,0x43351f][i%3],side:THREE.DoubleSide,roughness:1}));
     leaf.position.set((Math.random()-.5)*110,.04+Math.random()*.05,(Math.random()-.5)*110);leaf.rotation.set(-Math.PI/2,Math.random()*Math.PI,Math.random()*Math.PI);z.group.add(leaf);leafSpecks.push(leaf);
   }
   for (let i = 0; i < 26; i++) {
@@ -1602,10 +1603,10 @@ function buildRoad() {
     if (i % 4 === 0) addBox(z.group, x, .76, -41, .11, .1, 1.0, M.darkWood, { rotation: [0, Math.PI / 2, 0] });
   }
   // Weathered timber houses retain different silhouettes; the church is a separate Romanesque stone mass.
-  (storyRef.houses||(storyRef.houses=[])).push(addHouseExterior(z.group,0,-15,15,13,5.4,2,0x87867b,true));
+  (storyRef.houses||(storyRef.houses=[])).push(addHouseExterior(z.group,0,-15,15,13,5.4,2,0x9a7a58,true));
   storyRef.churchExt = addRomanesqueChurchExterior(z.group,37,-25,12,15,6.8);
-  (storyRef.houses||(storyRef.houses=[])).push(addHouseExterior(z.group,-36,-14,12,10,4.8,4,0x77766c,true));
-  (storyRef.houses||(storyRef.houses=[])).push(addHouseExterior(z.group,27,22,10,9,4.2,5,0x555a55,true));
+  (storyRef.houses||(storyRef.houses=[])).push(addHouseExterior(z.group,-36,-14,12,10,4.8,4,0x865f45,true));
+  (storyRef.houses||(storyRef.houses=[])).push(addHouseExterior(z.group,27,22,10,9,4.2,5,0x5f4b39,true));
   addRoadSurfaceDetails(z.group); addWoodPavement(z.group,27,10.2,18.2,3.3); addMachineComplex(z.group);
   // The farmhouse's false golden window.
   addLight(z.group,0xffb35d,2.1,18,0,2.0,-7,{decay:1.5});
@@ -1654,7 +1655,7 @@ function buildRoad() {
   // Rusted sign and road debris.
   addBox(z.group, 8.8, 1.3, 25, .1, 2.6, .1, M.rust); addBox(z.group, 9.5, 2.1, 25, 2.2, .65, .12, M.darkWood);
   const signText = new THREE.Mesh(new THREE.PlaneGeometry(1.8, .42), new THREE.MeshBasicMaterial({ map: makeLabelTexture('PO / KM 14', 512, 128), transparent: true })); signText.position.set(9.5, 2.1, 24.91); z.group.add(signText);
-  z.mist = addFog(z.group, 95, 125, 0xe1e3df, 49);
+  z.mist = addFog(z.group, 95, 125, 0xd9c4a2, 49);
   z.fog = new THREE.FogExp2(z.fogColor, z.density);
   solid(z, 0, -15, 15.5, 13.5); solid(z, 37, -25, 12.5, 15.5); solid(z, -36, -14, 12.5, 10.5); solid(z, 24, 5, 16.5, 12.5);
   // Keep a clear approach to the abattoir threshold; the doorway itself is not blocked.
@@ -3193,8 +3194,8 @@ const occludeMat=new THREE.MeshBasicMaterial({color:0x080907,transparent:true,op
 const occludeLeft=new THREE.Mesh(new THREE.PlaneGeometry(.34,2.3),occludeMat);occludeLeft.position.set(-.92,.02,-.64);directorOccluder.add(occludeLeft);
 const occludeRight=new THREE.Mesh(new THREE.PlaneGeometry(.24,2.1),occludeMat.clone());occludeRight.material.opacity=0;occludeRight.position.set(.94,.02,-.72);directorOccluder.add(occludeRight);
 const cameraDirector={timer:0,cooldown:0,active:false,side:1,phase:0,roll:0};
-const ambientNightColor=new THREE.Color(0x202b3d), ambientDayColor=new THREE.Color(0xb8c0b3);
-const moonNightColor=new THREE.Color(0x53648c), moonDayColor=new THREE.Color(0xffd7aa);
+const ambientNightColor=new THREE.Color(0x3a2c1e), ambientDayColor=new THREE.Color(0xc4ab86);
+const moonNightColor=new THREE.Color(0x8c7452), moonDayColor=new THREE.Color(0xffd7aa);
 const DARK={k:0,target:0};
 function updateDark(dt){DARK.k+=(DARK.target-DARK.k)*Math.min(1,dt*(DARK.target>DARK.k?.9:.35));const z=zones.darkroom;if(!z)return;(z.grey||[]).forEach(l=>{l.intensity=40*(1-DARK.k);l.visible=DARK.k<.995;});z.moon.intensity*=1-DARK.k;}
 // v50 — hiding in the wardrobe. E gets in (the doors are open), E pulls them shut from inside, E again pushes
@@ -3213,13 +3214,13 @@ function updateDayNight(dt,t) {
   const night=1-sun;dayNightBlend=night;
   const isOutside=currentZone==='road'||currentZone==='ruin';
   for(const z of Object.values(zones)){
-    z.ambient.intensity=z.name==='road'||z.name==='ruin' ? .24+sun*.46 : z.name==='abattoir' ? .14+sun*.05 : z.name==='darkroom' ? 2.4*(1-DARK.k)+.01 : z.name==='pastorale' ? 1.1 : z.name==='provinciale' ? .62 : z.name==='home'||z.name==='church' ? .3+sun*.14 : .2+sun*.16;
-    if(z.name==='provinciale')z.ambient.color.setHex(0x8494a6);else if(isOutside)z.ambient.color.lerpColors(ambientNightColor,ambientDayColor,sun);else z.ambient.color.setHex(0x77736a);
-    z.moon.intensity=z.name==='road'||z.name==='ruin' ? .14+night*.48 : z.name==='provinciale' ? .3 : .22;
+    z.ambient.intensity=z.name==='road' ? .4+sun*.36 : z.name==='ruin' ? .24+sun*.46 : z.name==='abattoir' ? .14+sun*.05 : z.name==='darkroom' ? 2.4*(1-DARK.k)+.01 : z.name==='pastorale' ? 1.1 : z.name==='provinciale' ? .62 : z.name==='home'||z.name==='church' ? .3+sun*.14 : .2+sun*.16;
+    if(z.name==='provinciale')z.ambient.color.setHex(0x978468);else if(isOutside)z.ambient.color.lerpColors(ambientNightColor,ambientDayColor,sun);else z.ambient.color.setHex(0x77736a);
+    z.moon.intensity=z.name==='road' ? .2+night*.66 : z.name==='ruin' ? .14+night*.48 : z.name==='provinciale' ? .3 : .22;
     if(isOutside)z.moon.color.lerpColors(moonNightColor,moonDayColor,sun);else z.moon.color.setHex(0xc0b49c);
   }
   if(isOutside){
-    const dawn=new THREE.Color(0x777f80),day=new THREE.Color(0xb9beb5),nightCol=new THREE.Color(0x171e2c);
+    const dawn=new THREE.Color(0x86664a),day=new THREE.Color(0xb59d7c),nightCol=new THREE.Color(0x221c13);
     const sky=new THREE.Color().lerpColors(nightCol,day,sun);
     if(sun<.24)sky.lerp(dawn,Math.sin((.24-sun)/.24*Math.PI)*.24);
     scene.background.copy(sky);if(scene.fog?.color)scene.fog.color.copy(sky);
@@ -3328,6 +3329,10 @@ function footstepSurfaceForZone(name) {
 let bobPhase = 0, bobAmount = 0, sprintBlend = 0, strafeRoll = 0;
 // v53: ground that is not flat (the canal behind the farmhouse): its height under the eye and the water depth
 const GROUND = { at: null, ys: 0, depth: 0 };
+function nearestFree(x, z, collides, b) {
+  for (let d = .01; d < 3; d += d < .1 ? .01 : .06) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, qx = x + Math.sin(a) * d, qz = z + Math.cos(a) * d; if (qx >= b.minX && qx <= b.maxX && qz >= b.minZ && qz <= b.maxZ && !collides(qx, qz)) return { x: qx, z: qz }; }
+  return null;
+}
 function updatePlayer(dt) {
   if (!playerInputEnabled()) { velocity.multiplyScalar(Math.max(0, 1 - dt * 8)); bobAmount *= Math.max(0, 1 - dt * 6); return; }
   applyLook(dt);
@@ -3350,6 +3355,11 @@ function updatePlayer(dt) {
   const p = currentPosition(), previousX = p.x, previousZ = p.z; const nx = p.x + velocity.x * dt; const nz = p.z + velocity.z * dt;
   const b = zone.bounds; const r = .34;
   const collides = (x, z) => zone.solids.some(o => x + r > o.minX && x - r < o.maxX && z + r > o.minZ && z - r < o.maxZ);
+  // v66: whatever left him inside a piece of furniture or past the edge, he is walked back out to the nearest free
+  // floor. Without this every direction is refused and he can never move again.
+  if (collides(p.x, p.z) || p.x < b.minX || p.x > b.maxX || p.z < b.minZ || p.z > b.maxZ) {
+    const q = nearestFree(p.x, p.z, collides, b); if (q) { const d = Math.hypot(q.x - p.x, q.z - p.z), k = Math.min(1, dt * 2.4 / Math.max(d, 1e-4)); p.x += (q.x - p.x) * k; p.z += (q.z - p.z) * k; return; }
+  }
   if (nx >= b.minX && nx <= b.maxX && !collides(nx, p.z)) p.x = nx; else velocity.x = 0;
   if (nz >= b.minZ && nz <= b.maxZ && !collides(p.x, nz)) p.z = nz; else velocity.z = 0;
   const moved = Math.hypot(p.x-previousX,p.z-previousZ);
@@ -4176,7 +4186,7 @@ function buildCar(color=0x46525a) {
 }
 // The forest beyond the canal, with the car, the chaser and the lamp that marks the starting point.
 function buildForest() {
-  const fz = newZone('forest', 0x0a0d0c, .05, { minX: -30, maxX: 30, minZ: -70, maxZ: 12 }, [0, 0, 0]);
+  const fz = newZone('forest', 0x110c08, .05, { minX: -30, maxX: 30, minZ: -70, maxZ: 12 }, [0, 0, 0]);
   const g = fz.group;
   for (let i = 0; i < 70; i++) {
     const x = (Math.random() * 2 - 1) * 28, z = 10 - Math.random() * 80;
@@ -5116,7 +5126,7 @@ function loop() {
   audio.setTension(Math.max(dread, presence * .9)); updateLens(dt); updateZoom(dt);
   glitchPulse = Math.max(0, glitchPulse - dt * 1.45);
   glitchPass.uniforms.time.value = t * .001;
-  baconPass.uniforms.time.value = t * .001; baconPass.uniforms.grade.value = .6 + dread * .15;
+  baconPass.uniforms.time.value = t * .001; baconPass.uniforms.grade.value = .6 + dread * .15; if (baconPass.uniforms.earth) baconPass.uniforms.earth.value = ({ road: 1, forest: 1, provinciale: .8, ruin: .55 })[currentZone] ?? 0;
   glitchPass.uniforms.strength.value = .9 + dread * .4;
   { const cut = !!storyScene && storyScene.type !== 'hold', viol = !!PERIL.reflex || (society?._req?.scene === 'strike' || society?._req?.scene === 'dead');
     const want = viol ? .5 : cut ? .4 : .16; INK.v += (want - INK.v) * Math.min(1, (t - (INK.t ?? t)) * .0015); INK.t = t; INK.s = (INK.s ?? 0) + ((cut ? 1 : 0) - (INK.s ?? 0)) * .02;
