@@ -7,11 +7,12 @@
 // =============================================================================
 import { makePerson, updatePerson } from './rig.js';
 import { armAngles } from './expression.js';
-import { poseHand } from './anatomy.js';
+import { poseHand, reachArm } from './anatomy.js';
 import { bloodTexture, paintDrop, fleshMats } from './flesh.js';
 import { ROAD, headBeams } from './drive.js';
 import { pillMesh, amberVial, scatter as scatterPills } from './pills.js';
 import * as TREES from './trees.js';
+import { createPrimoNight } from './primo.js';
 
 export function createEmptying(G) {
   const THREE = G.THREE, cam = G.camera, anchor = G.anchor;
@@ -84,6 +85,7 @@ export function createEmptying(G) {
   }
   function pickMode() {
     if (FIND.on) return FIND.on.third ? 'find' : 'fp';
+    if (RITE.plugs && ['fall', 'wake'].includes(RITE.plugs.phase)) return 'fp';
     if (RITE.game?.phase === 'beer') return 'fp';   // the cutscene holds its own camera
     if (RITE.game?.phase === 'play' || RITE.game?.shot) return 'game';
     if (!TP.on) return 'fp';
@@ -210,10 +212,11 @@ export function createEmptying(G) {
     findTick(dt, Pb);   // v60: the find takes the body over
     Pb.tremble = BODY.hand ? .5 : (BODY.sick > 0 ? 1 : 0);
     torchWant(!!(s || drv || FIND.on)); if (!s && !drv) wadeTick(dt, Pb); waterTick(dt); TORCH.walk = Pb.extWalk.on ? (TORCH.walk || 0) + moved : TORCH.walk;
-    Pb.holdArm = TORCH.k > .3 ? 0 : -1; Pb.holdShape = 'grip';
+    Pb.holdArm = TORCH.k > .3 ? 0 : -1; Pb.holdShape = 'hold';
     updatePerson(Pb, dt, now(), cam.getWorldPosition(V()));
     torchArm(Pb, dt);
     if (RITE.game?.tobiaArms) RITE.game.tobiaArms(Pb, dt);
+    if (RITE.drown?.pose) RITE.drown.pose(Pb, dt);
     if (drv) driveArms(Pb, drv);
     if (BODY.sickT > 0) { const k = Math.sin(Math.min(1, (6 - BODY.sickT) / 1.2) * Math.PI / 2) * (BODY.sickT < 1 ? BODY.sickT : 1); Pb.spine.rotation.x += .95 * k; Pb.head.rotation.x = Pb.head.rotation.x * (1 - k) + .35 * k; }
     // the body remembers
@@ -239,15 +242,15 @@ export function createEmptying(G) {
   const TORCH = { k: 0, want: false, lit: 0, mesh: null, lens: null, beam: null, glass: null, hidden: false };
   // carried low at his side the way a torch is carried: arm down and a little forward, thumb forward, the barrel
   // coming out of the fist on the thumb side
-  const POCKET = { shX: .12, shZ: -.02, elX: -.62, wrX: .25, wrY: 0, wrZ: 0 }, HELD = { shX: -.3, shZ: .08, elX: -.55, wrX: 0, wrY: 1.5, wrZ: .9 }; TORCH.HELD = HELD; TORCH.POCKET = POCKET;
+  const POCKET = { shX: .12, shZ: -.02, elX: -.62, wrX: .25, wrY: 0, wrZ: 0 }, HELD = { shX: -.3, shZ: .08, elX: -.55, wrX: 0, wrY: -1.3, wrZ: -.55 };   // v63: neutral forearm, palm to the thigh, thumb (and barrel) forward TORCH.HELD = HELD; TORCH.POCKET = POCKET;
   function torchMesh() {
     if (TORCH.mesh) return TORCH.mesh;
     const g = new THREE.Group();
     const chrome = new THREE.MeshStandardMaterial({ color: 0x8c8a84, roughness: .32, metalness: .85 }), black = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: .55, metalness: .4 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .17, 14), chrome); body.rotation.x = Math.PI / 2; body.position.z = -.015; g.add(body);
-    for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.0185, .0022, 4, 14), black); r.position.z = -.07 + i * .014; g.add(r); }   // the knurled grip
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.0155, .0155, .17, 14), chrome); body.rotation.x = Math.PI / 2; body.position.z = -.015; g.add(body);
+    for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.016, .0018, 4, 14), black); r.position.z = -.07 + i * .014; g.add(r); }   // the knurled grip
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(.019, .017, .016, 14), black); cap.rotation.x = Math.PI / 2; cap.position.z = -.108; g.add(cap);
-    const sw = new THREE.Mesh(new THREE.BoxGeometry(.009, .007, .022), black); sw.position.set(0, .019, .03); g.add(sw);   // the slide switch, under the thumb
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(.009, .007, .022), black); sw.position.set(0, .0165, .03); g.add(sw);   // the slide switch, under the thumb
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(.027, .018, .035, 14), chrome); neck.rotation.x = Math.PI / 2; neck.position.z = .087; g.add(neck);
     const head = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .022, 16), chrome); head.rotation.x = Math.PI / 2; head.position.z = .115; g.add(head);
     const glass = new THREE.Mesh(new THREE.CircleGeometry(.024, 18), new THREE.MeshBasicMaterial({ color: 0x2a2a26, toneMapped: false })); glass.position.z = .1265; g.add(glass);
@@ -285,17 +288,27 @@ export function createEmptying(G) {
     const w = k <= .38 ? a : 1, mx = (c, t) => c + (t - c) * w;
     A.sh.rotation.x = mx(A.sh.rotation.x, tgt.shX); A.sh.rotation.z = mx(A.sh.rotation.z, tgt.shZ); A.sh.rotation.y = mx(A.sh.rotation.y, 0);
     A.el.rotation.x = mx(A.el.rotation.x, tgt.elX); A.wr.rotation.x = mx(A.wr.rotation.x, tgt.wrX); A.wr.rotation.y = mx(A.wr.rotation.y, tgt.wrY); A.wr.rotation.z = mx(A.wr.rotation.z, tgt.wrZ);
-    // in the hand (out of the pocket from a third of the way), the barrel through the fist
+    // in the hand (out of the pocket from a third of the way), the barrel through the fist. v63: the barrel
+    // lies across the palm inside the curled fingers, thumb wrapped over it, and comes out on the thumb
+    // side (it used to come out of the little-finger side, which made the hand look put on backwards);
+    // where he aims it, the wrist turns the fist to the beam, the beam is not swung out of the fist
     m.visible = k > .3;
     Pb.root.updateMatrixWorld(true);
-    const grip = V(-A.sd * .012, -.078 * (Pb.k || 1), -.028).applyMatrix4(A.wr.matrixWorld);
-    const down = V(0, -1, 0).transformDirection(A.wr.matrixWorld), across = V(TORCH.side ?? A.sd, 0, 0).transformDirection(A.wr.matrixWorld);   // out of the thumb side of the fist, toward where he faces
-    const fwd = V(Math.sin(Pb.root.rotation.y), 0, Math.cos(Pb.root.rotation.y)); if (across.dot(fwd) < 0) across.negate();   // never back over his own wrist
-    const aim = cam.getWorldPosition(V()).addScaledVector(F, 9).sub(grip).normalize(); if (aim.dot(fwd) < .2) aim.copy(fwd);
-    const want = down.lerp(across.lerp(aim, TORCH.aimW ?? .35), b).normalize();
+    const sd = A.sd, ang = 15 * Math.PI / 180, barrelL = V(-sd * Math.cos(ang), -Math.sin(ang), 0);
+    const qW = A.wr.getWorldQuaternion(new THREE.Quaternion()), barrelW = barrelL.clone().applyQuaternion(qW).normalize();
+    const fwd = V(Math.sin(Pb.root.rotation.y), 0, Math.cos(Pb.root.rotation.y));
+    const aim = cam.getWorldPosition(V()).addScaledVector(F, 9).sub(A.wr.getWorldPosition(V())).normalize(); if (aim.dot(fwd) < .2) aim.copy(fwd);
+    const want = barrelW.clone().lerp(aim, (TORCH.aimW ?? .35) * b).normalize();
     // a heavy metal thing in a loose hand: the beam lags a turn and settles, it does not snap
     if (!TORCH.dir || k < .32) TORCH.dir = want.clone(); else TORCH.dir.lerp(want, 1 - Math.exp(-dt * 11)).normalize();
-    m.position.copy(grip); m.lookAt(grip.clone().add(TORCH.dir));
+    { const fix = new THREE.Quaternion().setFromUnitVectors(barrelW, TORCH.dir), lim = 1.3, an = 2 * Math.acos(Math.min(1, Math.abs(fix.w)));
+      const w2 = b * (an > lim ? lim / an : 1); fix.slerp(new THREE.Quaternion(), 1 - w2);   // only as far as a wrist turns
+      const qP = A.wr.parent.getWorldQuaternion(new THREE.Quaternion()); A.wr.quaternion.copy(qP.invert().multiply(fix.multiply(qW))); A.wr.updateMatrixWorld(true); }
+    poseHand(A.H, 'hold', 1, dt, sd);
+    const grip = V(0, -.078, -.032).applyMatrix4(A.wr.matrixWorld), axis = barrelL.clone().transformDirection(A.wr.matrixWorld);
+    // the knurled grip (z -.07 to 0 on the barrel) is what the fingers close on
+    m.position.copy(grip).addScaledVector(axis, .035); m.lookAt(m.position.clone().add(axis));
+    TORCH.dir.copy(axis);
     TORCH.glass.material.color.setHex(TORCH.lit > .5 ? 0xfff4dc : 0x2a2a26);
     TORCH.beam.material.opacity = .05 * TORCH.lit;
   }
@@ -305,6 +318,13 @@ export function createEmptying(G) {
   function renderPre() {
     const mode = TP.mode, Pb = body();
     TP.saved = null;
+    if (TP.shot || TP.dbgShot) {   // v62: a held cutscene shot, in the world, whatever the lens mode; the eye's own lights stay off
+      const S = TP.dbgShot || TP.shot, sv = TP.saved = { pos: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov, kids: [] }, L = G.camKids();
+      worldShot(S.pos, S.look, S.fov, S.roll || 0); cam.updateMatrixWorld(true);
+      Pb.root.visible = !S.hide; Pb.head.visible = !S.hide; if (TORCH.mesh) TORCH.mesh.visible = !!TP.dbgShot && !S.hide && TORCH.k > .3;   // (a test shot keeps it, to look at the grip)
+      for (const c of cam.children) { sv.kids.push([c, c.position.clone(), c.visible]); if (c === L.torch || c === L.torch?.target || L.hide.includes(c)) c.visible = false; else if (c === L.fill) { sv.fillI = c.intensity; c.intensity *= .3; } }
+      return;
+    }
     if (mode === 'fp') {
       Pb.root.visible = false; if (TORCH.mesh) TORCH.mesh.visible = false;   // the eye's own torch is the camera's
       const Hd = RITE.hospital;
@@ -718,6 +738,7 @@ export function createEmptying(G) {
     RITE.gameDone = 'refused'; RITE.gameDoneAt = now(); RITE.game = null; g.reel.userData.lamp.material.color.setHex(0x401008); G.block(false);
     ['dario', 'walter', 'marta', 'franco'].forEach(k => X().affect(k, { g: .6 }, 'You would not lay your hand on the cloth.')); ['ines', 'sergio', 'livia'].forEach(k => X().affect(k, { t: .3 }));
     G.journal({ id: 'finger-game', title: 'The knife and the tape', description: BODY.implicated < 1 ? 'A dare at a table, with a tape recorder for a priest. Drink, then a knife between the fingers, and stop when the tape stops. I did not put my hand down. Hysteria, I wrote. Group pressure.' : 'I did not put my hand down. I am not sure that is the same as not taking part.', kind: 'witness account', zone: 'home' });
+    if (how !== 'left') later(4, () => hemorrhage('self')); else RITE.hemoPending = 'self';
     G.line(how === 'left' ? '(When you come back the knife is gone, and the recorder, and nobody mentions it.)' : '(Dario takes the knife back without a word and wipes it on the cloth.)');
   }
   // ---------------------------------------------------------------------------------------------
@@ -784,6 +805,7 @@ export function createEmptying(G) {
     knifeHud(true, g);
   }
   function onKey(code) {
+    if (RITE.drown) return drownKey(code);
     const g = RITE.game; if (!g || g.phase !== 'play') return false;
     if (code !== 'Space' && code !== 'KeyE') return false;
     if (g.t < 1.4 || g.down) return true;
@@ -886,7 +908,9 @@ export function createEmptying(G) {
     if (how === 'wounded') {
       later(1.6, () => G.line(`(Ines is already there with the tea towel. ${nm} lets her tie it and does not take his eyes off you.)`));
       later(4.4, () => G.line('(Il Primo writes something in the ledger. Dario stops the tape.)'));
+      later(9, () => hemorrhage(RITE.wounded?.k === 'franco' ? 'cut' : 'self'));
     } else {
+      later(5, () => hemorrhage('self'));
       G.line(`(You put the knife down. ${nm} takes his hand back and looks at you the way you look at a dog that will not jump.)`);
       ['dario', 'walter', 'marta'].forEach(k => X().affect(k, { g: .5 }, 'You gave up the knife before the count was done.'));
     }
@@ -954,16 +978,130 @@ export function createEmptying(G) {
       else if (t < 20.5) { const fl = hd.clone().addScaledVector(spew, .7).setY(.05); shotAt(hd.clone().addScaledVector(face, -1.7).addScaledVector(side, 1.2).setY(1.55), fl.lerp(hd, .4), 52); }
       else shotAt(V(T.top[0] - 1.6, 1.7, T.top[1] + 2.2), c, 50);
       if (t > 25) {
-        cam.position.copy(save.p); cam.quaternion.copy(save.q); cam.fov = save.fov; cam.updateProjectionMatrix();
+        TP.shot = null; cam.position.copy(save.p); cam.quaternion.copy(save.q); cam.fov = save.fov; cam.updateProjectionMatrix();
         drops.forEach(d => { if (d.position.y > .02) d.parent?.remove(d); });
         G.endStory(); G.resetLook?.(); G.block(false); TP.snap = true;
         RITE.gameDone = 'clean'; RITE.won = true; RITE.gameDoneAt = now(); RITE.game = null; g.reel.userData.lamp.material.color.setHex(0x401008);
         n.forceEmo = null; n.lookAt = null;
         X().affect(k, { g: .4 }, `${X().nm(k)} lost to you at the knife and drank for it in front of everyone.`); ['franco', 'walter', 'pino', 'sergio'].filter(q => q !== k).forEach(q => X().affect(q, { t: .5 }));
         X().affect('dario', { g: .2 }); X().truths().push(`Tobia won the knife game on ${X().nm(k)}'s hand: eight, clean. ${X().nm(k)} drank the beer and brought it back up on the floor.`);
+        later(5, () => hemorrhage('self'));
         G.journal({ id: 'finger-game', title: 'The knife and the tape', description: `Eight, between his fingers, and not one on them. Then the beer, the shouting, ${X().nm(k)} sick on the floor and swearing at all of us. For an hour it was only a stupid evening in a farmhouse. I keep wanting it to have been only that.`, kind: 'witness account', zone: 'home' });
       }
     } });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // v62 — FRANCO'S HAND. Whatever happened with the knife, it ends the same way: with Franco's blood
+  // on the table. If Tobia opened his hand, Franco unwraps the tea towel and shows it to them all;
+  // if Tobia did not, Franco does it himself, through the back of the hand and into the wood, to show
+  // the guest what the game is for. It does not drip: it pumps, in time with him, and he holds it up
+  // to the lamp like a butcher showing a cut. Il Primo goes on peeling a pear.
+  // Framed the way the table is lit, by its candles and one low lamp: a close shot that slowly opens
+  // out (a reverse zoom, the lens doing the moving, the camera never), and a tableau held still from
+  // the end of the table, everybody in their places, the way the house would want it painted.
+  // ---------------------------------------------------------------------------------------------
+  // a camera placed in the world, whatever it hangs from (the anchor, the head bob, a committed lurch)
+  function worldShot(pos, look, fov, roll = 0) {
+    const par = cam.parent; par?.updateWorldMatrix(true, false);
+    M4.lookAt(pos, look, UP); Q.setFromRotationMatrix(M4); if (roll) Q.multiply(worldShot.r.setFromAxisAngle(worldShot.z, roll));
+    if (par) { cam.position.copy(par.worldToLocal(pos.clone())); const pq = par.getWorldQuaternion(new THREE.Quaternion()); cam.quaternion.copy(pq.invert().multiply(Q)); }
+    else { cam.position.copy(pos); cam.quaternion.copy(Q); }
+    if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  }
+  worldShot.r = new THREE.Quaternion(); worldShot.z = new THREE.Vector3(0, 0, 1);
+  function hemorrhage(how) {
+    if (RITE.hemoDone || !G.seats()) return;
+    // only at the table, with nothing else happening: otherwise it waits for him to come back and sit
+    if (G.zoneName() !== 'home' || !G.canAct() || RITE.game || soc()?._req?.scene) { RITE.hemoPending = how; return; }
+    RITE.hemoPending = null;
+    let k = 'franco', n = seatedNpc('franco');
+    if (!n) { const w = RITE.wounded?.k; if (w && seatedNpc(w)) { k = w; n = seatedNpc(w); } }
+    if (!n?.rig) return;
+    const cut = RITE.wounded?.k === k; RITE.hemoDone = true;
+    const T = G.seats(), Z = G.home().group, P = n.rig, NM = X().nm(k).toUpperCase(), primo = G.first?.();
+    const head = () => P.head ? P.head.getWorldPosition(V()) : n.object.getWorldPosition(V()).add(V(0, 1.15, 0));
+    const palm = () => { const w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V()); return w.addScaledVector(w.clone().sub(el).normalize(), .07); };
+    const h0 = head(), face = V(T.top[0] - h0.x, 0, 0); if (face.lengthSq() < 1e-4) face.set(1, 0, 0); face.normalize();
+    const side = V(0, 0, h0.z > T.top[1] ? -1 : 1), c = V(T.top[0], T.topY + .2, T.top[1]);
+    const knife = knifeMesh(); knife.visible = false; Z.add(knife); if (knife.userData.bloodM) knife.userData.bloodM.opacity = .95;
+    const save = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov };
+    const shotAt = (pos, look, fov) => { TP.shot = { pos, look, fov }; };
+    // the blood: drops thrown in pulses with the heart, a run down the wrist, and a pool on the cloth that grows and stays
+    const dropGeo = new THREE.SphereGeometry(.0055, 6, 4), dropMat = new THREE.MeshStandardMaterial({ color: 0x7e0a08, roughness: .18, metalness: .05, emissive: 0x1a0000 });
+    const drops = []; let pool = null, plate = null;
+    const spray = (at, dir, n0, sp) => { for (let i = 0; i < n0; i++) { const m = new THREE.Mesh(dropGeo, dropMat); m.position.copy(at); m.scale.setScalar(.6 + Math.random() * 1.3); Z.add(m);
+      drops.push({ m, v: dir.clone().multiplyScalar(sp * (.55 + Math.random() * .7)).add(V((Math.random() - .5) * .5, Math.random() * .4, (Math.random() - .5) * .5)), life: 0 }); } };
+    const stain = (p, r) => { if ((RITE.stains || []).length > 140) return; const s2 = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshStandardMaterial({ map: paintDrop(Math.floor(Math.random() * 3)), transparent: true, roughness: .25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); s2.rotation.set(-Math.PI / 2, 0, Math.random() * 6); s2.position.copy(p).setY(T.topY + .003); Z.add(s2); (RITE.stains || (RITE.stains = [])).push(s2); };
+    const lines = how === 'self' ? [
+      [.4, `${NM}: (He takes the knife off the cloth before anybody can move it.) Between, not on. You lot think that’s the game. Guarda.`],
+      [6.2, `${NM}: (holding it up to the lamp, turning it like a cut on the block) Look at it go. Look. That’s the pump. That’s me, that is — that’s all of me, coming out the front.`],
+      [11.4, `${NM}: (squeezing the fist, so it runs into his plate) Not on the cloth. Ines — the bowl. Don’t waste it.`],
+      [15.6, 'IL PRIMO: (peeling a pear, the peel coming away in one long curl; he does not look up) Use the bread, Franco. We don’t throw bread away in this house.'],
+      [19.6, 'IL PRIMO: And hold it above the heart. Or don’t. It is your hand.'],
+      [22.4, '(Franco tears the bread, wipes the plate with it, and eats it. Nobody else at the table moves.)']
+    ] : [
+      [.4, `${NM}: (He unwinds the tea towel from his hand, slowly, one turn at a time, and drops it on the bread.) No. No, you look. Everybody look. The guest did this.`],
+      [6.2, `${NM}: (holding it up to the lamp, turning it like a cut on the block) Look at it go. That’s the pump. Every time my heart goes — there. And there.`],
+      [11.4, `${NM}: (squeezing the fist, so it runs into his plate) Ines. The bowl. It’s not going on the cloth, it’s going where it’s some use.`],
+      [15.6, 'IL PRIMO: (peeling a pear, the peel coming away in one long curl; he does not look up) Use the bread, Franco. We don’t throw bread away in this house.'],
+      [19.6, 'IL PRIMO: And hold it above the heart. Or don’t. It is your hand.'],
+      [22.4, '(Franco tears the bread, wipes the plate with it, and eats it. Then he looks at you, chewing, all the way to the end.)']
+    ];
+    if (!primo?.object?.visible) for (const L of lines) L[1] = L[1].replace('IL PRIMO: (peeling a pear, the peel coming away in one long curl; he does not look up)', 'IL PRIMO: (from the dark of the doorway, not coming in; you can hear him peeling something)');
+    G.clearLines(); G.block(true); quietTable(true); { const sw = document.getElementById('subtitle-wrap'); if (sw) sw.style.visibility = ''; } override(n, (P2, t2) => hemoPose(P2, RITE.hemoT || 0, how));
+    RITE.hemoT = 0;
+    G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, skip: (st) => { st.t = Math.max(st.t, 25.5); }, update: (st, dt) => {
+      const t = st.t, A = G.audio(); RITE.hemoT = t;
+      while (lines.length && t >= lines[0][0]) G.line(lines.shift()[1]);
+      const pa = palm(), hd = head();
+      // the knife, his own: through the back of the hand and into the wood, at once, and out again
+      if (how === 'self') {
+        if (t > .9 && t < 4.6) { knife.visible = true; const u = t - 2.2; const y = u < 0 ? .22 - Math.max(0, -u) * .0 : u < .05 ? .22 * (1 - u / .05) : 0; knife.position.copy(pa).add(V(0, y - .02, 0)); knife.rotation.set(Math.PI, 0, .3); }
+        if (t > 2.25 && !st.slam) { st.slam = true; A?.mechanicalNoise(.08, 700, 2, .4, 0); A?.mechanicalTone(70, 36, .4, 'sine', .22, 0); G.peril?.shake?.(.9); G.peril?.splat?.(.5); spray(pa, V(0, 1, 0), 40, 1.6); stain(pa, .05); }
+        if (t > 4.6 && knife.visible) { knife.visible = false; A?.mechanicalNoise(.2, 1200, 2, .12, 0); }
+      } else if (t > 1 && !st.slam) { st.slam = true; A?.mechanicalNoise(.3, 300, .7, .1, 0); }
+      // the pump: in time with a heart at about 100, harder when the hand is up
+      if (t > 2.3 && t < 22) {
+        const beat = Math.floor((t - 2.3) * 1.7); if (beat !== st.beat) { st.beat = beat; const up = t > 5.6 && t < 11.2;
+          spray(pa, (up ? V(face.x * .4, 1, side.z * .3) : V(face.x * .6, .7, side.z * .6)).normalize(), up ? 30 : 18, up ? 2.3 : 1.3);
+          A?.mechanicalTone(54, 38, .14, 'sine', .14, 0); A?.mechanicalNoise(.06, 500, 1.2, .07, 0); }
+        // and between beats it runs: a string of drops off the heel of the hand
+        if (Math.random() < dt * 34) spray(pa.clone().add(V(0, -.02, 0)), V(0, -1, 0), 1, .2);
+      }
+      if (t > 11.2 && t < 15.2 && Math.random() < dt * 50) spray(pa.clone().add(V(0, -.03, 0)), V(0, -1, 0), 2, .5);   // squeezed into the plate
+      for (const d of drops) { if (d.dead) continue; d.life += dt; d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt);
+        d.m.scale.y = 1 + Math.min(2.2, d.v.length() * .5);
+        if (d.m.position.y <= T.topY + .004 && d.v.y < 0) { d.dead = true; Z.remove(d.m); if (Math.random() < .45) stain(d.m.position, .008 + Math.random() * .02);
+          if (!pool) { pool = new THREE.Mesh(new THREE.CircleGeometry(.1, 24), new THREE.MeshStandardMaterial({ map: splashTex('blood'), color: 0x9a1a12, transparent: true, roughness: .12, metalness: .1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); pool.rotation.x = -Math.PI / 2; pool.position.set(d.m.position.x, T.topY + .004, d.m.position.z); pool.scale.setScalar(.2); Z.add(pool); (RITE.stains || (RITE.stains = [])).push(pool); }
+          else pool.scale.setScalar(Math.min(2.6, pool.scale.x + .012)); }
+        else if (d.life > 2.5) { d.dead = true; Z.remove(d.m); } }
+      // the pictures. 1: the hand, close, and the lens slowly letting go of it
+      if (t < 5.6) { const z = Math.min(1, t / 5.6); shotAt(pa.clone().addScaledVector(face, .62).add(V(0, .3, 0)).addScaledVector(side, -.2), pa.clone().add(V(0, .02, 0)), 18 + z * 20); }
+      // 2: Franco and his hand up at the lamp, from across the table, a little below him
+      else if (t < 11.2) shotAt(hd.clone().addScaledVector(face, .95).add(V(0, -.12, 0)).addScaledVector(side, .38), hd.clone().lerp(pa, .5), 40);
+      // 3: the fist over the plate
+      else if (t < 15.4) shotAt(pa.clone().addScaledVector(face, .22).add(V(0, .46, 0)).addScaledVector(side, .42), pa.clone().add(V(0, -.12, 0)), 36);
+      // 4: Il Primo and the pear, close, unbothered
+      else if (t < 21.8 && primo?.object?.visible) { const ph = primo.rig?.head?.getWorldPosition(V()) || primo.object.getWorldPosition(V()).add(V(0, 1.15, 0)); const pf = V(T.top[0] - ph.x, 0, T.top[1] - ph.z).normalize(), pr = V(-pf.z, 0, pf.x); shotAt(ph.clone().addScaledVector(pf, .62).add(V(0, .04, 0)).addScaledVector(pr, .22), ph.clone().add(V(0, -.2, 0)), 34); }
+      // 5: the tableau from the end of the table, everybody still, and the lens opening out
+      else { const t0 = primo?.object?.visible ? 21.8 : 15.4, z = Math.min(1, Math.max(0, (t - t0) / (26 - t0))); shotAt(V(T.top[0], 1.52, T.top[1] + 3.6), V(T.top[0], T.topY + .25, T.top[1]), 26 + z * 22); }
+      if (t > 26) {
+        TP.shot = null; cam.position.copy(save.p); cam.quaternion.copy(save.q); cam.fov = save.fov; cam.updateProjectionMatrix();
+        drops.forEach(d => { if (!d.dead) Z.remove(d.m); }); Z.remove(knife); release(n); quietTable(false); n.wounded = 'hand'; bandageOn(n);
+        G.endStory(); G.resetLook?.(); G.block(false); TP.snap = true; RITE.hemoT = 0; RITE.hemoEndAt = now();
+        BODY.implicated += .25; raise(.1); G.flags?.()?.add('franco-hand');
+        X().truths().push(how === 'self' ? 'After the knife game Franco put the knife through his own hand to show the guest what it was for, and held it up to the lamp while it pumped. Il Primo told him to use the bread.' : 'Franco unwrapped the hand Tobia had opened and held it up to the lamp while it pumped into his plate. Il Primo told him to use the bread.');
+        G.journal({ id: 'franco-hand', title: 'Franco’s hand', description: (how === 'self' ? 'Franco took the knife and put it through the back of his own hand, into the table, to show me what the game was for. ' : 'Franco unwrapped the hand I had opened and made all of us look. ') + 'It did not drip. It pumped, in time with him, and he held it up to the lamp and turned it like a cut of meat. He squeezed it into his plate. Il Primo, peeling a pear, told him to use the bread. He did. He ate it.', kind: 'witness account', zone: 'home' });
+      }
+    } });
+  }
+  // Franco's arms for the scene: the hand pinned flat, then up to the lamp, then the fist over the plate, then the bread
+  function hemoPose(P, t, how) {
+    if (t < 5.6) { handOnCloth(P); if (how !== 'self' && t > 1) poseHand(P.arms[1].H, 'spread', 1, 1, 1); return; }
+    if (t < 11.2) { layArm(P, 1, 118, 8, 112, .2, -20); poseHand(P.arms[1].H, 'spread', 1, 1, 1); layArm(P, 0, 30, 6, 70, -.4, 0); return; }
+    if (t < 15.4) { layArm(P, 1, 62, 4, 96, -.6, 10); poseHand(P.arms[1].H, 'fist', 1, 1, 1); return; }
+    layArm(P, 1, 48, 4, 70, -.8, 0); layArm(P, 0, 58, 2, 112, -.3, 0);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -1115,7 +1253,7 @@ export function createEmptying(G) {
       get prompt() { return RITE.ropeFound ? '[ E ] THE STAKE' : '[ E ] LOOK INTO THE WATER'; },
       run: () => {
         if (RITE.ropeFound) { G.line('(The rope is still tied to the stake. Somebody knew to tie it where it would not be seen from the road.)'); return; }
-        if (!RITE.gameDone) { G.attend?.(at.clone(), { dur: 2.2, fov: 40, tag: 'rope' }); G.line('(A rope tied to the stake on the bank, going down into the water, and something pale tied to it, just above the surface. It is too cold to put your arm in. Not yet.)'); return; }
+        if (!RITE.gameDone || !G.flags?.()?.has('primo-gone')) { G.attend?.(at.clone(), { dur: 2.2, fov: 40, tag: 'rope' }); G.line('(A rope tied to the stake on the bank, going down into the water, and something pale tied to it, just above the surface. It is too cold to put your arm in. Not yet.)'); return; }
         takeRope(at, loop, knot);
       } };
     Z.interactables.push(entry); RITE.ropeEntry = entry;
@@ -1295,7 +1433,7 @@ export function createEmptying(G) {
     }
     const ns = (D.who || []).map(k => X().npcOf(k)), alive = D.who.filter(k => X().alive(k) && X().npcOf(k));
     if (!alive.length) { ditchEnd('nobody'); return; }
-    if (D.phase === 'come' || D.phase === 'ask' || D.phase === 'attack') D.who.forEach((k, i) => { const n = ns[i]; if (n && (!n.object.visible || n.object.parent !== G.zoneGroup?.('road') && G.zoneGroup)) { X().sendTo(k, 'road', n.object.position.x, n.object.position.z, n.object.rotation.y); n.hunting = true; n.posed = true; } });
+    if (D.phase === 'come' || D.phase === 'ask') D.who.forEach((k, i) => { const n = ns[i]; if (n && (!n.object.visible || n.object.parent !== G.zoneGroup?.('road') && G.zoneGroup)) { X().sendTo(k, 'road', n.object.position.x, n.object.position.z, n.object.rotation.y); n.hunting = true; n.posed = true; } });
     if (D.phase === 'come') {
       // they come to him, wherever he is on this side of the house; if he has gone back in, they wait at the stake
       const tx = here ? p.x : SPOT.x + .6, tz = here ? Math.max(p.z + 1.8, CZ + TOPH + .6) : CZ + TOPH + 1;
@@ -1312,12 +1450,12 @@ export function createEmptying(G) {
       ns.forEach(n => { if (n) { n.walking = false; faceTo(n, p.x, p.z, dt); n.lookAt = tobiaHead(); } });
       return;
     }
-    if (D.phase === 'attack') { ditchAttackTick(D, ns, dt); return; }
     if (D.phase === 'after' && D.t > 3.5 && !soc()?._req?.scene) ditchEnd(D.how);
   }
   function ditchAsk(D, ns) {
-    D.phase = 'ask'; D.t = 0;
+    D.phase = 'ask'; D.t = 0; D.cold = ditchCold(D.who);
     const [a, b] = D.who, A = X().nm(a);
+    if (D.cold) later(1.2, () => { if (RITE.ditch === D && D.phase === 'ask') G.line(`(${b ? 'Neither of them' : A} looks at the rope any more. They are looking at you, and at the water, and at you.)`); });
     G.attend?.(() => headOf(ns[0]), { dur: 2.4, fov: 34, strength: .7, pri: 3, tag: 'ditch' });
     ditchSay(a, pick([`(a little out of breath from the bank) What are you doing down there, Tobia? (${pr3(a).His} eyes go to the rope in your hand, and stay there.)`, `Tobia. (${pr3(a).He} looks at the rope. At the paper.) Where did you find that?`]));
     later(2.4, () => {
@@ -1331,6 +1469,7 @@ export function createEmptying(G) {
     });
   }
   function ditchCalm(D, how) {
+    if (D.cold) { ditchWrong(D, { back: 'kept', faith: 'mouth', silent: 'silent' }[how] || how); return; }   // v62: past a point, nothing he says is the right thing
     const [a, b] = D.who, A = X().nm(a);
     D.phase = 'after'; D.t = 0; D.how = how;
     if (how === 'back') {
@@ -1350,57 +1489,243 @@ export function createEmptying(G) {
   }
   function ditchWrong(D, how) {
     const [a, b] = D.who;
-    D.phase = 'attack'; D.t = 0; D.how = how; D.i = 0; D.far = 0; D.wait = 1.6;
-    const why = { accuse: 'At the ditch, with the rope in his hand, he said that somebody held Aurelio under.', police: 'At the ditch he said he was taking the rope to the carabinieri.', walked: 'At the ditch he walked away from us with the rope.' }[how];
-    ditchSay(a, { accuse: '(Very quietly.) Say it again. Say who.', police: '(Something goes out of ' + pr3(a).his + ' face.) No. No, you’re not.', walked: 'Where are you going with that? Tobia. TOBIA.' }[how]);
-    if (b) later(1.1, () => ditchSay(b, pick(['Not him too. Not another one asking.', 'Put him in. Like the other one. Put him in.', 'Hold him. Hold him and it’s quick.'])));
+    D.phase = 'drown';
+    ditchSay(a, { accuse: '(Very quietly.) Say it again. Say who.', police: '(Something goes out of ' + pr3(a).his + ' face.) No. No, you’re not.', walked: 'Where are you going with that? Tobia. TOBIA.', mouth: '(' + pr3(a).His + ' face closes like a door.) Don’t. Don’t you say his words. Not in your mouth.', kept: 'You’d put it back. (' + pr3(a).He + ' almost smiles.) You’d put it back and then you’d come back for it.', silent: '(Nobody says anything for a long time. Then:) No. You don’t get to say nothing. He said nothing too, at the end.' }[how] || 'No.');
+    if (b) later(1.3, () => ditchSay(b, pick(['Not him too. Not another one asking.', 'He knows. Look at him. He knows.', 'Then it has to be the water. It has to be the same water.'])));
     G.peril?.shock?.(.35); raise(.12);
-    D.who.forEach((k, i) => {
-      const n = X().npcOf(k); if (!n) return;
-      soc()?._motive?.(k, 'ditch', why);
-      const m = soc()?._req?.motives?.[k]; if (m) { m.ditch = true; m.title = 'The ditch'; m.afterText = (h) => ditchAfterText(k, i, h); m.firstAfter = (h) => ditchFirstAfter(k, i, h); }
-      n.forceEmo = { anger: 1, contempt: .4 }; n.stareUntil = now() + 99;
-      if (i === 0) G.peril?.wield?.(n, 'knife');
-      X().affect(k, { g: 1.4 }, why);
-    });
+    later(2.8, () => { if (RITE.ditch === D && D.phase === 'drown' && !RITE.drown) drownStart(D, how); });
   }
-  function ditchAfterText(k, i, how) {
-    const N = X().nm(k);
-    if (i === 0) return how === 'hurt' ? `${N} came down the bank at me with a knife from the kitchen. It went into my side before I understood what the hand was doing. I got away from the water.` : `${N} came down the bank at me with a knife from the kitchen. I was not where the blade went. The water was behind me the whole time.`;
-    return how === 'hurt' ? `Then ${N}, with both hands, trying to put my head under where the rope had been. I came up. I do not remember how.` : `Then ${N}, with both hands, trying to put my head under where the rope had been. I drove ${pr3(k).him} off into the reeds.`;
+  // ---------------------------------------------------------------------------------------------
+  // v62 — THE WATER. If the ones who come down to the ditch have stopped trusting him, or he says the
+  // wrong thing, they do not stab him and run: they put him in the water where the rope was.
+  // Why him: for them Aurelio did not drown, he went down "to be completed" ("I sunk / as I levitate").
+  // That belief only holds if nobody held him. Tobia has the rope with hair in the knot and the poem in
+  // his head: he is the one piece of the world that says otherwise. A group that has agreed on a
+  // miracle cannot argue with a witness, it can only remove him (Festinger, Riecken & Schachter, When
+  // Prophecy Fails, 1956: disconfirmation hardens the believers). And the way they remove him is the
+  // way they explain Aurelio: if the guest goes in too, it is the water that calls people, not hands.
+  // Everybody's hands, nobody's hands, unanimity restored by one more body (Girard, Violence and the
+  // Sacred, 1972; The Scapegoat, 1982). He survives only by doing to one of them what was done to Aurelio.
+  // Framed like a painting of the period: a static, symmetric picture from across the water, one lantern,
+  // the lens slowly letting go; a narrator who knows how it ends and is too polite to say so plainly.
+  // ---------------------------------------------------------------------------------------------
+  function ditchStanding(k) { const r = soc()?.S?.rel?.[k]; return r ? r.trust - r.grievance - r.fear * .5 : 0; }
+  function ditchCold(who) { const v = (who || []).map(ditchStanding); return v.length > 0 && v.reduce((a, b) => a + b, 0) / v.length < -.45; }   // Dario and Walter start near -.33: it takes trust lost, not their temper
+  let blCard = null, drownEl = null;
+  function narrator(text, dur = 6) {
+    if (!blCard) { blCard = document.createElement('div'); blCard.id = 'bl-card'; document.body.appendChild(blCard); }
+    blCard.textContent = text; blCard.classList.add('on'); clearTimeout(narrator.t); narrator.t = setTimeout(() => blCard?.classList.remove('on'), dur * 1000);
   }
-  function ditchFirstAfter(k, i, how) {
-    const N = X().nm(k);
-    return i === 0 ? `(${N} stands in the wet grass with the knife hanging from ${pr3(k).his} hand, breathing, looking at the water and not at you.)` : `(${N} lets go. ${pr3(k).He} wipes ${pr3(k).his} hands on ${pr3(k).his} trousers, slowly, one and then the other.)`;
+  function drownHud(on, breath = 1, key = '', murk = 0) {
+    if (!drownEl) { drownEl = document.createElement('div'); drownEl.id = 'drown'; drownEl.innerHTML = '<div class="murk"></div><div class="dr-bar"><i></i></div><div class="dr-key"></div>'; document.body.appendChild(drownEl); }
+    drownEl.classList.toggle('on', on); if (!on) return;
+    drownEl.querySelector('.murk').style.opacity = murk.toFixed(3);
+    drownEl.querySelector('.dr-bar i').style.width = (Math.max(0, breath) * 100).toFixed(1) + '%';
+    drownEl.querySelector('.dr-bar').classList.toggle('low', breath < .3);
+    const k = drownEl.querySelector('.dr-key'); if (k.textContent !== key) k.textContent = key;
   }
-  function ditchAttackTick(D, ns, dt) {
-    const p = anchor.position, here = G.zoneName() === 'road', Rq = soc()?._req, V2 = soc()?.violence?.();
-    if (Rq?.scene || V2?.busy?.()) { D.wait = 2.2; return; }   // a strike is happening: nobody else moves
-    if (!here) { D.far += dt; if (D.far > 1) { D.how = 'fled'; ditchEnd('fled'); } return; }
-    D.wait -= dt;
-    const k = D.who[D.i], n = ns[D.i];
-    if (!k || !n || !X().alive(k)) { D.i++; if (D.i >= D.who.length) { D.phase = 'after'; D.t = 0; D.how = 'attacked'; } return; }
-    // the other one waits at the top of the bank, watching
-    ns.forEach((o, j) => { if (o && j !== D.i) { o.walking = false; faceTo(o, p.x, p.z, dt); o.lookAt = tobiaHead(); o.object.position.y = groundAt(o.object.position.x, o.object.position.z).h; } });
-    const d = Math.hypot(n.object.position.x - p.x, n.object.position.z - p.z);
-    n.lookAt = tobiaHead();
-    if (D.i === 0) G.peril?.pose?.(n, 'knifeHold', 'knifeRaise', Math.min(1, D.t / 1.2));
-    if (D.wait > 0) { n.walking = false; faceTo(n, p.x, p.z, dt); return; }
-    // he runs: faster than Tobia walks, slower than Tobia runs
-    if (d > 1.35) stepN(n, p.x, p.z, d > 6 ? 4.1 : 3.4, dt); else n.walking = false;
-    D.far = d > 26 ? D.far + dt : 0;
-    if (D.far > 4) {   // he got away: they stop at the top of the bank
-      G.line('(They stop at the top of the bank. They do not run after you any more. They do not need to: you live in the same house.)');
-      D.how = 'fled'; ditchEnd('fled'); return;
+  function lanternMesh() {
+    const g = new THREE.Group(), iron = new THREE.MeshStandardMaterial({ color: 0x24211d, roughness: .55, metalness: .6 });
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .13, 10), new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xff9a40, emissiveIntensity: 2.2, transparent: true, opacity: .8 })); g.add(glass);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(.07, .06, 10), iron); cap.position.y = .095; g.add(cap);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.065, .07, .03, 10), iron); base.position.y = -.08; g.add(base);
+    const bail = new THREE.Mesh(new THREE.TorusGeometry(.055, .004, 4, 14, Math.PI), iron); bail.position.y = .125; g.add(bail);
+    const L = new THREE.PointLight(0xffa25a, 70, 16, 1.15); g.add(L); g.userData.light = L; return g;
+  }
+  function stakeMesh() {   // a surveyor's stake from the bank: white paint, a red band, the point black with mud
+    const g = new THREE.Group();
+    const wood = new THREE.Mesh(new THREE.BoxGeometry(.034, .5, .034), new THREE.MeshStandardMaterial({ color: 0xe9e4d6, roughness: .85 })); wood.position.y = .25; g.add(wood);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(.036, .07, .036), new THREE.MeshStandardMaterial({ color: 0xa8231b, roughness: .7 })); band.position.y = .4; g.add(band);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(.024, .09, 4), new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: .9 })); tip.rotation.y = Math.PI / 4; tip.position.y = -.045; tip.rotation.x = Math.PI; g.add(tip);
+    const gore = new THREE.Mesh(new THREE.BoxGeometry(.037, .16, .037), new THREE.MeshStandardMaterial({ color: 0x5e0705, roughness: .15, metalness: .1, emissive: 0x160000 })); gore.position.y = .07; g.add(gore);
+    return g;
+  }
+  function drownStart(D, how) {
+    const who = (D.who || []).filter(k => X().alive(k) && X().npcOf(k)); if (!who.length) { ditchEnd('nobody'); return; }
+    const a = who[0], b = who[1] || who[0], single = a === b, A = X().nm(a), B = X().nm(b), na = X().npcOf(a), nb = X().npcOf(b);
+    const Z = G.zones()?.road?.group; if (!Z) { ditchEnd('nobody'); return; }
+    D.phase = 'drown'; D.t = 0; D.how = how;
+    const why = { accuse: 'At the ditch, with the rope in his hand, he said that somebody held Aurelio under.', police: 'At the ditch he said he was taking the rope to the carabinieri.', walked: 'At the ditch he walked away from us with the rope.', mouth: 'At the ditch he said Aurelio’s words, and they were not his to say.', kept: 'At the ditch he said he would put the rope back. Nobody believed him.', silent: 'At the ditch he said nothing at all, and we knew what that meant.' }[how] || 'At the ditch.';
+    who.forEach(k => { const n0 = X().npcOf(k); if (n0.object.parent !== Z || !n0.object.visible) X().sendTo(k, 'road', SPOT.x + 1.1, CZ + 3, Math.PI); });
+    who.forEach(k => { X().affect(k, { g: 1.2 }, why); const n = X().npcOf(k); n.hunting = true; n.posed = true; n.seated = false; n.walking = false; n.forceEmo = { anger: .7, contempt: .6 }; });
+    // where: under the poplar, where the rope was. The picture is cut to it, as a painting is hung
+    const ax = SPOT.x + 1.1, zT = CZ + .75, zB = CZ + 1.25, Pb = body(), A0 = G.audio();
+    anchor.position.x = ax; anchor.position.z = zT + .2;
+    const lantern = lanternMesh(); Z.add(lantern); const fill = new THREE.PointLight(0x8c9cb0, 22, 14, 1.2); fill.position.set(ax - 1.5, 2.6, CZ - 1.2); Z.add(fill); const stake = stakeMesh(); stake.visible = false; Z.add(stake);
+    const dropGeo = new THREE.SphereGeometry(.0045, 6, 4), dropMat = new THREE.MeshStandardMaterial({ color: 0x780806, roughness: .15, emissive: 0x1a0000 }), drops = [];
+    const spray = (at, dir, n0, sp) => { for (let i = 0; i < n0; i++) { const m = new THREE.Mesh(dropGeo, dropMat); m.position.copy(at); m.scale.setScalar(.6 + Math.random() * 1.4); Z.add(m); drops.push({ m, v: dir.clone().multiplyScalar(sp * (.5 + Math.random() * .8)).add(V((Math.random() - .5) * .6, Math.random() * .5, (Math.random() - .5) * .6)), life: 0 }); } };
+    const cloud = new THREE.Mesh(new THREE.CircleGeometry(.5, 28), new THREE.MeshStandardMaterial({ map: splashTex('blood'), color: 0x8a0c08, transparent: true, opacity: 0, roughness: .1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    cloud.rotation.x = -Math.PI / 2; cloud.position.set(ax + .3, WY + .006, CZ + .5); cloud.scale.setScalar(.2); Z.add(cloud);
+    const grass = [];   // what he leaves on the bank, going up it: it stays
+    const R = RITE.drown = { a, b, single, ph: 'grab', t: 0, th: 0, lift: 0, breath: 1, last: '', struggles: 0, stakeAt: Infinity, beat: 0, bt: 0, hit: null };
+    const dif = G.difficulty?.() ?? 1, drain = .078 + dif * .012;
+    for (const n of [na, nb]) n.object.rotation.order = 'YXZ';
+    // v63: the camera is an operator in the ditch with them, not a painting on the far bank: it is already
+    // moving when the picture comes up (in medias res), follows on a spring, breathes in the hand, rolls a
+    // little off the horizon when it is close, and is knocked when something hits. The one with the lantern
+    // stands back up the bank, out of the struggle, so the frame has air in it.
+    const AX = ax + 2.25, AZ = CZ + 3.15;
+    const OP = R.op = { p: null, l: null, f: 40, r: 0, tt: 0, kick: 0 };
+    const wob = (t, s) => Math.sin(t * 1.31 * s + .4) * .5 + Math.sin(t * 2.87 * s + 1.7) * .3 + Math.sin(t * 6.13 * s + 2.2) * .2;
+    const operate = (dt, tp, tl, tf, o = {}) => {
+      OP.tt += dt; OP.kick = Math.max(0, OP.kick - dt * 2.4);
+      const k = 1 - Math.exp(-dt * (o.k ?? 2.2)), kl = 1 - Math.exp(-dt * (o.kl ?? 3.4));
+      if (!OP.p || o.snap) { OP.p = tp.clone(); OP.l = tl.clone(); OP.f = tf; OP.r = o.roll || 0; }
+      else { OP.p.lerp(tp, k); OP.l.lerp(tl, kl); OP.f += (tf - OP.f) * k; OP.r += ((o.roll || 0) - OP.r) * k; }
+      const T = OP.tt, hh = (o.hh ?? .02) + OP.kick * .05, jp = V(wob(T, 1), wob(T + 7, 1.1), wob(T + 13, .9)).multiplyScalar(hh), jl = V(wob(T + 3, 1.3), wob(T + 5, 1.2), wob(T + 11, 1)).multiplyScalar(hh * 1.7);
+      TP.shot = { pos: OP.p.clone().add(jp), look: OP.l.clone().add(jl), fov: OP.f, roll: OP.r + wob(T + 17, .7) * hh * .9, hide: o.hide };
+    };
+    // Tobia's body: kneeling in the bed of the ditch, the legs in the mud, pushed forward from the hips until the head is under
+    R.pose = (P) => { P.root.rotation.order = 'YXZ'; P.root.position.set(ax, -1.78, zT); P.root.rotation.set(R.th, Math.PI, 0); P.pose = 'stand'; };
+    const tHead = () => V(ax, -1.78 + 1.6 * Math.cos(R.th), zT - 1.6 * Math.sin(R.th));
+    // v63: the lantern is held out over the water by its bail, at arm's length, in the hand (it used to float near a posed arm)
+    const holdLantern = (P, dt) => { const ch = P.chest.getWorldPosition(V()), lat = P.arms[0].sh.getWorldPosition(V()).sub(ch).setY(0).normalize(), y = na.object.rotation.y, fw = V(Math.sin(y), 0, Math.cos(y));
+      const W = na.object.position.clone().addScaledVector(fw, .5).addScaledVector(lat, .16).add(V(0, 1.3 * (na.rig?.k || 1), 0)); reachArm(P, 0, W, lat.clone().add(V(0, -.4, 0)), 1); poseHand(P.arms[0].H, 'grip', 1, dt, P.arms[0].sd);
+      if (!R.lanternDown) { P.arms[0].wr.updateMatrixWorld(true); lantern.position.copy(V(0, -.09, -.02).applyMatrix4(P.arms[0].wr.matrixWorld)).add(V(0, -.18, 0)); } };
+    // v63: dragging him by the collar: both hands in it, behind and below, the arms straight with his weight
+    const dragCollar = (P, dt) => { const col = (nb.rig?.neck || nb.object).getWorldPosition(V()), ch = P.chest.getWorldPosition(V());
+      for (const j of [0, 1]) { const lat = P.arms[j].sh.getWorldPosition(V()).sub(ch).setY(0).normalize(); reachArm(P, j, col.clone().addScaledVector(lat, .07).add(V(0, .05, 0)), lat.clone().add(V(0, -.3, 0)), 1); poseHand(P.arms[j].H, 'fist', 1, dt, P.arms[j].sd); } };
+    // v63: the holder's hands are on the back of his neck, really on it (two-bone IK to the nape), elbows out
+    // and up over it, fingers closed; they were posed in the air in front of the holder's own chin
+    const holdNeck = (P, dt) => { const nape = (Pb.neck || Pb.head).getWorldPosition(V()), toB = nb.object.position.clone().sub(nape).setY(0).normalize(), ch = P.chest.getWorldPosition(V());
+      for (const j of [0, 1]) { const lat = P.arms[j].sh.getWorldPosition(V()).sub(ch).setY(0).normalize(), T = nape.clone().addScaledVector(lat, .06).addScaledVector(toB, .085).add(V(0, .06, 0));
+        reachArm(P, j, T, lat.clone().add(V(0, .75, 0)).addScaledVector(toB, .35), 1); poseHand(P.arms[j].H, 'grip', 1, dt, P.arms[j].sd); } };
+    const neck = () => (nb.rig?.head ? nb.rig.head.getWorldPosition(V()) : nb.object.position.clone().add(V(0, 1.6, 0))).add(V(.06, -.03, .01));
+    const lines = [
+      [.6, () => narrator('It is a peculiarity of people who have agreed upon a miracle that they will forgive a man anything except a question; and no question is so dangerous as one asked with the rope still in your hand.', 7.5)],
+      [1.4, () => ditchSay(a, single ? '(Very gently, the way you talk to an animal you are about to kill.) You read it. It’s in you now, his words. In a mouth that asks questions. They can’t stay there.' : 'You read it. It’s in you now, his words — in a mouth that asks questions. They can’t stay there, Tobia.')],
+      [4.6, () => ditchSay(b, 'If you go in too, then he went in by himself. Then nobody held him. Do you see? Then nobody ever held anybody.')],
+      [7.4, () => ditchSay(a, '(Holding the lantern out over the water, so it can be seen.) It’s all right. It’s the same water. He’s in it.')]
+    ];
+    G.clearLines(); G.block(true); A0?.mechanicalNoise(.6, 160, .7, .12, 0);
+    G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, skippable: false, skip: () => {}, update: (st, dt) => {
+      R.t += dt; const t = st.t, AU = G.audio();
+      while (lines.length && t >= lines[0][0]) lines.shift()[1]();
+      // where everybody is, every frame: nobody walks in a painting
+      // the one holding him stands in the ditch beside him, bent over, both hands on the back of his neck
+      const bx = ax + .36, wz = CZ + .95, fallen = R.fall || 0;
+      if (R.ph !== 'drag') {
+        // v63: he stands behind and over Tobia (it said 'a knee in your back' and he stood beside him, out of reach,
+        // bending backwards: the Euler order was XYZ). The bend is solved each frame so that his shoulders come
+        // down to a forearm's length above the nape and his hands can really be on it.
+        const nape = (Pb.neck || Pb.head).getWorldPosition(V()), Hs = 1.5 * (nb.rig?.k || 1);
+        let lean, bz, by;
+        if (R.ph === 'strike') { lean = Math.max(-.25, (R.lean0 ?? .82) - R.t * 1.2); bz = R.bz0 ?? wz; by = groundAt(bx, bz).h; }
+        else { const g = (z) => { const h = groundAt(bx, z).h; return h < WY - .1 ? h - .34 : h; }; /* in the water his feet sink into the same mud as Tobia's knees */ let z = nape.z + 1, c = 1, best = 1e9;
+          // where to stand: down the bank until the shoulders can come to the nape (sampled, the least error)
+          for (let zz = nape.z + .35; zz < nape.z + 1.6; zz += .05) { const y = g(zz); if (y > WY - .3 && best < 1e8) continue; const cc = THREE.MathUtils.clamp((nape.y + .36 - y) / Hs, .35, 1), sz = zz - Hs * Math.sqrt(1 - cc * cc), sy = y + Hs * cc, e = Math.hypot(sz - nape.z - .26, sy - nape.y - .36); if (e < best - .01) { best = e; z = zz; c = cc; } }
+          const k = R.bz0 == null ? 1 : Math.min(1, dt * 4); bz = R.bz0 == null ? z : R.bz0 + (z - R.bz0) * k; lean = R.lean0 == null ? Math.acos(c) : R.lean0 + (Math.acos(c) - R.lean0) * k; by = g(bz); R.lean0 = lean; R.bz0 = bz; }
+        const wz2 = bz + fallen * .55;
+        nb.object.position.set(ax - .12, by + fallen * .06, wz2); nb.object.rotation.order = 'YXZ'; nb.object.rotation.set(lean * (1 - fallen) - 1.45 * fallen, Math.PI, 0);
+        if (R.ph === 'grab' || R.ph === 'under' || (R.ph === 'strike' && R.t < .3)) nb.armPose = holdNeck;
+      }
+      if (!single && R.ph !== 'drag') { na.object.position.set(AX, groundAt(AX, AZ).h, AZ); na.object.rotation.set(0, Math.PI - .45, 0); na.armPose = holdLantern; na.lookAt = tHead(); }
+      if (!R.lanternDown && (single || R.ph === 'drag')) { const hold = single ? V(ax - .9, groundAt(ax - .9, CZ + 2.3).h + .06, CZ + 2.3) : na.object.position.clone().add(V(-.22, 1.18, -.42)); lantern.position.copy(hold); }
+      const L = lantern.userData.light; L.intensity = 70 * (.92 + Math.sin(t * 13) * .04 + Math.sin(t * 7.3) * .04);
+      // the blood: drops off the stake and the neck, into the water and onto the grass
+      for (const d of drops) { if (d.dead) continue; d.life += dt; d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt); d.m.scale.y = 1 + Math.min(2.4, d.v.length() * .5);
+        const gy = Math.max(WY, groundAt(d.m.position.x, d.m.position.z).h);
+        if (d.m.position.y <= gy + .004 && d.v.y < 0) { d.dead = true; Z.remove(d.m); if (gy > WY + .01 && grass.length < 60 && Math.random() < .5) { const s2 = new THREE.Mesh(new THREE.CircleGeometry(.012 + Math.random() * .03, 8), new THREE.MeshStandardMaterial({ map: splashTex('blood'), transparent: true, roughness: .2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); s2.rotation.x = -Math.PI / 2; s2.position.set(d.m.position.x, gy + .01, d.m.position.z); Z.add(s2); grass.push(s2); } else cloud.scale.setScalar(Math.min(4.2, cloud.scale.x + .006)); }
+        else if (d.life > 3) { d.dead = true; Z.remove(d.m); } }
+      // 1. THE PICTURE: from across the water, low, square to the bank; the lens opens out slowly
+      if (R.ph === 'grab') {
+        R.th = Math.min(1.19, Math.max(0, (t - 2.2) / 6) ** 1.4 * 1.19);
+        if (t > 3 && Math.random() < dt * 3) splash(ax, zT - .9, .3, .7);
+        // already in it when the picture comes up: over the holder's shoulder, close, looking down at the back
+        // of his neck and the hands on it; then round and down with them to the waterline as his face goes in
+        // (he kneels facing the water, -z; the holder is behind him, up the bank, +z): first from the side, in
+        // profile, both of them; then round toward the water and down, to his face; then at the waterline,
+        // the surface he is being pushed into and the holder's arms going down into it
+        const hd = tHead(), nk = neck(), mid = hd.clone().lerp(nk, .45), lo = (v) => { v.y = Math.max(WY + .16, v.y); return v; };
+        if (t < 3.2) { const u = t / 3.2; operate(dt, lo(V(ax + 2.05 - u * .3, nk.y + .3 - u * .08, zT - .95 - u * .35)), mid, 40, { snap: t < .05, hh: .026, roll: -.04, k: 2.2 }); }
+        else if (t < 6.6) { const u = (t - 3.2) / 3.4, e = u * u * (3 - 2 * u), ph = 1.75 + e * .85, r0 = 1.95 - e * .5; operate(dt, lo(hd.clone().add(V(Math.sin(ph) * r0, .5 - e * .38, Math.cos(ph) * r0))), mid.clone().lerp(hd, .35 + e * .45), 40 - e * 6, { hh: .022 + e * .01, roll: .035 * e, k: 1.6 }); }
+        else { const u = Math.min(1, (t - 6.6) / 2.9), surf = V(hd.x, WY + .04, hd.z); operate(dt, lo(V(hd.x + .95 - u * .2, WY + .42 - u * .22, hd.z - .85 + u * .15)), surf.lerp(nk, .28 - u * .18), 36 - u * 8, { hh: .03 + u * .02, roll: -.05 - u * .04, k: 2 }); }
+        if (t > 9.5) { R.ph = 'under'; R.t = 0; R.stakeAt = 6.2; splash(ax, zT - 1.3, 1, 1.6); AU?.mechanicalNoise(.5, 260, .7, .3, 0); AU?.setMuffle?.(true, .2); G.peril?.shake?.(.6); G.line(single ? `(${A} puts a knee in your back and your face in the water.)` : `(${B} puts a knee in your back and your face in the water. Up on the bank, ${A} holds the lantern out so there is light to do it by.)`); }
+        return;
+      }
+      // 2. UNDER: his eyes, his breath. A and D, one then the other, to fight; the hand finds the stake in the mud
+      if (R.ph === 'under') {
+        R.breath -= dt * drain * (R.lift > 0 ? .4 : 1); R.lift = Math.max(0, R.lift - dt);
+        R.th = 1.19 - (R.lift > 0 ? .3 * Math.sin(Math.min(1, R.lift / .45) * Math.PI) : 0);
+        const hd = tHead(), above = hd.y > WY + .04;
+        if (above && !R.gasped) { R.gasped = true; R.breath = Math.min(1, R.breath + .05); AU?.mechanicalNoise(.25, 900, .9, .14, 0); splash(ax, hd.z, .55, 1.2); } if (!above) R.gasped = false;
+        if (R.struggles >= 7 && R.stakeAt > R.t + 1) R.stakeAt = R.t + 1;
+        if (R.t > R.stakeAt && !R.found) { R.found = true; AU?.mechanicalNoise(.2, 300, 1, .1, -.4); G.line('(Your hand, in the mud of the bank, closes round something square and smooth: the white stake. The one the rope was tied to.)'); }
+        R.bt += dt * (1.4 + (1 - R.breath) * 1.8); if (R.bt > 1) { R.bt = 0; AU?.mechanicalTone(52, 34, .16, 'sine', .14 + (1 - R.breath) * .14, 0); if (Math.random() < .5) AU?.mechanicalNoise(.18, 180 + Math.random() * 120, .5, .06, 0); }
+        TP.shot = { pos: hd.clone().add(V(0, .05, 0)), look: hd.clone().add(V(Math.sin(t * 9) * .05 * R.lift, -.75, -.55)), fov: 76 - (1 - R.breath) * 18, hide: true, roll: Math.sin(t * 7.3) * .09 * R.lift * 2 + Math.sin(t * 1.7) * .03 * (1 - R.breath) };
+        drownHud(true, R.breath, R.found ? 'E — THE STAKE' : 'A  D  A  D — FIGHT', above ? .25 : .62 + (1 - R.breath) * .36);
+        if (R.breath <= 0) { R.ph = 'dead'; R.t = 0; G.line('(The water stops being cold.)'); AU?.mechanicalNoise(1.2, 120, .5, .25, 0); }
+        return;
+      }
+      if (R.ph === 'dead') {
+        drownHud(true, 0, '', Math.min(1, .9 + R.t * .1)); TP.shot = { pos: tHead(), look: tHead().add(V(0, -.8, -.5)), fov: 52, hide: true };
+        if (R.t > 2.6 && !R.died) { R.died = true; AU?.setMuffle?.(false, .2); G.die?.('IN THE SCOLO', 'They held you until the water stopped moving, and a while after, to be sure. In the morning the house agreed that you had gone in by yourself, to be with him. Nobody had to lie. By then they all believed it.'); }
+        return;
+      }
+      // 3. THE STAKE: up out of the water, and into the side of his neck, under the ear
+      if (R.ph === 'strike') {
+        const s = R.t; R.th = Math.max(.12, 1.19 - s * 3.2);
+        const nk = neck(), from = tHead().add(V(.55, .05, .2));   // his right arm, swung: the point goes in at the side of the neck
+        if (s < .14) { stake.visible = true; const q = s / .14, dir = nk.clone().sub(from).normalize(); stake.position.copy(from.clone().lerp(nk, .45 + q * .55)).addScaledVector(dir, -.12); stake.lookAt(stake.position.clone().add(dir)); stake.rotateX(-Math.PI / 2); }
+        if (s >= .14 && !R.hit) { R.hit = true; AU?.mechanicalNoise(.09, 520, 2.2, .45, 0); AU?.mechanicalTone(84, 40, .45, 'sine', .3, 0); AU?.setMuffle?.(false, .1); G.peril?.shake?.(1); G.peril?.splat?.(.9); spray(nk, V(-.4, .6, -1).normalize(), 70, 3); drownHud(false); G.line(`(${B} makes a sound that is not a word. ${pr3(b).His} hand goes to ${pr3(b).his} neck and comes away full, and ${pr3(b).he} looks at it the way Franco looked at his.)`); }
+        if (R.hit) { const dir = nk.clone().sub(from).normalize(); stake.position.copy(nk).addScaledVector(dir, .07); stake.lookAt(stake.position.clone().add(dir)); stake.rotateX(-Math.PI / 2); }   // the point in, the white wood standing out of him
+        // the pump: a heart going fast, out through the hole round the wood; harder each time he pulls at it
+        if (R.hit) { R.beat += dt * 2.1; if (R.beat > 1) { R.beat = 0; spray(nk, V(.7 + Math.random() * .3, .5, -.5).normalize(), 40, 2.6); AU?.mechanicalTone(60, 40, .12, 'sine', .12, 0); if (s < 2) G.peril?.splat?.(.25); } if (Math.random() < dt * 30) spray(nk.clone().add(V(0, -.05, 0)), V(0, -1, 0), 1, .3); }
+        cloud.material.opacity = Math.min(.9, s * .16); cloud.scale.setScalar(Math.min(4.2, Math.max(cloud.scale.x, .3 + s * .45)));
+        nb.lookAt = from; if (s > .3) G.peril?.pose?.(nb, 'skullRaise', 'skullRaise', 1);
+        if (s > 2.2) R.fall = Math.min(1, (s - 2.2) / 1.1) ** 2; if (s > 3.3 && !R.splashed) { R.splashed = true; splash(bx, wz + .9, 1, 1.8); AU?.mechanicalNoise(.6, 300, .6, .3, 0); }
+        // out of the water with the arm: the lens comes up off his face and swings with the stake into the neck,
+        // is knocked when it goes in, then creeps round to the wound while it pumps; as the holder goes over,
+        // it sinks with them to the waterline and stays there, close, unsteady, while the water reddens
+        if (s < .14) { const q = s / .14; operate(dt, tHead().add(V(.12, .12, -.08)).lerp(from, q * .45), nk.clone().lerp(stake.position, .3), 46 - q * 6, { snap: s < dt * 1.5, hh: .04, roll: .14 * (1 - q), k: 9, kl: 12 }); }
+        else if (s < 2.3) { if (!R.kicked) { R.kicked = true; OP.kick = 1; } const u = (s - .14) / 2.16, e = u * u * (3 - 2 * u); operate(dt, nk.clone().add(V(.9 - .38 * e, .06 + .08 * e, -.62 + .3 * e)), nk.clone().add(V(-.1, -.12, 0)), 38 - e * 9, { hh: .028 - e * .01, roll: -.05, k: 3 }); }
+        else { const hn = (nb.rig?.head ? nb.rig.head.getWorldPosition(V()) : nb.object.position.clone().add(V(0, 1.4, 0))), u = Math.min(1, (s - 2.3) / 2.2), e = u * u * (3 - 2 * u);
+          operate(dt, V(bx - 1.25 - e * .45, Math.max(WY + .3, hn.y + .25 - e * .55), wz - .55 - e * .35), hn.clone().lerp(V(bx, WY + .1, wz + .6), e * .5), 36 - e * 4, { hh: .018 + e * .008, roll: .05 * e, k: 1.3 }); }
+        if (s > 7) { R.ph = 'drag'; R.t = 0; R.from = nb.object.position.clone(); narrator('The stake had been put in the bank by the Consorzio to measure the water. That night it measured something else: about a hand’s breadth of ' + B + ', and the time it takes a heart to empty a man onto the grass — which is longer than one would think, and was, on this occasion, long enough.', 9); }
+        return;
+      }
+      // 4. AFTER: the same picture as before, the lens letting go; one of them dragging the other up the bank by the collar
+      if (R.ph === 'drag') {
+        const s = R.t, k = Math.min(1, Math.max(0, (s - 2) / 8));
+        if (!single) {
+          if (s < 2) { { const u = Math.min(1, s / 2), e = u * u * (3 - 2 * u); na.object.position.lerpVectors(V(AX, groundAt(AX, AZ).h, AZ), V(bx + .3, groundAt(bx + .3, wz + 1.6).h, wz + 1.6), e); na.object.rotation.set(0, Math.atan2(bx + .3 - AX, wz + 1.6 - AZ), 0); } na.walking = true; if (s > 1.2 && !R.lanternDown) { R.lanternDown = true; lantern.position.set(ax + 1.1, groundAt(ax + 1.1, CZ + 2.3).h + .07, CZ + 2.3); } }
+          else { const zz = wz + 1.6 + k * 3.6; na.object.position.set(bx + .3, groundAt(bx + .3, zz).h, zz); na.object.rotation.set(0, 0, 0); na.walking = s < 10; na.armPose = dragCollar; if (!R.said) { R.said = true; ditchSay(a, `(Down the bank, into the water to the knee, not looking at you. ${pr3(a).He} takes ${B} by the collar and pulls.) Press on it. Press, I said. — No. Don’t you touch ${pr3(b).him}. You’ve done enough touching.`); } }
+        } else if (!R.lanternDown) R.lanternDown = true;
+        const zz = wz + .95 + k * 3.4; nb.object.position.set(bx + (single ? 0 : .1), groundAt(bx, zz).h + .05, zz - (single ? 0 : .7)); nb.object.rotation.set(single ? 1.2 : -1.45, single ? 0 : Math.PI, 0);
+        if (k > 0 && k < 1 && Math.random() < dt * 22) spray(neck(), V(0, -1, 0), 2, .4);
+        cloud.material.opacity = Math.min(.82, .82 * (1 - Math.max(0, s - 9) / 8));
+        // a low tracking shot up the bank in front of them, going backward as they come, the collar and the
+        // heels in the grass; from 8 s it lifts off them and lets go, and they are small against the poplar
+        { const zz2 = wz + .95 + k * 3.4, gp = V(bx + .9, groundAt(bx + .9, zz2 + 1.9).h + .42, zz2 + 1.9), lf = Math.max(0, (s - 8) / 4.5), e = lf * lf * (3 - 2 * lf);
+          operate(dt, gp.add(V(.6 * e, 1.6 * e, 1.8 * e)), V(bx + .1, groundAt(bx, zz2).h + .25 + .3 * (1 - e), zz2 - .35), 40 - e * 6, { hh: .016 - e * .008, roll: -.03 * (1 - e), k: 1.1 }); }
+        if (s > 12.5) drownEnd();
+        return;
+      }
+    } });
+    R.key = (code) => {
+      if (R.ph !== 'under') return R.ph === 'strike' || R.ph === 'drag' || R.ph === 'grab';
+      const side = code === 'KeyA' || code === 'ArrowLeft' ? 'L' : code === 'KeyD' || code === 'ArrowRight' ? 'R' : '';
+      if (side && side !== R.last) { R.last = side; R.struggles++; R.lift = .45; G.peril?.shake?.(.25); splash(ax + (side === 'L' ? -.3 : .3), zT - 1.2, .45, 1); G.audio()?.mechanicalNoise(.15, 600, .8, .1, side === 'L' ? -.5 : .5); return true; }
+      if ((code === 'KeyE' || code === 'Space') && R.found) { R.ph = 'strike'; R.t = 0; return true; }
+      return !!side || code === 'KeyE' || code === 'Space';
+    };
+    function drownEnd() {
+      TP.shot = null; drownHud(false); G.audio()?.setMuffle?.(false, .4);
+      Pb.root.rotation.set(0, Pb.root.rotation.y, 0); Pb.root.rotation.order = 'XYZ'; RITE.drown = null;
+      drops.forEach(d => { if (!d.dead) Z.remove(d.m); }); Z.remove(stake);
+      Z.remove(fill); later(30, () => { lantern.userData.light.intensity = 0; Z.remove(lantern); });
+      for (const n of [na, nb]) { n.object.rotation.set(0, n.object.rotation.y, 0); n.object.rotation.order = 'XYZ'; G.peril?.pose?.(n, null); }
+      nb.wounded = 'neck'; RITE.ditchVictim = b;
+      anchor.position.set(ax, anchor.position.y, CZ + 1.35);
+      G.endStory(); G.resetLook?.(); G.block(false); TP.snap = true;
+      G.flags?.()?.add('ditch-blood'); G.peril?.splat?.(.8); BODY.implicated += .5; raise(.18);
+      X().affect(b, { f: 1.2, g: 1 }, 'At the ditch Tobia put the white stake into your neck.'); if (!single) X().affect(a, { f: .8, g: .6 }, `At the ditch Tobia put the stake into ${B}’s neck.`);
+      X().truths().push(`At the ditch ${single ? B : A + ' and ' + B} tried to drown Tobia where Aurelio was found, so that Aurelio would have gone in by himself. Tobia put the surveyor’s stake into ${B}’s neck.`);
+      G.journal({ id: 'ditch-blood', title: 'The stake', description: `They put my face in the water where the rope was. ${single ? '' : A + ' held the lantern so there would be light to do it by. '}${B} said that if I went in too, then Aurelio went in by himself. My hand found the stake in the mud and I put it into the side of ${B}’s neck, under the ear. It did not bleed. It emptied. ${single ? pr3(b).He + ' crawled up the bank on ' + pr3(b).his + ' own' : A + ' dragged ' + pr3(b).him + ' up the bank by the collar'} and the water round my knees went the colour of the wine at the table.`, kind: 'what happened', zone: 'road' });
+      D.who = who; ditchEnd('struck');
     }
-    if (d < 1.45 && n.object.visible && G.canAct()) {
-      const m = Rq?.motives?.[k]; if (!m) { D.i++; return; }
-      faceTo(n, p.x, p.z, 1, 99); n.walking = false;
-      V2?.strike?.(m, D.i === 0 ? 'knife' : 'grip');
-      D.i++; D.wait = 2.4; D.t = 0;
-      if (D.i >= D.who.length) { D.phase = 'after'; D.t = -6; D.how = 'attacked'; }
-    }
   }
+  function drownKey(code) { return RITE.drown?.key ? RITE.drown.key(code) : false; }
   function ditchEnd(how) {
     const D = RITE.ditch || (RITE.ditch = {}); if (D.phase === 'done') return;
     D.phase = 'done'; D.how = how;
@@ -1416,6 +1741,7 @@ export function createEmptying(G) {
     // v59: what comes next is said by somebody, not shown: one of them, going back up the field
     { const a = (D.who || []).find(k => X().alive(k)); const calm = how !== 'attacked' && how !== 'fled';
       if (a && calm) later(6, () => { ditchSay(a, '(Over ' + pr3(a).his + ' shoulder, already walking.) Come up to the house when you’re done. Somebody isn’t well. You’ve got the car.'); G.nbSeed?.('house-hospital', a, 'somebody isn’t well, up at the house. I have the car'); });
+      else if (how === 'struck') later(16, () => { G.line?.('(From the house, across the field, somebody is shouting for the car. Your car. Somebody will have to drive ' + X().nm(RITE.ditchVictim || a || '') + ', later, when the towel stops working, and it is going to be you.)'); G.nbSeed?.('house-hospital', 'tobia', 'They will want the car. For the neck. I did that'); });
       else later(14, () => { G.line?.('(From the house, across the field, somebody is shouting for the car. Your car.)'); G.nbSeed?.('house-hospital', 'tobia', 'Somebody at the house is shouting for the car. My car'); }); }
     if (how === 'attacked' || how === 'fled') G.journal({ id: 'ditch-who', title: 'Who came down to the ditch', description: `${(D.who || []).map(k => X().nm(k)).join(' and ')} came down from the house while I had the rope in my hand. I said the wrong thing. They came at me by the water where Aurelio was found.` + (how === 'fled' ? ' I ran. They let me go: they know where I sleep.' : ''), kind: 'what happened', zone: 'road' });
     raise(.08);
@@ -1527,6 +1853,7 @@ export function createEmptying(G) {
     const C = RITE.canal || {}, bad = new Set([C.a, C.b, 'primo']);
     const ok = (k) => !bad.has(k) && X()?.alive(k) && X().npcOf(k) && G.people().some(q => q.key === k);
     // the hand opened at the table goes bad; otherwise the glass does its work on somebody else
+    if (RITE.ditchVictim && ok(RITE.ditchVictim)) return [RITE.ditchVictim, 'neck'];   // v62: the stake goes bad first
     if (RITE.gameDone && !RITE.gabriStopped && ok('gabri')) return ['gabri', 'hand'];
     const k = ['ottavio', 'pino', 'livia', 'sergio', 'marta', 'dario', 'franco', 'walter'].find(ok); if (k) return [k, 'glass'];
     // v48: the hospital cannot be skipped, so if the usual ones are gone it is whoever is left at the table
@@ -1556,7 +1883,9 @@ export function createEmptying(G) {
     const N = X().nm(k), p = pr3(k);
     // v50: never said, only shown: the bottle open on the tiles and nothing in it, the pills that missed, the foam
     odProps(n, at, out);
-    const line = why === 'hand'
+    const line = why === 'neck'
+      ? `(${N} is on the floor by ${p.his} chair. The tea towel round ${p.his} neck has gone black and stiff. Nobody called a doctor: a doctor asks how. All evening ${p.he} has been taking the pills for it, with the wine. The bottle under ${p.his} chair is open, and empty.)`
+      : why === 'hand'
       ? `(${N} is on the floor between the chairs. The cloth round ${p.his} hand has gone black. All evening ${p.he} has been taking the pills for it, a few at a time, with the wine. The bottle under ${p.his} chair is open, and empty.)`
       : `(${N} is on the floor by ${p.his} chair. ${p.His} lips are grey and there is something white at the corner of ${p.his} mouth. ${p.He} still has the glass in ${p.his} hand. Under the chair, an amber bottle on its side, and two pink ovals on the tiles.)`;
     RITE.hospital.line = line; RITE.hospital.offerAt = now() + 2.4;   // offered from hospitalTick, and again if you walk off
@@ -1681,7 +2010,10 @@ export function createEmptying(G) {
     const lc = RD.locate(H.pos.x, H.pos.z, H.s); H.s = lc.s; H.lat = lc.lat; H.dist += H.v * dt;
     // the gravel: it shakes the wheel and drags the car; past it, the bank
     if (edge && H.v > 1) { H.verge -= dt; if (H.verge <= 0) { H.verge = .12; A?.mechanicalNoise(.14, 260, .9, .07 + H.v * .006, H.lat > 0 ? .6 : -.6); G.peril?.shake?.(.05 + H.v * .004); } H.steer += (Math.random() - .5) * .25 * dt * H.v; }
-    if (Math.abs(H.lat) > ROAD.shoulder + .12) { if (H.v > 1.6) { startCrash(H, 'bank', Math.sign(H.lat)); return; } H.pos.addScaledVector(rt, -Math.sign(H.lat) * (Math.abs(H.lat) - ROAD.shoulder - .1)); H.v = 0; }
+    // v63: past the gravel there is no wall. Fast, it goes over the lip at once; slow, the front wheels
+    // drop off the edge and the bank takes it all the same, unless he is already steering back onto the road
+    const out = Math.abs(H.lat) - (ROAD.shoulder + .12), outward = Math.abs(H.lat) > Math.abs(H.latPrev ?? H.lat) + 1e-4; H.latPrev = H.lat;
+    if (out > 0 && (H.v > 1.6 || (H.v > .3 && outward) || out > .9)) { startCrash(H, 'bank', Math.sign(H.lat)); return; }
     // the lorry in the other lane
     const T = RD.truck; if (T.on && Math.abs(T.s - H.s) < 4.6 && H.lat < .7) { startCrash(H, 'truck', -1); return; }
     if (T.on && T.s - H.s < 60 && T.s > H.s && !T.honked && H.lat < 1.0) { T.honked = true; A?.mechanicalTone?.(330, 311, 1.4, 'sawtooth', .05, -.3); }
@@ -1744,7 +2076,7 @@ export function createEmptying(G) {
   }
   // ---- off the road: down the bank and into the ditch, or into the lorry. It is not survivable. ----
   function startCrash(H, kind, side) {
-    const A = G.audio(); H.crash = { kind, side, t: 0, v0: Math.max(H.v, 6), p0: H.pos.clone(), hit: false };
+    const A = G.audio(); H.crash = { kind, side, t: 0, v0: Math.max(H.v, kind === 'bank' ? 2.6 : 6), p0: H.pos.clone(), hit: false };
     A?.mechanicalNoise(.9, 2400, 1.6, .18, side * .5);   // the tyres on the grass, then nothing under them
     H.eng?.setRpm?.(4200); G.block(true); speedo(null);
   }
@@ -1837,9 +2169,150 @@ export function createEmptying(G) {
     ], { timeout: 20, onTimeout: () => { X().truths().push(`You did not tell them where ${N} was.`); }, leave: () => { X().truths().push(`You walked away from the table rather than say where ${N} was.`); present.forEach(q => X().affect(q, { f: .2 })); } }));
   }
 
-  // v60: the earplugs set-piece (the fall into the white room) is gone. Nothing teleports Tobia.
-  function plugsTick() {}
-  function intercept() { return false; }
+  // ---------------------------------------------------------------------------------------------
+  // THE EARPLUGS. Everybody at the table has them in; only Tobia does not. He finds them one ear at
+  // a time. Il Bianco gets louder and the silences get longer. The front door does not open. The
+  // cellar hatch does. The fall is first person and slow, into the dark, and he wakes in the cellar.
+  // ---------------------------------------------------------------------------------------------
+  const HATCH = { x: 8.7, z: -6.2 };
+  const earOf = (n) => n?.rig?.head ? n.rig.head.localToWorld(V(.1, .11, 0)) : headOf(n);
+  function plugsTick(dt) {
+    const Pl = RITE.plugs;
+    if (!Pl) {
+      if (RITE.plugsDone || !RITE.hospitalDone || (G.gotLedger && !G.gotLedger()) || now() - (RITE.hospitalAt || 0) < 60) return;
+      if (G.zoneName() !== 'home' || !G.canAct() || X()?.busy() || RITE.hospital?.phase === 'report-due' || soc()?.S?.ui) return;
+      if (G.people().length >= 4) startPlugs();
+      return;
+    }
+    Pl.t += dt;
+    if (Pl.phase === 'notice' || Pl.phase === 'stand') {
+      // the silences lengthen
+      Pl.nextDrop -= dt; if (Pl.nextDrop <= 0) { Pl.drops++; Pl.nextDrop = 9 - Math.min(4, Pl.drops * .6); dropOut(Math.min(4.5, 1.1 + Pl.drops * .45)); }
+      BI.level = Math.min(1, BI.level + dt * .004);
+    }
+    // v64: everyone has orange foam in except Tobia, who has his: Il Primo's pair, from beside his plate
+    if (Pl.phase === 'notice' && !Pl.asked && Pl.t > 2.5 && G.flags?.()?.has('primo-gone') && !soc()?.S?.ui) {
+      Pl.asked = true; const B = X()?.belong?.('earplugs'), where = B?.state === 'carried' ? 'in your pocket' : 'beside your plate, where he put them';
+      soc()?.offerExt?.('HIS EARPLUGS', `(Everyone at the table has orange foam in their ears. Everyone but you. His are ${where}: the orange pair, still the shape of his ears.)`, [
+        ['Leave them out.', () => { X()?.truths?.()?.push('Everyone at the table had their earplugs in. You had his, and left them out.'); }],
+        ['Put them in.', () => watcher(Pl)]
+      ], { timeout: 22, onTimeout: () => {} });
+    }
+    if (Pl.phase === 'watcher') {
+      // the plugs are in. Nothing: not the fridge, not his breath. They get up and come and look at him, close
+      const p = anchor.position, mem = Pl.all.filter(n => n.object.visible), B = G.home().bounds;
+      mem.forEach((n, i) => { const a = i / Math.max(1, mem.length) * Math.PI * 2, r = .85 + (i % 2) * .5;
+        const tx = Math.max(B.minX + .5, Math.min(B.maxX - .5, p.x + Math.cos(a) * r)), tz = Math.max(B.minZ + .5, Math.min(B.maxZ - .5, p.z + Math.sin(a) * r));
+        X().crowdStep(n, tx, tz, .7, dt, mem, { delay: n._plugDelay || 0, stop: .1, face: p }); n.lookAt = tobiaHead(); n.stareUntil = now() + 2; });
+      if (Pl.t > 3 && !Pl.w1) { Pl.w1 = true; G.line('(Through the foam, nothing. Not the fridge. Not the rain on the window. Not your own breath. They are all looking at you now: not at your face. At your ears.)'); }
+      if (Pl.t > 8 && !Pl.w2) { Pl.w2 = true; G.line('(You are the one who watches now. You see their mouths move. You see Franco pick up the knife. You hear it arrive a second late, the way he always said it would.)'); G.peril?.shake?.(.6); }
+      if (Pl.t > 12.5 && !Pl.w3) { Pl.w3 = true; G.block(true); veilTo('#000', 1, 1.2);
+        later(1.4, () => G.end({ id: 'watcher', title: 'The Watcher', copy: 'You put his earplugs in. In the silence they were very gentle with you. They stood round your chair so close you could not see the table, and nobody said anything you could hear, and when it was done Ines put your bowl beside Aurelio’s and set the place again.', small: 'ENDING / THE WATCHER', voice: 'He wore them so the sound could not make a claim on him. It made one on you.',
+          ledger: ['Everyone at the table had their earplugs in.', 'You had his. You put them in.', 'The house did the rest without a sound.'] }));
+        later(4, () => { veilTo('#000', 0, 2.4); G.audio()?.setMuffle?.(false, 1); }); }
+      return;
+    }
+    if (Pl.phase === 'notice') {
+      if (Pl.t > Pl.next && Pl.shot < Pl.order.length) {
+        const n = Pl.order[Pl.shot++], e = earOf(n); Pl.next = Pl.t + 6;
+        TP.witness = { at: e, y: e.y, fov: 16, until: now() + 2.6, close: true };
+        G.attend?.(() => earOf(n), { dur: 2.4, strength: 1, fov: 18, pri: 3, force: true, tag: 'plug' });
+        G.audio()?.mechanicalNoise(.08, 3200, 3, .015, 0);
+      }
+      if (Pl.shot >= Pl.order.length && Pl.t > Pl.next) standUp(Pl);
+      return;
+    }
+    if (Pl.phase === 'stand') {
+      // the hatch swings open on its own
+      const d = G.cellarDoor?.(), pv = d?.doorPivot; if (pv) { if (Pl.pivot0 === undefined) Pl.pivot0 = pv.rotation.y; pv.rotation.y += ((d.openAngle ?? -1.08) - pv.rotation.y) * Math.min(1, dt * 1.2); }
+      const p = anchor.position, away = V(p.x - HATCH.x, 0, p.z - HATCH.z); if (away.lengthSq() < 1e-4) away.set(-1, 0, 0); away.normalize();
+      const side = V(-away.z, 0, away.x), B = G.home().bounds, mem = Pl.order.filter(n => n !== Pl.primo);
+      mem.forEach((n, i) => {
+        if (!n.object.visible) return;
+        const o = n.object.position, off = (i - (mem.length - 1) / 2) * .62;
+        const tx = Math.max(B.minX + .5, Math.min(B.maxX - .5, p.x + away.x * 1.35 + side.x * off)), tz = Math.max(B.minZ + .5, Math.min(B.maxZ - .5, p.z + away.z * 1.35 + side.z * off));
+        // v63: each gets up out of the chair in turn, steps back into the aisle and comes round the table
+        // at a slow walk, a body's width from the next, and stops in a line between him and the front door
+        X().crowdStep(n, tx, tz, .62, dt, mem, { delay: n._plugDelay || 0, stop: .1, face: p, avoid: p, avoidR: 1.05 });
+        n.lookAt = tobiaHead(); n.stareUntil = now() + 2;
+      });
+      if (Math.hypot(p.x - HATCH.x, p.z - HATCH.z) < 1.5 && G.canAct()) fall('went');
+      else if (Pl.t > 120) fall('blank');
+      return;
+    }
+    if (Pl.phase === 'fall') {
+      const k = ease(Pl.t / 2.4); cam.position.y = 1.63 - 2.6 * k; cam.rotation.x = -.25 - .9 * k;
+      if (Pl.t > 3.4 && !Pl.landed) { Pl.landed = true; wake(); }   // v65: straight down into the dark of the cellar. No white room
+      return;
+    }
+    if (Pl.phase === 'wake') {
+      const k = ease(Pl.t / 3.6); cam.position.y = .35 + (1.63 - .35) * k;
+      if (Pl.t > 3.8 && !Pl.up) { Pl.up = true; G.block(false); RITE.plugs = null; RITE.plugsDone = true; }
+    }
+  }
+  function watcher(Pl) {
+    if (!Pl || Pl.phase === 'fall') return;
+    Pl.phase = 'watcher'; Pl.t = 0; TP.witness = null; G.flags?.()?.add('earplugs-in'); X()?.truths?.()?.push('You put Il Primo’s earplugs in. The house killed you in the silence.');
+    const B = X()?.belong?.('earplugs'); if (B?.mesh) B.mesh.visible = false;
+    G.audio()?.setMuffle?.(true, .4); dropOut(14); BI.level = 1;
+    let beat = 0; for (const n of Pl.all) { X().keepHome?.(n); X().crowdReset?.(n); n._plugDelay = beat; beat += .3 + Math.random() * .4; n.posed = true; if (!n.seated) n.object.position.y = 0; }
+  }
+  function startPlugs() {
+    const ps = G.people().map(q => q.npc).filter(n => n.object?.visible), primo = G.first?.();
+    const p = anchor.position, d = (n) => n.object.position.distanceTo(p);
+    const order = ps.filter(n => n !== primo).sort((a, b) => d(a) - d(b)).slice(0, 3); if (primo && ps.includes(primo)) order.push(primo);
+    for (const n of ps) G.setEarplugs?.(n, true);   // silently: it has already happened when he looks
+    RITE.plugs = { phase: 'notice', t: 0, all: ps, order, primo, shot: 0, next: 3, drops: 0, nextDrop: 5 };
+    { const R = soc()?._req; if (R) R.trap = null; }   // v64: a promise to meet somebody somewhere is void now: the house has its own plans for him
+    raise(.1);
+  }
+  function standUp(Pl) {
+    Pl.phase = 'stand'; Pl.t = 0;
+    // v63: they do not all stand on one frame; the nearest first, the rest a beat apart (crowdStep unseats them)
+    let beat = 0; const up = (n) => { X().keepHome?.(n); X().crowdReset?.(n); n._plugDelay = beat; beat += .45 + Math.random() * .5; n.posed = true; if (!n.seated) n.object.position.y = 0; };
+    for (const n of Pl.order) { if (n === Pl.primo) continue; up(n); }
+    // the rest of the house stands too
+    for (const n of Pl.all) { if (n === Pl.primo || Pl.order.includes(n)) continue; up(n); Pl.order.push(n); }
+    Pl.order = Pl.order.filter(n => n === Pl.primo || n.posed); if (Pl.primo) { Pl.order = Pl.order.filter(n => n !== Pl.primo); Pl.order.push(Pl.primo); }
+    G.audio()?.doorCreak?.(); later(.2, () => G.audio()?.mechanicalNoise(.6, 220, .8, .08, .6));
+  }
+  // during the earplugs: nobody hears him, and the only door that opens is the hatch
+  function intercept(item) {
+    const Pl = RITE.plugs; if (!Pl || (Pl.phase !== 'notice' && Pl.phase !== 'stand')) return false;
+    if (item?.type === 'npc') {
+      const k = npcKey(item), N = k === 'primo' ? 'Il Primo' : X()?.nm(k) || item.name, p = pr3(k);
+      G.line(k === 'primo' ? '(Il Primo looks at your mouth, as you might look at a radio with the sound turned down.)' : `(${N} watches your mouth move. ${p.He} does not hear you. There is orange foam in ${p.his} ear.)`);
+      dropOut(.6); return true;
+    }
+    if (item?.type === 'door') {
+      if (item.destination === 'cellar' && Pl.phase === 'stand') { fall('went'); return true; }
+      if (item.destination === 'cellar') { G.line('(The hatch does not lift. Not yet.)'); return true; }
+      G.line('(The door gives a centimetre and stops. Somebody is leaning on it from the other side.)'); G.audio()?.mechanicalNoise(.2, 300, 1, .1, 0); return true;
+    }
+    return false;
+  }
+  function fall(how) {
+    const Pl = RITE.plugs; if (!Pl || Pl.phase === 'fall') return;
+    Pl.phase = 'fall'; Pl.t = 0; Pl.how = how; G.block(true); TP.witness = null;
+    if (how === 'blank') veilTo('#000', 1, .2); else veilTo('#000', 1, 2.2);
+    anchor.position.set(HATCH.x - .6, 0, HATCH.z); cam.rotation.y = -Math.PI / 2; dropOut(4.5);
+  }
+  function wake() {
+    const Pl = RITE.plugs; if (!Pl) return;
+    G.enterZone('cellar', [0, 0, 5.5]); Pl.phase = 'wake'; Pl.t = 0; G.block(true);
+    cam.position.set(0, .35, 0); cam.rotation.set(.3, 0, .2); G.resetLook?.();
+    veilTo('#000', 0, 3.2);
+    G.bleed?.(); G.audio()?.mechanicalTone(4100, 4000, 9, 'sine', .01, 0);
+    BI.level = Math.max(.4, BI.level - .4);
+    for (const n of Pl.all) { G.setEarplugs?.(n, false); n.walking = false; if (n.posed && n !== Pl.primo) { n.posed = false; n.lookAt = null; X()?.returnHome?.(n); } }
+    const d = G.cellarDoor?.(); if (d?.doorPivot && Pl.pivot0 !== undefined) d.doorPivot.rotation.y = Pl.pivot0;
+    BODY.implicated += .5; X()?.set?.('earplugs-vigil');
+    X()?.truths()?.push(Pl.how === 'went' ? 'Everyone at the table had earplugs in. You did not. You went down the hatch.' : 'Everyone at the table had earplugs in. You did not. You do not remember the hatch.');
+    const mem = Pl.how === 'went'
+      ? ['I went down the hatch on my own. I remember choosing it.', 'I also remember a hand, flat, between my shoulder blades.', 'There is no ladder under the hatch. There are eleven steps. I counted them coming up, not going down.']
+      : ['I do not remember going to the hatch.', 'They were standing round me, close, all of them, with the orange in their ears.', 'Somebody says I walked. My knees say I did not.'];
+    G.journal({ id: 'earplugs', title: 'The earplugs', description: mem.join(' ') + ' When I could see again I was on the cellar floor, and the platter was turning.', kind: 'witness account', zone: 'cellar' });
+  }
 
   // ---------------------------------------------------------------------------------------------
   // v50 — SATRAGNOSIUM. The house takes it the way it takes bread: at the table, without comment, from
@@ -1984,7 +2457,8 @@ export function createEmptying(G) {
   const MISSIONS = [
     ['game', () => !!RITE.gameDone, 'THE KNIFE AND THE TAPE — SIT AT THE TABLE IN THE HOUSE. WAIT FOR THE RECORDER.'],
     ['canal', () => !!RITE.canalDone, 'THE DITCH — BEHIND THE FARMHOUSE, ACROSS THE FIELD TO THE SOUTH-WEST: THE DITCH UNDER THE BIG POPLAR. LOOK DOWN INTO THE WATER BY THE WHITE STAKE (E).'],
-    ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.']
+    ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.'],
+    ['plugs', () => !!RITE.plugsDone, 'THE EARPLUGS — GO BACK TO THE TABLE. LISTEN TO THE ROOM.']
   ];
   function pending() { return MISSIONS.filter(([, done]) => !done()).map(([id, , hint]) => ({ id, hint })); }
   // v51: what the house needs from Tobia this minute, if anything is under way (for the objective panel)
@@ -1996,13 +2470,14 @@ export function createEmptying(G) {
     if (RITE.game) return RITE.game.phase === 'offer' ? 'THE KNIFE IS ON THE CLOTH. STEP UP AND LAY YOUR HAND DOWN (E), OR WALK AWAY.' : 'THE KNIFE AND THE TAPE. STAY AT THE TABLE.';
     const Dt = RITE.ditch;
     if (Dt && !RITE.canalDone) {
-      if (Dt.phase === 'attack') return 'THEY ARE COMING AT YOU. WATCH FOR THE BLADE AND THE HANDS — OR RUN (SHIFT) AWAY FROM THE DITCH.';
+      if (Dt.phase === 'drown') return 'THEY ARE PUTTING YOU IN THE WATER. FIGHT (A / D), AND FIND THE STAKE (E).';
       if (Dt.phase === 'ask') return 'THEY WANT TO KNOW WHAT YOU ARE DOING WITH THE ROPE. ANSWER THEM.';
       if (Dt.phase === 'come') return 'STAY BY THE DITCH. THEY HAVE COME DOWN FROM THE HOUSE TO SEE WHAT YOU ARE DOING.';
       if (Dt.phase === 'after') return 'BY THE DITCH. LET THEM GO BACK UP TO THE HOUSE.';
       return 'STAY BY THE DITCH. READ WHAT WAS TIED TO THE ROPE.';
     }
     if (RITE.canalTold === 'asking') return 'THEY ARE ASKING WHAT YOU SAW AT THE CANAL. ANSWER THEM.';
+    if (RITE.plugs) return RITE.plugs.phase === 'stand' ? 'THE HATCH IS OPEN. IT IS THE ONLY DOOR THAT IS.' : 'AT THE TABLE. LISTEN TO THE ROOM.';
     const O = RITE.pills?.offer; if (O?.phase === 'wait') return `${N(O.k)} IS WAITING FOR YOU BY THE WALL IN THE YARD.`;
     return null;
   }
@@ -2113,15 +2588,17 @@ export function createEmptying(G) {
     return { pos, look: C.clone().addScaledVector(fwd, .12).setY(1.36), fov: 33 - 4 * k, rate: 2.2, key: 'find-b' };
   }
 
+  // v64: the night Il Primo disappears (js/primo.js)
+  const PN = createPrimoNight(G, { TP, RITE, X, soc, later, veilTo, dropOut, now, tobiaHead, headOf, npcKey, anchor, cam, override, release, SPOT, WY, CZ });
   return {
-    update: (dt) => { update(dt); spurtTick(dt); pillTick(dt); autoTick(); carryTick(); fewTick(dt); if (RITE.aurelio && !RITE.aurelio.whole && X()?.has('skull-given')) completeAurelio(); },
-    renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept, find, get finding() { return !!FIND.on; },
+    update: (dt) => { update(dt); PN.update(dt); spurtTick(dt); pillTick(dt); autoTick(); carryTick(); fewTick(dt); if (RITE.hemoPending && !RITE.hemoDone && G.zoneName() === 'home' && G.canAct() && soc()?.seated && !RITE.game) hemorrhage(RITE.hemoPending === true ? 'self' : RITE.hemoPending); if (RITE.aurelio && !RITE.aurelio.whole && X()?.has('skull-given')) completeAurelio(); },
+    renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept: (it) => intercept(it) || PN.intercept(it), primo: PN, find, get finding() { return !!FIND.on; },
     get third() { return TP.on; }, get busy() { return !!(RITE.game && RITE.game.phase !== 'offer' && RITE.game.phase !== 'gabri'); }, get mode() { return TP.mode; },
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
     urgent: () => urgent(),
     _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
-    _start: startGame, _canal: (live = true) => startCanal(live), _ditch: () => RITE.ditch, _ditchStart: () => ditchStart(), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
-    _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
-    _now: () => now(), _find: () => FIND.on && { t: FIND.on.t, obj: FIND.on.obj.position.toArray(), body: body().root.position.toArray(), cam: TP.pos.toArray(), look: TP.look.toArray(), seated: !!soc()?.seated }, _faceCam: FACE_CAM, _handsCam: HANDS_CAM
+    _start: startGame, _canal: (live = true) => startCanal(live), _ditch: () => RITE.ditch, _ditchStart: () => { RITE.ditch = RITE.ditch || { phase: 'wait', t: 0 }; ditchStart(); }, _drown: (how = 'accuse') => { const D = RITE.ditch || (RITE.ditch = {}); D.who = ditchPair(); D.phase = 'drown'; drownStart(D, how); return D.who; }, _drownKey: (c) => drownKey(c), _dbgShot: (o) => { TP.dbgShot = o ? { pos: V(...o.pos), look: V(...o.look), fov: o.fov } : null; }, _drownR: () => RITE.drown, _cold: (w) => ditchCold(w || ditchPair()), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
+    _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _hospR: () => RITE.hospital, _tp: () => TP, _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
+    _now: () => now(), _find: () => FIND.on && { t: FIND.on.t, obj: FIND.on.obj.position.toArray(), body: body().root.position.toArray(), cam: TP.pos.toArray(), look: TP.look.toArray(), seated: !!soc()?.seated }, _hemo: (how = 'self') => { RITE.hemoDone = false; hemorrhage(how); }, _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
   };
 }

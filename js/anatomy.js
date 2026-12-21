@@ -102,26 +102,81 @@ export function bustGeometry() { const g = new THREE.SphereGeometry(1, 18, 14); 
 // Finger proportions (Kapandji): proximal, middle+distal phalanges; the middle finger is the
 // longest; at rest the flexion increases from index to little finger.
 const FINGERS = [{ x: .027, l1: .041, l2: .042, r: .0088, rest: [.32, .38] }, { x: .009, l1: .046, l2: .046, r: .0092, rest: [.38, .45] }, { x: -.009, l1: .043, l2: .043, r: .0088, rest: [.46, .52] }, { x: -.026, l1: .035, l2: .035, r: .0078, rest: [.55, .62] }];
+// v63: a hand with its bones in it. Three phalanges to each finger (proximal, middle, distal, roughly
+// 5:3:2.4), the distal joint following the middle one (DIP ≈ ⅔ PIP, the coupling of the flexor tendons);
+// each segment tapers and flattens toward the tip, with a pad on the palm side and a nail on the back;
+// the knuckle heads stand proud on the back of the hand; the palm is arched, thicker at the thenar and
+// hypothenar pads and thin in the hollow; the thumb has its metacarpal inside the thenar pad and two
+// phalanges, and opposes across the palm.
+function seg(len, r0, r1, skin, flat = .82) {
+  // a tapered phalanx along -y from its joint: one turned surface, rounded at both ends (the joint
+  // heads), flattened front to back; the next segment's rounded head sits inside this one's end
+  const pts = [], N = 5;
+  for (let i = N; i >= 0; i--) { const f = (i / N) * Math.PI / 2; pts.push(new THREE.Vector2(r1 * Math.cos(f), -len - r1 * Math.sin(f) * .9)); }
+  for (let i = 0; i <= N; i++) { const f = (i / N) * Math.PI / 2; pts.push(new THREE.Vector2(r0 * Math.cos(f), r0 * Math.sin(f) * .9)); }
+  pts[0].x = 0; pts[pts.length - 1].x = 0;
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), skin); m.scale.z = flat; m.castShadow = true;
+  const g = new THREE.Group(); g.add(m); return g;
+}
 export function buildHand(wr, skin, k, sd, female = false) {
   const s = female ? .91 : 1, H = { fingers: [], thumb: null };
-  const palm = new THREE.Mesh(loft(oriented([R(0, .028 * s, .015 * s, .016 * s), R(-.03 * s, .039 * s, .015 * s, .017 * s), R(-.07 * s, .042 * s, .012 * s, .015 * s), R(-.088 * s, .04 * s, .01 * s, .012 * s)]), 12, 2.6), skin);
+  // the palm: wrist to knuckles, arched (dorsum convex, palm hollow), wider across the knuckles
+  const palm = new THREE.Mesh(loft(oriented([R(0, .027 * s, .016 * s, .017 * s), R(-.016 * s, .034 * s, .016 * s, .017 * s), R(-.04 * s, .041 * s, .013 * s, .016 * s), R(-.068 * s, .044 * s, .011 * s, .015 * s), R(-.084 * s, .042 * s, .01 * s, .013 * s), R(-.091 * s, .036 * s, .008 * s, .01 * s)]), 14, 2.4), skin);
   palm.castShadow = true; wr.add(palm); H.palm = palm;
+  // thenar (the thumb's pad) and hypothenar pads on the palm side (-z)
+  const then = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), skin); then.scale.set(.017 * s, .03 * s, .012 * s); then.position.set(-sd * .019 * s, -.03 * s, -.008 * s); then.rotation.z = -sd * .35; wr.add(then);
+  const hyp = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), skin); hyp.scale.set(.012 * s, .03 * s, .009 * s); hyp.position.set(sd * .026 * s, -.042 * s, -.006 * s); wr.add(hyp);
   FINGERS.forEach((F, i) => {
+    const r = F.r * s, L = F.l1 + F.l2, l1 = F.l1 * s, l2 = L * .32 * s, l3 = L * .21 * s + .004;
     const base = new THREE.Group(); base.position.set(-sd * F.x * s, -.086 * s, .002); wr.add(base); // index next to the thumb
-    const p = new THREE.Mesh(new THREE.CapsuleGeometry(F.r * s, F.l1 * s - 2 * F.r * s, 3, 8), skin); p.position.y = -F.l1 * s / 2; base.add(p);
-    const mid = new THREE.Group(); mid.position.y = -F.l1 * s; base.add(mid);
-    const d = new THREE.Mesh(new THREE.CapsuleGeometry(F.r * .88 * s, F.l2 * s - 2 * F.r * s, 3, 8), skin); d.position.y = -F.l2 * s / 2; mid.add(d);
-    const nail = new THREE.Mesh(new THREE.SphereGeometry(F.r * .75 * s, 6, 4), skin); nail.scale.set(1, 1.3, .35); nail.position.set(0, -F.l2 * s + .007, F.r * .7 * s); mid.add(nail);
-    base.rotation.z = sd * (i - 1.3) * .045; H.fingers.push({ base, mid, rest: F.rest });
+    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(r * 1.08, 10, 7), skin); knuckle.position.set(0, .002, .005); knuckle.scale.set(1, .9, .9); wr.add(knuckle); knuckle.position.add(base.position);
+    base.add(seg(l1, r, r * .9, skin));
+    const mid = new THREE.Group(); mid.position.y = -l1; base.add(mid); mid.add(seg(l2, r * .9, r * .8, skin));
+    const tip = new THREE.Group(); tip.position.y = -l2; mid.add(tip); tip.add(seg(l3, r * .8, r * .7, skin, .78));
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(r * .72, 8, 6), skin); pad.scale.set(.95, 1.4, .6); pad.position.set(0, -l3 * .6, -r * .3); tip.add(pad);
+    const nail = new THREE.Mesh(new THREE.SphereGeometry(r * .7, 8, 5), skin); nail.scale.set(.95, 1.25, .28); nail.position.set(0, -l3 * .62, r * .55); tip.add(nail);
+    base.rotation.z = sd * (i - 1.3) * .045; H.fingers.push({ base, mid, tip, rest: F.rest });
   });
   // the palm faces back (-z) when the arm hangs, so the thumb and index are on the medial side (-sd)
-  const tb = new THREE.Group(); tb.position.set(-sd * .03 * s, -.022 * s, .012); tb.rotation.set(.35, -sd * .5, -sd * .55); wr.add(tb);
-  const t1 = new THREE.Mesh(new THREE.CapsuleGeometry(.011 * s, .022 * s, 3, 8), skin); t1.position.y = -.022 * s; tb.add(t1);
-  const tm = new THREE.Group(); tm.position.y = -.042 * s; tb.add(tm);
-  const t2 = new THREE.Mesh(new THREE.CapsuleGeometry(.0095 * s, .016 * s, 3, 8), skin); t2.position.y = -.015 * s; tm.add(t2);
-  H.thumb = { base: tb, mid: tm, rest: [tb.rotation.x, tb.rotation.y, tb.rotation.z] };
-  [palm].forEach(m => { m.castShadow = true; });
+  const tb = new THREE.Group(); tb.position.set(-sd * .026 * s, -.02 * s, .006); tb.rotation.set(.35, -sd * .5, -sd * .55); wr.add(tb);
+  tb.add(seg(.036 * s, .0135 * s, .0118 * s, skin, .9));                           // the first metacarpal, inside the pad
+  const tm = new THREE.Group(); tm.position.y = -.036 * s; tb.add(tm); tm.add(seg(.029 * s, .0112 * s, .0102 * s, skin));
+  const tt = new THREE.Group(); tt.position.y = -.029 * s; tm.add(tt); tt.add(seg(.025 * s, .0102 * s, .0088 * s, skin, .78));
+  const tn = new THREE.Mesh(new THREE.SphereGeometry(.0078 * s, 8, 5), skin); tn.scale.set(1, 1.25, .3); tn.position.set(0, -.016 * s, .0058 * s); tt.add(tn);
+  H.thumb = { base: tb, mid: tm, tip: tt, rest: [tb.rotation.x, tb.rotation.y, tb.rotation.z] };
   return H;
+}
+// v63: a handle held in a power grip lies across the palm, obliquely (from the heel of the hand on the
+// little-finger side to the root of the index), inside the curl of the fingers, the thumb wrapped over
+// it; the blade comes out between thumb and index at that angle to the fingers, its edge toward the
+// fingertips. Objects are modelled with the handle centred on the origin along +z, the blade beyond
+// z = .06 and the edge toward -y. sd: the hand's side (the thumb is on -sd); deg: the handle's angle
+// from the line across the palm toward the fingers.
+export function seatInFist(g, sd, deg = 25) {
+  const a = deg * Math.PI / 180, blade = new THREE.Vector3(-sd * Math.cos(a), -Math.sin(a), 0), edge = new THREE.Vector3(sd * Math.sin(a), -Math.cos(a), 0);
+  const y = edge.clone().negate(), x = new THREE.Vector3().crossVectors(y, blade);
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, blade));
+  g.position.set(0, -.078, -.032);   // the axis of the curled fingers, against the palm (fitted to the 'hold' flexions)
+}
+// v63: put a hand on something. Two-bone IK in world space: the shoulder aims the upper arm so that the
+// elbow (folded by the law of cosines for the distance) carries the wrist to the target, the elbow
+// swinging toward the pole (out to the side and up, for hands pushing down on something in front).
+// Sets the shoulder quaternion and elbow flexion, blended by w; settleArms smooths it afterwards.
+const _rq = new THREE.Quaternion(), _rm = new THREE.Matrix4();
+export function reachArm(P, i, T, pole, w = 1) {
+  const A = P.arms[i]; if (!A) return; const k = P.k || 1;
+  P.root.updateMatrixWorld(true);
+  const S = A.sh.getWorldPosition(new THREE.Vector3()), sc = A.sh.getWorldScale(new THREE.Vector3()).y, aw = .3 * k * sc, bw = .27 * k * sc;
+  const D = T.clone().sub(S), d0 = D.length() || 1, dn = D.divideScalar(d0), d = Math.max(Math.abs(aw - bw) + .02, Math.min(d0, (aw + bw) * .985));
+  const al = Math.acos(clamp((aw * aw + d * d - bw * bw) / (2 * aw * d), -1, 1)), flex = Math.PI - Math.acos(clamp((aw * aw + bw * bw - d * d) / (2 * aw * bw), -1, 1));
+  const perp = pole.clone().addScaledVector(dn, -pole.dot(dn)); if (perp.lengthSq() < 1e-8) perp.set(0, 1, 0); perp.normalize();
+  const U = dn.clone().multiplyScalar(Math.cos(al)).addScaledVector(perp, Math.sin(al)).normalize();
+  const E = S.clone().addScaledVector(U, aw), F = S.clone().addScaledVector(dn, d).sub(E).normalize();
+  const y = U.clone().negate(), z = F.clone().addScaledVector(U, -F.dot(U)); if (z.lengthSq() < 1e-8) z.copy(perp).negate(); z.normalize();
+  const x = new THREE.Vector3().crossVectors(y, z);
+  _rq.setFromRotationMatrix(_rm.makeBasis(x, y, z));
+  const q = A.sh.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(_rq);
+  A.sh.quaternion.slerp(q, w); A.el.rotation.set(A.el.rotation.x + (-flex - A.el.rotation.x) * w, A.el.rotation.y * (1 - w), A.el.rotation.z * (1 - w));
 }
 // Hand shapes: flexion of each finger's MCP (base) and PIP/DIP (mid) joints in radians, and
 // thumb opposition. relaxed = the resting cascade; open = palm-up open hand (Müller 2004);
@@ -135,17 +190,25 @@ export const HANDSHAPES = {
   purse: { f: [[.95, .55], [.9, .6], [.95, .6], [1.0, .62]], t: .9 },
   ring: { f: [[.9, 1.0], [.25, .2], [.3, .25], [.35, .3]], t: .85 },
   point: { f: [[0, .03], [1.4, 1.6], [1.45, 1.6], [1.5, 1.6]], t: .6 },
-  fist: { f: [[1.45, 1.65], [1.5, 1.7], [1.5, 1.7], [1.5, 1.7]], t: .8 },
+  fist: { f: [[1.45, 1.65, 1.05], [1.5, 1.7, 1.1], [1.5, 1.7, 1.1], [1.5, 1.7, 1.1]], t: .8, th: [1.2, .2, .3, .65, .45] },
   grip: { f: [[.9, .8], [.95, .85], [1.0, .9], [1.05, .95]], t: .6 },
+  // v63: a power grip round a handle about 3 cm thick (a knife, a torch): fingers wrapped, the thumb over them
+  hold: { f: [[.7, 1.225, .8], [.975, 1.4, .91], [1.175, 1.25, .81], [1.35, .825, .54]], t: 1, th: [1.05, .25, .35, .55, .5] },
 };
 export function poseHand(H, shape, w = 1, dt = 1, sd = 1) {
   if (!H) return; const S = HANDSHAPES[shape] || HANDSHAPES.relaxed, a = Math.min(1, dt * 12);
   H.fingers.forEach((F, i) => {
     const tgt = S.f ? S.f[i] : F.rest, m1 = F.rest[0] + (tgt[0] - F.rest[0]) * w, m2 = F.rest[1] + (tgt[1] - F.rest[1]) * w;
-    F.base.rotation.x += (m1 - F.base.rotation.x) * a; F.mid.rotation.x += (m2 - F.mid.rotation.x) * a;
+    F.base.rotation.x += (m1 - F.base.rotation.x) * a; F.mid.rotation.x += (m2 - F.mid.rotation.x) * a; if (F.tip) { const r3 = F.rest[1] * .68, m3 = tgt[2] !== undefined ? r3 + (tgt[2] - r3) * w : m2 * .68; F.tip.rotation.x += (m3 - F.tip.rotation.x) * a; }
     const sp = (S.spread ? .12 : 0) * w; F.base.rotation.z += ((sd * (i - 1.3) * (.045 + sp)) - F.base.rotation.z) * a;
   });
-  const T = H.thumb, op = (S.t || 0) * w; T.base.rotation.x += (T.rest[0] + op * .6 - T.base.rotation.x) * a; T.base.rotation.y += (T.rest[1] * (1 - op * .6) - T.base.rotation.y) * a; T.mid.rotation.x += (op * .5 - T.mid.rotation.x) * a;
+  const T = H.thumb, op = (S.t || 0) * w;
+  if (S.th) {   // an explicit thumb: flexed across the palm, wrapped over the fingers
+    const L = (r, v) => r + (v - r) * w, th = S.th;
+    T.base.rotation.x += (L(T.rest[0], th[0]) - T.base.rotation.x) * a; T.base.rotation.y += (L(T.rest[1], T.rest[1] * th[1]) - T.base.rotation.y) * a; T.base.rotation.z += (L(T.rest[2], T.rest[2] * th[2]) - T.base.rotation.z) * a;
+    T.mid.rotation.x += (th[3] * w - T.mid.rotation.x) * a; if (T.tip) T.tip.rotation.x += (th[4] * w - T.tip.rotation.x) * a; return;
+  }
+  T.base.rotation.x += (T.rest[0] + op * .6 - T.base.rotation.x) * a; T.base.rotation.y += (T.rest[1] * (1 - op * .6) - T.base.rotation.y) * a; T.base.rotation.z += (T.rest[2] - T.base.rotation.z) * a; T.mid.rotation.x += (op * .5 - T.mid.rotation.x) * a; if (T.tip) T.tip.rotation.x += (op * .45 - T.tip.rotation.x) * a;
 }
 
 // ---- shoes: a last, heel to toe along +z, sole at y = -0.055 below the ankle ----

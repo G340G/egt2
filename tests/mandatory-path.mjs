@@ -11,9 +11,9 @@
 // What it does: serves the repository on a local static server, opens the game
 // in Chromium (Playwright) with ?test, and walks the one road to the record
 // (STORY.md): the porch, the first three clues, the knife and the tape, the
-// empty chair and "where is he?", the road, the church and its candles, the
-// Widow and the voice on the machine, the dark room, the ditch, the hospital
-// drive, Il Primo's ledger and the tea among the hooks, and the platter.
+// night Il Primo goes out for a smoke and "where is he?", the porch, the
+// church and its candles, the Widow and the Discman, the dark room, the ditch,
+// the hospital drive, Il Primo's ledger, the earplugs, and the platter.
 //
 // Nothing in the game is switched off. The house's social life, the tragedies
 // and the timers all run as in play; the bot only stands where a player would
@@ -144,6 +144,9 @@ await page.evaluate((busy) => {
         if (RX.chain) { const w = RX.chain.steps[RX.chain.i]; if (w) { E.reflexKey(w[0]); did.push('escape: ' + w[0]); } }
         else if (RX.t >= RX.open && RX.t <= RX.close) { const k = Object.keys(RX.def.keys)[0]; E.reflexKey(k); did.push('reflex: ' + k); }
       }
+      // v62: held under at the ditch: fight (A, D), and when the hand finds the stake, use it
+      const Dr = E.emptying().RITE.drown;
+      if (Dr?.ph === 'under') { const m = E.emptying(); if (Dr.found) { m._drownKey('KeyE'); did.push('the stake'); } else { m._drownKey(Dr.last === 'L' ? 'KeyD' : 'KeyA'); } }
       // the intruder in the dark room: into the wardrobe, doors shut, torch off; out when he has gone
       const obj = $('objective-text').textContent;
       if (/^HIDE: THE WARDROBE/.test(obj) && zoneName() === 'darkroom') {
@@ -213,13 +216,15 @@ async function run() {
   await until('the knife is laid in front of Tobia', rite('R.game?.phase === "offer" || R.gameDone'), { max: 300, chunk: 1000 });
   await until('he does not take it; the knife goes back', rite('R.gameDone'), { max: 120, chunk: 1000 });
 
-  section('THE EMPTY CHAIR');
+  section('THE NIGHT HE WENT OUT FOR A SMOKE');
   await page.evaluate(() => { window.__bot.prefer = /^“Ask /; });   // name somebody: the house turns on them, not on the bot
-  await until('the lamp goes out; his chair is empty', flag('primo-gone'), { max: 200, chunk: 1000 });
+  await until('Il Primo goes out for a smoke', flag('primo-gone'), { max: 400, chunk: 1000 });
   await until('"where is he?" is answered', flag('doubt-answered'), { max: 150, chunk: 1000 });
 
   section('ACT II — THE ROAD, THE CHURCH, THE WIDOW');
   await door('home', 'road');
+  await task('his watch on the porch table', 'road', 'primo-watch', flag('porch-watch'));
+  await task('where the wet footprints stop', 'road', 'primo-prints-end', flag('prints-end'));
   await task('clue: the 1977 newspaper', 'road', 'clipping', clue('clipping'));
   await door('road', 'church');
   await task('talk to Don Remo', 'church', 'npc_don_remo', flag('talked-remo'));
@@ -231,7 +236,7 @@ async function run() {
   await door('road', 'ruin');
   await task('talk to the widow', 'ruin', 'npc_the_widow', flag('talked-widow'));
   await task('clue: the burned photograph', 'ruin', 'photo', clue('photo'));
-  await task('clue: the answering machine (his voice, tonight)', 'ruin', 'voicemail', clue('voicemail'));
+  await task('clue: the Discman', 'ruin', 'voicemail', clue('voicemail'));
   await door('ruin', 'road');
   await until('seven clues: the hatch opens', () => window.__epi.collected.size >= 7, { max: 5 });
 
@@ -269,11 +274,13 @@ async function run() {
   await door('home', 'road');
   await door('road', 'abattoir');
   await task('clue: Il Primo’s ledger (tonight)', 'abattoir', 'butcher-ledger', clue('butcher-ledger'));
-  await task('Il Primo, among the hooks: the tea', 'abattoir', 'npc_the_first', flag('first-tea'), { max: 300 });
   await door('abattoir', 'road');
   await door('road', 'home');
+  await atTable();
+  await page.evaluate(() => { window.__bot.prefer = /^“Ask |leave them out/i; });
+  await until('the earplugs: the fall, and the cellar', rite('R.plugsDone'), { max: 500, chunk: 1000 });
   await until('nothing left in the house', () => window.__epi.emptying().pending().length === 0, { max: 60 });
-  await door('home', 'cellar');
+  if (!(await page.evaluate(inZone('cellar')))) await door('home', 'cellar');
   await task('listen to the White', 'cellar', 'listen', flag('listened-to-white'));
   await until('an ending', () => !!window.__bot.state().ended, { max: 400, chunk: 1000, endOk: true });
   const st = await state(); if (st.ended !== 'ending') throw new Stuck(`expected an ending, got ${st.ended}`);

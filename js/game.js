@@ -8,6 +8,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { PEOPLE, LIVED_MOMENTS, HOUSE_WORDS, JOBS, SUBCULTURE, CORRUPTION, SOCIAL, BIANCO, personFor } from './people.js';
 import { makePerson, updatePerson, personalize, leatherJacket, faceShadows, perfectoOpen, poseHand, settleArms } from './rig.js';
+import { seatInFist, buildHand as anatomicalHand } from './anatomy.js';
 import { armAngles } from './expression.js';
 import * as PILLS from './pills.js';
 import { buildWardrobe } from './wardrobe.js';
@@ -16,6 +17,8 @@ import { createEmptying } from './emptying.js';
 import { createNotebook } from './notebook.js';
 import { createOutings } from './outings.js';
 import { createVanishing } from './vanishing.js';
+import { createNotebookUI } from './notebookui.js';
+import { createDiscman } from './discman.js';
 import { buildProvinciale } from './drive.js';
 import * as TREES from './trees.js';
 let PROV = null;
@@ -46,6 +49,12 @@ const TEST_MODE = new URLSearchParams(location.search).has('test');
 // field, no lens distortion, fewer lights, a lower render resolution and at most 30 frames a second.
 const LOW_STRAIN = (() => { try { return localStorage.getItem('epi-lowstrain') === '1'; } catch (e) { return false; } })();
 const lowFx = new URLSearchParams(location.search).has('lowfx') || LOW_STRAIN;
+// v61 — lighter lens. The depth of field reuses the depth of the main render (no second pass over the
+// scene) and takes 17 samples instead of 41; bloom works on a quarter of the pixels; the Glitch and Bacon
+// grades are one shader; lamp (point-light) shadows are redrawn every fourth frame. ?fx=classic brings
+// back the previous chain to compare; ?prof shows what each pass costs on this GPU.
+const FX_CLASSIC = new URLSearchParams(location.search).get('fx') === 'classic';
+const PROF_ON = new URLSearchParams(location.search).has('prof');
 const candles = [], rituals = [], tools = new Set(), seenMissions = new Set(), chapterCardsShown = new Set();
 let HEAD_TEX = null, JUMP_URL = null, PAINT_TEX = {}, atmo = { zone: null, nodes: [], timers: [], gain: null }, zoomPulse2 = 0;
 // v29: what an answer gives (a map, a key, a breath). An answer that goes badly no longer throws a
@@ -62,7 +71,7 @@ const CHOICE_EFFECTS = {
   anna: ['good:map', 'bad:none']
 };
 const camDir2 = new THREE.Vector3();
-let society = null, notebook = null, outings = null, zoneEntry = null;
+let society = null, notebook = null, outings = null, zoneEntry = null, nbUI = null, discman = null;
 let emptying = null, vanishing = null, emptyBlock = false, dialogueNpc = null;   // v41: the rites of emptying and the third-person view
 let bokeh = null, zoomPulse = 0, presence = 0, presenceWarned = false, nearFlag = false, beatTimer = 0;
 let stalker = null, stalkerZone = null, digEntry = null, digProgress = 0, digDone = false, candlesLit = 0;
@@ -141,7 +150,8 @@ let lastDayAnnouncement = '';
 
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: FX_CLASSIC,   // v61: the scene is drawn into the composer's targets, so MSAA on the canvas only ever smoothed the final full-screen quad
+    alpha: false, powerPreference: 'high-performance' });
 } catch (error) {
   const fatal = $('fatal');
   fatal.textContent = `WEBGL IS UNAVAILABLE.\nOpen the game in an up-to-date desktop browser with hardware acceleration enabled.\nDetails: ${error.message}`;
@@ -218,10 +228,63 @@ const GlitchShader = {
       gl_FragColor=vec4(col+grain,1.0);
     }`
 };
+// v61 — the depth of field, rebuilt for what it is used for here: the same focus, aperture and maximum blur
+// as three's BokehPass (the same circle: at most 0.4 * maxblur of the width, ~3 px), but it reads the depth
+// the main render has already written instead of drawing the whole scene a second time, and it takes 17
+// samples (two rings, bilinear) instead of 41. Pixels with less than a third of a pixel of blur are copied.
+const LensShader = {
+  uniforms: { tColor: { value: null }, tDepth: { value: null }, focus: { value: 4.5 }, aperture: { value: 0.00016 }, maxblur: { value: 0.0045 }, nearClip: { value: .08 }, farClip: { value: 190 }, aspect: { value: 1 }, texelX: { value: 1 / 1920 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    #include <packing>
+    varying vec2 vUv; uniform sampler2D tColor; uniform sampler2D tDepth;
+    uniform float focus; uniform float aperture; uniform float maxblur; uniform float nearClip; uniform float farClip; uniform float aspect; uniform float texelX;
+    void main(){
+      float viewZ = perspectiveDepthToViewZ(texture2D(tDepth, vUv).x, nearClip, farClip);
+      float b = abs(clamp((focus + viewZ) * aperture, -maxblur, maxblur));
+      vec3 c = texture2D(tColor, vUv).rgb;
+      if (b * 0.4 < texelX * 0.33) { gl_FragColor = vec4(c, 1.0); return; }
+      vec2 R = vec2(1.0, aspect) * b * 0.4;          // BokehShader's disc: round in pixels
+      vec3 acc = c;
+      for (int i = 0; i < 10; i++) { float a = float(i) * 0.6283185; acc += texture2D(tColor, vUv + vec2(cos(a), sin(a)) * R * 0.95).rgb; }
+      for (int i = 0; i < 6; i++) { float a = float(i) * 1.0471976 + 0.5235988; acc += texture2D(tColor, vUv + vec2(cos(a), sin(a)) * R * 0.55).rgb; }
+      gl_FragColor = vec4(acc / 17.0, 1.0);
+    }`
+};
+// The see-through things (mist sprites, the torch beam, smoke, dust) do not write depth in the main render,
+// but the old lens drew every object into its depth map, so for it the mist was a surface and the focus
+// stopped there. To keep that look they are put on layer 1 (refreshed twice a second) and their depth alone
+// is added on top of the main render's before the blur: a few hundred quads instead of the whole scene.
+const LENS_LAYER = 1;
+class LensPass extends Pass {
+  constructor(scene, camera) { super(); this.scene = scene; this.camera = camera; this.mat = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(LensShader.uniforms), vertexShader: LensShader.vertexShader, fragmentShader: LensShader.fragmentShader, depthTest: false, depthWrite: false }); this.uniforms = this.mat.uniforms; this.quad = new FullScreenQuad(this.mat);
+    this.veilMat = new THREE.MeshBasicMaterial({ colorWrite: false }); this.veilT = 0; }
+  setSize(w, h) { this.uniforms.aspect.value = w / h; this.uniforms.texelX.value = 1 / w; }
+  tagVeils() {
+    const see = (m) => m && m.transparent && !m.depthWrite;
+    this.scene.traverse(o => { if (!o.material || !(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return; const m = o.material; if (Array.isArray(m) ? m.some(see) : see(m)) o.layers.enable(LENS_LAYER); else o.layers.disable(LENS_LAYER); });
+  }
+  render(renderer, writeBuffer, readBuffer) {
+    const now = performance.now(); if (now - this.veilT > 500) { this.veilT = now; this.tagVeils(); }
+    { const sc = this.scene, cam = this.camera, bg = sc.background, ac = renderer.autoClear, mask = cam.layers.mask, sh = renderer.shadowMap.needsUpdate, mu = sc.matrixWorldAutoUpdate;
+      sc.background = null; sc.overrideMaterial = this.veilMat; renderer.autoClear = false; cam.layers.set(LENS_LAYER); renderer.shadowMap.needsUpdate = false; sc.matrixWorldAutoUpdate = false;
+      renderer.setRenderTarget(readBuffer); renderer.render(sc, cam);
+      sc.background = bg; sc.overrideMaterial = null; renderer.autoClear = ac; cam.layers.mask = mask; renderer.shadowMap.needsUpdate = sh; sc.matrixWorldAutoUpdate = mu; }
+    const u = this.uniforms; u.tColor.value = readBuffer.texture; u.tDepth.value = readBuffer.depthTexture; u.nearClip.value = this.camera.near; u.farClip.value = this.camera.far;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.quad.render(renderer);
+  }
+}
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-if (!lowFx) { bokeh = new BokehPass(scene, camera, { focus: 4.5, aperture: 0.00016, maxblur: 0.0045 }); composer.addPass(bokeh); }
+if (!lowFx && FX_CLASSIC) { bokeh = new BokehPass(scene, camera, { focus: 4.5, aperture: 0.00016, maxblur: 0.0045 }); composer.addPass(bokeh); }
+else if (!lowFx) {
+  // the main render writes its depth into a texture on both of the composer's buffers (they swap)
+  for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height);
+  bokeh = new LensPass(scene, camera); composer.addPass(bokeh);
+}
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.34, 0.62, 0.78);
+// v61: the bloom chain starts from a quarter of the pixels instead of half (its halo is wide and soft anyway)
+if (!FX_CLASSIC) { const set = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => set(Math.max(2, w / 2), Math.max(2, h / 2)); }
 composer.addPass(bloom); if (LOW_STRAIN) bloom.enabled = false;
 // v21 — epistaxis: not a red screen. The material of the world changes: wood towards skin,
 // plaster wet and veined, the dark turning to velvet, the image drawn in too close to see well.
@@ -265,10 +328,80 @@ const FleshShader = {
       gl_FragColor = vec4(col, 1.0);
     }`
 };
-const glitchPass = new ShaderPass(GlitchShader);
+// v65: one grade, and nothing that pretends to be a broken tape. Winter in the low plain: lead in the shadows, the
+// colour drained out of the middle, the lamps left warm; a little film grain, a little less light at the corners.
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, strength: { value: .9 }, grade: { value: 0.6 }, smear: { value: 0 } },
+  vertexShader: GlitchShader.vertexShader,
+  fragmentShader: `
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform float time; uniform float strength; uniform float grade; uniform float smear;
+    float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123); }
+    void main(){
+      vec3 col = texture2D(tDiffuse, vUv).rgb; float l = dot(col, vec3(0.299, 0.587, 0.114)), r = length(vUv - 0.5);
+      float warm = smoothstep(0.02, 0.22, col.r - col.b);
+      vec3 lead = mix(vec3(l), col, 0.55) * vec3(0.95, 1.0, 1.02);
+      col = mix(col, lead, grade * (1.0 - warm * 0.75));
+      col += vec3(0.004, 0.008, 0.010) * (1.0 - smoothstep(0.0, 0.25, l)) * grade;
+      col *= mix(1.0, smoothstep(1.0, 0.25, r), grade * 0.38);
+      col += (hash(vUv * vec2(900.0, 650.0) + fract(time) * 13.0) - 0.5) * 0.035 * strength * (0.35 + 0.65 * smoothstep(0.0, 0.3, l) * (1.0 - smoothstep(0.6, 1.0, l)));
+      gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
+    }`
+};
+// both names point at the one pass when merged: the loop sets time/strength on one and time/grade/smear on the other
+const glitchPass = new ShaderPass(FX_CLASSIC ? GlitchShader : GradeShader);
 composer.addPass(glitchPass);
-const baconPass = new ShaderPass(BaconShader);
-composer.addPass(baconPass);
+const baconPass = FX_CLASSIC ? new ShaderPass(BaconShader) : glitchPass;
+if (FX_CLASSIC) composer.addPass(baconPass);
+// v64 — the art direction: hand-inked outlines, watercolour and charcoal on toothy paper, a smoky
+// vignette that goes pink-white in cutscenes, and a muted palette in which red is kept for wounds only.
+// amount: how much of the picture is drawn (a little in play, more in cutscenes and in violence).
+const InkShader = {
+  uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1280, 720) }, amount: { value: .4 }, scene: { value: 0 }, time: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 res; uniform float amount; uniform float scene; uniform float time;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x), mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x), f.y); }
+    float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+    void main(){
+      float a = amount; vec2 px = 1.0 / res;
+      // the wash bleeds a little: the sample point wanders with the paper
+      float paper = noise(vUv * res / 3.0) * 0.6 + noise(vUv * res / 11.0) * 0.4;
+      vec2 wob = (vec2(noise(vUv * 40.0 + 3.1), noise(vUv * 40.0 - 7.7)) - 0.5) * px * 2.5 * a;
+      vec3 col = texture2D(tDiffuse, vUv + wob).rgb;
+      // ink: a Sobel on luminance, the line thickened and broken like a dip pen
+      float s = 1.0 + 0.6 * noise(vUv * 90.0);
+      float tl = lum(texture2D(tDiffuse, vUv + px * s * vec2(-1.0, 1.0)).rgb), tc = lum(texture2D(tDiffuse, vUv + px * s * vec2(0.0, 1.0)).rgb), tr = lum(texture2D(tDiffuse, vUv + px * s * vec2(1.0, 1.0)).rgb);
+      float ml = lum(texture2D(tDiffuse, vUv + px * s * vec2(-1.0, 0.0)).rgb), mr = lum(texture2D(tDiffuse, vUv + px * s * vec2(1.0, 0.0)).rgb);
+      float bl = lum(texture2D(tDiffuse, vUv + px * s * vec2(-1.0, -1.0)).rgb), bc = lum(texture2D(tDiffuse, vUv + px * s * vec2(0.0, -1.0)).rgb), br = lum(texture2D(tDiffuse, vUv + px * s * vec2(1.0, -1.0)).rgb);
+      float gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br, gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
+      float edge = smoothstep(0.08, 0.32, length(vec2(gx, gy))) * (0.55 + 0.45 * step(0.28, noise(vUv * vec2(180.0, 140.0))));
+      float l = lum(col), mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b));
+      // red is for wounds: a saturated, lit red keeps its colour; every other colour is drawn down to umber and slate
+      float wound = smoothstep(0.08, 0.2, col.r - max(col.g, col.b) * 1.35) * smoothstep(0.07, 0.16, col.r);
+      vec3 muted = mix(vec3(l), col, 0.38) * vec3(1.03, 0.98, 0.9);
+      vec3 c = mix(col, mix(muted, col * vec3(1.12, 0.92, 0.9), wound), a);
+      // watercolour: the darks pool, the edges of the washes darken, the paper shows through the lights
+      float pool = smoothstep(0.55, 0.0, l) * (paper - 0.5) * 0.16;
+      c *= 1.0 - pool * a;
+      c = mix(c, c * (0.86 + 0.28 * paper), a * 0.5);
+      c = mix(c, vec3(0.93, 0.9, 0.84), smoothstep(0.72, 1.0, l) * a * 0.22 * paper);
+      // charcoal in the shadows: grain, not black
+      float charcoal = smoothstep(0.22, 0.0, l) * (noise(vUv * res / 1.6) - 0.5) * 0.06;
+      c += charcoal * a;
+      // the ink line, brown-black, over everything
+      c = mix(c, vec3(0.06, 0.045, 0.04), edge * a * 0.78);
+      // the smoky vignette; in a cutscene it goes pink-white, like the light in the drawings
+      vec2 q = vUv - 0.5; float r = length(q * vec2(1.15, 1.0));
+      float smoke = smoothstep(0.32, 0.78, r + (noise(vUv * 5.0 + time * 0.05) - 0.5) * 0.16);
+      vec3 haze = mix(vec3(0.05, 0.04, 0.035), vec3(0.93, 0.86, 0.84), scene * 0.55);
+      c = mix(c, haze, smoke * a * (0.42 + scene * 0.25));
+      gl_FragColor = vec4(c, 1.0);
+    }`
+};
+const inkPass = new ShaderPass(InkShader); composer.addPass(inkPass);
+if (new URLSearchParams(location.search).get('ink') === '0') inkPass.enabled = false;
+const INK = { v: .4 };
 const fleshPass = new ShaderPass(FleshShader); fleshPass.enabled = false; composer.addPass(fleshPass);
 // v50 — P-FRAMES. What SATRAGNOSIUM does to the eye: the picture stops refreshing in blocks, as a damaged
 // video stream does when the keyframes are lost and only the motion (P-frame) data keeps coming: old pixels
@@ -320,6 +453,40 @@ function updateMosh(dt) {
 // v60: the fish-eye is gone. Things that used to pulse the lens now do nothing to it: the frame holds.
 function fishPulse() {}
 function updateFish() {}
+// v61 — ?prof: what each pass costs on this machine's GPU (EXT_disjoint_timer_query_webgl2, desktop Chrome
+// and Edge; Firefox and Safari do not expose it, and then only the frame rate is shown). Shadow maps are
+// timed apart from the scene they are drawn for. The numbers are milliseconds per frame, averaged over half
+// a second; a pass that is switched off costs nothing and is listed as 0.
+const PROF = (() => {
+  if (!PROF_ON) return null;
+  const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const el = document.createElement('div'); el.id = 'prof-overlay';
+  el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;font:11px/1.4 "IBM Plex Mono",monospace;color:#e2ddd0;background:rgba(0,0,0,.74);padding:7px 10px;white-space:pre;pointer-events:none';
+  document.body.appendChild(el);
+  const names = new Map([[bokeh, FX_CLASSIC ? 'Bokeh' : 'Lente (DoF)'], [bloom, 'Bloom'], [glitchPass, FX_CLASSIC ? 'Glitch' : 'Glitch+Bacon'], [fleshPass, 'Flesh'], [moshPass, 'Mosh']]);
+  if (FX_CLASSIC) names.set(baconPass, 'Bacon');
+  const order = ['Scena', 'Ombre', ...composer.passes.map(p => names.get(p)).filter(Boolean)];
+  const pending = [], sum = {}, stack = []; let active = null, frames = 0, cpu = 0, shown = performance.now();
+  const begin = (n) => { if (!ext) return; const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); pending.push({ q, n }); active = n; };
+  const end = () => { if (!ext || !active) return; gl.endQuery(ext.TIME_ELAPSED_EXT); active = null; };
+  const push = (n) => { const prev = active; end(); stack.push(prev); begin(n); };
+  const pop = () => { end(); const prev = stack.pop(); if (prev) begin(prev); };
+  for (const p of composer.passes) { const n = p instanceof RenderPass ? 'Scena' : names.get(p); if (!n) continue; const f = p.render.bind(p); p.render = (...a) => { push(n); f(...a); pop(); }; }
+  { const sm = renderer.shadowMap, f = sm.render.bind(sm); sm.render = (...a) => { if (!sm.needsUpdate) return f(...a); push('Ombre'); f(...a); pop(); }; }
+  return {
+    frame(cpuMs) {
+      frames++; cpu += cpuMs;
+      if (ext) { const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
+        while (pending.length && gl.getQueryParameter(pending[0].q, gl.QUERY_RESULT_AVAILABLE)) { const { q, n } = pending.shift(); if (!disjoint) sum[n] = (sum[n] || 0) + gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); }
+        if (pending.length > 600) pending.splice(0, pending.length - 600).forEach(x => gl.deleteQuery(x.q)); }
+      const now = performance.now(); if (now - shown < 500) return;
+      const k = 1 / frames, fps = frames * 1000 / (now - shown), db = renderer.getDrawingBufferSize(new THREE.Vector2());
+      let total = 0; const rows = order.map(n => { const v = (sum[n] || 0) * k; total += v; return n.padEnd(14) + v.toFixed(2).padStart(7); });
+      el.textContent = `EFFETTI ${FX_CLASSIC ? 'classic (v60)' : 'v61'} · ${db.x}×${db.y}\n` + (ext ? `GPU ms/frame\n${rows.join('\n')}\n${'TOTALE GPU'.padEnd(14)}${total.toFixed(2).padStart(7)}\n` : 'timer GPU non disponibile qui\n') + `${'CPU loop'.padEnd(14)}${(cpu * k).toFixed(2).padStart(7)}\n${'FPS'.padEnd(14)}${fps.toFixed(0).padStart(7)}`;
+      frames = 0; cpu = 0; shown = now; for (const n in sum) sum[n] = 0;
+    }
+  };
+})();
 
 // -----------------------------------------------------------------------------
 // Procedural materials and geometry
@@ -388,7 +555,7 @@ function brickTexture(seed = 211, size = 512) {
 // UVs (see addBox), so one repeat of these textures covers roughly 2.2 metres everywhere.
 const PBR = (name, rep = 1, color = true) => photoTexture(`assets/textures/${name}.jpg`, rep, color);
 const TEX = {
-  concrete: noiseTexture('concrete', 17), plaster: photoTexture('assets/textures/plaster-wall.jpg', 1), wood: photoTexture('assets/textures/wood-planks.jpg', 1),
+  concrete: noiseTexture('concrete', 17), plaster: photoTexture('assets/textures/plaster03-diff.jpg', 1), wood: photoTexture('assets/textures/planks-diff.jpg', 1),
   rust: PBR('rust-diff'), road: noiseTexture('concrete', 107), brick: PBR('brick-diff', 1.4), grass: grassTexture(), metal: metalTexture(),
   plasterN: PBR('plaster03-nor', 1, false), brickN: PBR('brick-nor', 1.4, false), rustN: PBR('rust-nor', 1, false),
   planks: PBR('planks-diff'), planksN: PBR('planks-nor', 1, false), darkwood: PBR('darkwood-diff'), darkwoodN: PBR('darkwood-nor', 1, false),
@@ -624,6 +791,19 @@ function addClueMesh(group, pos, title, description, id, kind = 'paper', options
     const lid = new THREE.Mesh(new THREE.BoxGeometry(.12, .006, .08), mat(0x6d6a60, .3, { metalness: .4 })); lid.position.set(-.04, .073, 0); object.add(lid);
     const led = new THREE.Mesh(new THREE.SphereGeometry(.008, 8, 6), glow(0xff3b20, 2.2)); led.position.set(.09, .073, .06); object.add(led); root.userData.led = led;
     const cassette = new THREE.Mesh(new THREE.BoxGeometry(.05, .004, .032), mat(0x161616, .5)); cassette.position.set(-.04, .078, 0); object.add(cassette);
+  } else if (kind === 'discman') {
+    // v62: a portable CD player of the early 2000s: a round, flat, brushed-silver body, a smoked lid window over the
+    // spindle, a small grey LCD and five buttons on the front edge, the earbud cable wound round it twice
+    object = new THREE.Group(); const silver = mat(0xb4b6b8, .32, { metalness: .75 }), dark = mat(0x1d1e20, .5);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.066, .068, .024, 40), silver); body.position.y = .012; object.add(body);
+    const lidW = new THREE.Mesh(new THREE.CylinderGeometry(.044, .044, .002, 32), new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: .08, metalness: .3, transparent: true, opacity: .7 })); lidW.position.y = .0245; object.add(lidW);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .003, 16), silver); hub.position.y = .026; object.add(hub);
+    const lcd = new THREE.Mesh(new THREE.BoxGeometry(.03, .002, .011), mat(0x6f7a62, .4)); lcd.position.set(0, .0245, .052); object.add(lcd);
+    for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.008, .005, .004), dark); b.position.set(-.02 + i * .01, .012, .067); object.add(b); }
+    const wire = new THREE.Mesh(new THREE.TorusGeometry(.071, .0016, 5, 48), dark); wire.rotation.x = Math.PI / 2; wire.position.y = .016; wire.scale.set(1, 1.04, 1); object.add(wire);
+    const wire2 = wire.clone(); wire2.position.y = .008; wire2.rotation.z = .08; object.add(wire2);
+    for (const sx of [-1, 1]) { const bud = new THREE.Mesh(new THREE.SphereGeometry(.009, 10, 8), dark); bud.scale.set(1, .6, 1); bud.position.set(.07 + sx * .012, .005, -.05 + sx * .01); object.add(bud); }
+    object.rotation.y = .5;
   } else {
     object = new THREE.Mesh(worldBox(1.1, .16, .18), M.darkWood); object.position.y = .08; object.rotation.y = .4;
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(.9, .14), new THREE.MeshStandardMaterial({ map: CLUE_TEXTURE, roughness: .9 })); plate.rotation.set(-Math.PI / 2, 0, -.4); plate.position.y = .162; root.add(plate);
@@ -1914,12 +2094,12 @@ function enterZone(name, spawn) {
   scene.fog = zone.fog || new THREE.FogExp2(zone.fogColor, zone.density);
   scene.background.set(zone.fogColor);
   $('location').textContent = ({ road: 'FOG ROAD', home: 'THE HOUSE / THIRTEEN PLACES', church: 'THE DECONSECRATED CHURCH', ruin: 'THE EMPTY HOUSE', cellar: 'THE CELLAR / 14-B', darkroom: 'THE DARK ROOM / 14-B', void: 'IL BIANCO', abattoir: 'THE SLAUGHTERHOUSE / THE VOID ROOM', forest: 'THE CANAL FOREST' })[name];
-  glitchPulse = Math.max(glitchPulse, .42); audio?.stinger(.32); audio?.setZone(name); if(name==='abattoir'){fear=Math.min(1,fear+.19);audio?.mechanicalEvent('hoist');if(storyRef.first)storyRef.first.object.visible=primoFound();} if(name==='cellar'||name==='darkroom'){fear=Math.min(1,fear+.18);} if(name==='darkroom'){darkroomHunt.active=!noEnemies()&&!storyFlags.has('darkroom-cleared');if(noEnemies()&&storyRef.darkroomHunter?.object)storyRef.darkroomHunter.object.visible=false;if(!storyFlags.has('darkroom-entered')){storyFlags.add('darkroom-entered');darkroomHunt.elapsed=0;darkroomHunt.reappear=3.2;startMonologue(['(The room is full. The lamp only shows one direction at a time.)','(Something here breathes slower than you.)'],10);}}
+  glitchPulse = Math.max(glitchPulse, .42); audio?.stinger(.32); audio?.setZone(name); if(name==='abattoir'){fear=Math.min(1,fear+.19);audio?.mechanicalEvent('hoist');if(storyRef.first)storyRef.first.object.visible=false;} if(name==='cellar'||name==='darkroom'){fear=Math.min(1,fear+.18);} if(name==='darkroom'){darkroomHunt.active=!noEnemies()&&!storyFlags.has('darkroom-cleared');if(noEnemies()&&storyRef.darkroomHunter?.object)storyRef.darkroomHunter.object.visible=false;if(!storyFlags.has('darkroom-entered')){storyFlags.add('darkroom-entered');darkroomHunt.elapsed=0;darkroomHunt.reappear=3.2;startMonologue(['(The room is full. The lamp only shows one direction at a time.)','(Something here breathes slower than you.)'],10);}}
   // v60: no captions on doors. The room says it.
   placeStalker(name); showChapterCard(name); resetTensionFor(name); society?.onEnterZone(name); tragedyOnEnter(name); emptying?.onEnterZone(name);
 }
 function currentPosition() { return playerAnchor.position; }
-function playerInputEnabled() { return gameStarted && !gameEnded && !docOpen && !listeningPending && !doorTransitioning && !cultFateActive && !dialogueOpen && !journalOpen && !settingsOpen && (!storyScene || storyScene.type === 'hold') && !society?.busy && !emptyBlock; }
+function playerInputEnabled() { return gameStarted && !gameEnded && !docOpen && !listeningPending && !doorTransitioning && !cultFateActive && !dialogueOpen && !journalOpen && !settingsOpen && (!storyScene || storyScene.type === 'hold') && !society?.busy && !emptyBlock && !nbUI?.open; }
 
 // -----------------------------------------------------------------------------
 // Sound: entirely synthesised, layered and intentionally non-musical.
@@ -1933,10 +2113,10 @@ class AmbientSound {
       // The farmhouse: creeps, with an 8 s dissolve of its end into its start, matched in loudness to geatd.
       creeps: this.createLoopTrack('creeps', { ogg: './assets/creeps-loop.ogg', mp3: './assets/creeps-loop.mp3' }, 1.06, { loopStart: 8, loopEnd: 322.4772 }),
       mysterious: this.createLoopTrack('mysterious', { ogg: './assets/geatd-loop.ogg', mp3: './assets/geatd-loop.mp3' }, 1.06, { loopStart: 10, loopEnd: 215.4866 }),
-      fort: this.createMusicTrack('fort', './assets/fort.mp3', .78),
-      dot: this.createMusicTrack('dot', './assets/dot.mp3', .76),
-      zero: this.createMusicTrack('zero', './assets/zero.mp3', .76),
-      krautmeth: this.createMusicTrack('krautmeth', './assets/krautmeth.m4a', .8)
+      // fort, dot and zero (the abattoir, the cellar after the tea) were never in assets/: silent until the music is reworked
+      krautmeth: this.createMusicTrack('krautmeth', './assets/krautmeth.m4a', .8),
+      // v62: the room under the cellar has its own sound, and nothing else uses it
+      lips: this.createMusicTrack('lips', './assets/lips.m4a', .82)
     };
     this.activeMusic = null;
     this.duck = 1; this.samples = {}; this.samplesRequested = false;
@@ -2176,9 +2356,7 @@ class AmbientSound {
     let desiredTrack = null;
     if (!gameEnded && (name === 'road' || name === 'forest')) desiredTrack = collected.size >= 7 ? 'krautmeth' : 'mysterious';   // v30: darker outside once seven clues are found
     else if (!gameEnded && name === 'home') desiredTrack = 'creeps';
-    else if (!gameEnded && name === 'abattoir') desiredTrack = 'fort';
-    else if (!gameEnded && name === 'darkroom') desiredTrack = 'zero';
-    else if (!gameEnded && name === 'cellar' && storyFlags.has('first-tea') && !storyFlags.has('listened-to-white')) desiredTrack = 'dot';
+    else if (!gameEnded && name === 'darkroom') desiredTrack = 'lips';
 
     if (desiredTrack) this.playMusic(desiredTrack, {loop:true,fadeIn:2.2});
     else if (this.activeMusic) this.stopMusic(this.activeMusic.name,2.0);
@@ -2674,13 +2852,13 @@ function collectClue(item) {
   if (collected.has(item.id)) return;
   if (item.requiresFlag && !storyFlags.has(item.requiresFlag)) { showToast(item.blockedHint || 'Speak with the relevant person first.'); return; }
   collected.add(item.id);
+  if (item.id === 'voicemail') discman?.found();
   journal.push({ id: item.id, title: item.title, description: item.description, kind: item.kind || 'documento', zone: currentZone });
   updateJournalCount();
   item.object.parent?.remove(item.object);
   const ix = zone.interactables.indexOf(item); if (ix >= 0) zone.interactables.splice(ix, 1);
   dread = Math.min(1, dread + .13); updateProgress();
   if (!openDocument(item.id)) storyLine('(' + item.description + ')');
-  if (item.id === 'butcher-ledger' && currentZone === 'abattoir' && storyRef.first && primoFound()) { storyRef.first.object.visible = true; storyRef.first.object.rotation.y = 0; }   // v60: when he looks up from the last line, Il Primo is sitting between the hooks
   if (collected.size === clueCount - 1 && !collected.has('butcher-ledger')) showToast('THE HATCH IN THE KITCHEN IS OPEN.');
   if (collected.size >= 7 && (currentZone === 'road' || currentZone === 'forest') && audio?.activeMusic?.name !== 'krautmeth') audio?.playMusic('krautmeth', { loop: true, fadeIn: 3 });
   // v26: a clue is a discovery, never a death. Deaths are paced by the story (see TRAGEDY).
@@ -2727,6 +2905,16 @@ function leadChoice(npc, line, opts) {
   activeTarget = null; $('prompt').classList.remove('visible'); npc.talkT = Math.max(npc.talkT || 0, 2.4);
 }
 const NB_NAME = { primo: 'IL PRIMO', remo: 'DON REMO', widow: 'THE WIDOW' };
+// v60: how much his nose is bleeding right now (the society nosebleed, or the Attendant's)
+function nbBleed() { const B = society?.S?.bleed; return Math.max(B?.on ? (B.level || 0) : 0, (blood.bleedT || 0) > 0 ? .6 : 0); }
+// pencil on paper, a page turning, a drop landing
+function nbSound(kind, n = 1) {
+  if (!audio?.ctx) return;
+  if (kind === 'scratch' || kind === 'write') for (let k = 0; k < (kind === 'write' ? n * 3 : 3); k++) setTimeout(() => audio.mechanicalNoise(.05 + Math.random() * .07, 2600 + Math.random() * 1800, 5, .022, (Math.random() - .5) * .3), k * (110 + Math.random() * 160));
+  else if (kind === 'mark') audio.mechanicalNoise(.12, 2200, 3, .03, 0);
+  else if (kind === 'page') audio.mechanicalNoise(.32, 900, .8, .05, .1);
+  else if (kind === 'drip') audio.mechanicalTone(240, 120, .09, 'sine', .03, 0);
+}
 function nbOverhear(k, line) {
   const here = peopleHere().some(n => npcKey(n) === k);
   storyLine((here ? '' : '(From somewhere behind a wall.) ') + (NB_NAME[k] || k.toUpperCase()) + ': ' + line);
@@ -2739,12 +2927,49 @@ function nbSpringTrap(k, zn, at) {
   const ok = S._hunt(k); if (ok) { audio?.stinger?.(.5); glitchPulse = Math.max(glitchPulse, .6); }
   return ok;
 }
+// v62: how far his hand has gone. Nerves, blood, the night wearing on, and what he has seen; the drums bring it back.
+function nbHand() {
+  let h = fear * .6 + nbBleed() * .35 + Math.min(.18, elapsed / 3600 * .12);
+  if (storyFlags.has('finger-game') || journal.some(j => j.id === 'finger-game')) h += .08;
+  if (journal.some(j => j.id === 'ditch-who')) h += .14;
+  if (storyFlags.has('ditch-blood')) h += .16;
+  if (storyFlags.has('darkroom-cleared')) h += .06;
+  if (discman?.D?.on) h -= .25;
+  return Math.max(0, Math.min(1, h));
+}
+// v62: he followed his own reading somewhere nobody sent him. If one of them is cold enough towards him, it is that one,
+// waiting; otherwise the place itself, which is old and wet and not built for anyone to be in at night.
+const HAZARD = {
+  cellar: { warn: '(Above you the shelving takes a weight it was never built for. Jars, all of them, all at once.)', title: 'UNDER THE SHELVES', copy: 'You went down to the cellar because you were sure of what it meant. Nobody had sent you. Four winters of preserves came off the wall in one piece. Ines found you in the morning by the smell of vinegar.' },
+  abattoir: { warn: '(Behind you, on the rail, a hook begins to travel. There is nobody at the winch.)', title: 'ON THE RAIL', copy: 'You went to the hooks because you had read it into him. The rail took you the way it takes everything that hangs in that room. Franco said afterwards that he had told you not to stand there. He had not.' },
+  church: { warn: '(Overhead, in what is left of the roof, a sound like a breath held too long and let go.)', title: 'UNDER THE ROOF', copy: 'You went into the church because you had decided that was what she meant. The last of the roof decided too. Don Remo blessed what he could reach.' },
+  ruin: { warn: '(The boards under your feet sag, and then they speak.)', title: 'THROUGH THE FLOOR', copy: 'You went back to the empty house because you were certain. The floor of the front room had been waiting since 1977 for somebody that certain. The widow did not call anyone.' }
+};
+function nbHazard(zn, at) {
+  const S = society, R = S?.S?.rel || {};
+  const cold = ['franco', 'dario', 'walter', 'marta', 'gabri', 'sergio', 'pino'].filter(k => S?.ext?.alive(k) && S.ext.npcOf(k) && !S._req?.motives?.[k]?.alive && R[k])
+    .map(k => [k, R[k].trust - R[k].grievance - R[k].fear * .5]).sort((a, b) => a[1] - b[1])[0];
+  if (cold && cold[1] < -.45 && nbSpringTrap(cold[0], zn, at)) return 'member';   // as at the ditch: trust lost, not the temper they started with
+  const H = HAZARD[zn]; if (!H) return 'nothing';
+  storyLine(H.warn); audio?.mechanicalNoise(1.4, 140, .6, .2, 0); audio?.mechanicalTone(60, 30, 1.6, 'sine', .08, 0); fear = Math.min(1, fear + .2); shock(.5);
+  const keysDef = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'back', ArrowDown: 'back', KeyC: 'down' };
+  setTimeout(() => startReflex({ kind: 'hazard', keys: keysDef, lead: .9, window: .6, late: .3, hint: 'A / D / S — GET OUT OF THE WAY', onFlinch: () => shake(.2), onResult: (res, act) => {
+    audio?.mechanicalNoise(.9, 220, .5, .35, 0); audio?.mechanicalTone(48, 24, 1.2, 'sawtooth', .1, 0);
+    const side = act === 'left' ? -1 : act === 'right' ? 1 : 0;
+    if (res === 'clean') { lurch([side * 1.4, act === 'down' ? -.6 : -.2, act === 'back' ? 1.2 : 0], .26, { commit: true }); shake(.7); storyLine('(It comes down where you were standing. You are on the floor a yard away, and you do not remember moving.)'); return; }
+    if (res === 'late') { lurch([side * .9, -.5, .4], .22, { commit: true }); shake(1); bloodSplat(.9); PERIL.limp = Math.min(1, PERIL.limp + .45); fear = Math.min(1, fear + .25); storyLine('(It takes you across the shoulder and the side of the head. Warm, at once, down your neck. You can stand. Just.)'); return; }
+    shake(1.4); bloodSplat(1.8); glitchPulse = Math.max(glitchPulse, 2.2);
+    setTimeout(() => triggerDeath(H.title, H.copy), 1100);
+  } }), 1400);
+  return 'place';
+}
 function nbPrivateCost(k) {
   const S = society; if (!S?.ext) return;
   peopleHere().forEach(n => { const w = npcKey(n); if (!w || w === k || w === 'primo' || !SOCIAL[w]) return; const d = n.object.position.distanceTo(playerAnchor.position); if (d >= 7 && d < 22) S.ext.affect(w, { g: .22 }, `You went off with ${S.ext.nm(k)} to talk where nobody could hear.`); });
 }
 function openDialogue(npc) {
   if (dialogueOpen) return;
+  if (discman && currentZone === 'road' && npcKey(npc) === 'pino' && discman.canGive() && discman.give(npc)) return;
   // v59: someone who means him harm would rather send him somewhere than refuse to speak
   if (npc.talkedOnce && notebook?.lying(npcKey(npc)) && notebookAsk(npc)) return;
   { const g = society?.dialogueGate(npc); if (g === 'handled') return; if (g) { storyLine(g); return; } }
@@ -2850,9 +3075,9 @@ function activateDoor(item){
   const swing=()=>{const k=Math.min(1,(performance.now()-start)/duration),ease=1-Math.pow(1-k,3);pivot.rotation.y=from+(to-from)*ease;if(k<1)requestAnimationFrame(swing);else setTimeout(()=>{doorTransitioning=false;item._opening=false;enterZone(item.destination,item.spawn);},110);};swing();
 }
 function beginListening(){
-  // v60: the platter waits for the story, not for a checklist: the ledger read, and Il Primo's tea
+  // v65: the platter waits for the story, not for a checklist
   if(!collected.has('butcher-ledger')){showToast('THE PLATTER IS EMPTY.');storyLine('(Not yet. Something in the slaughterhouse has your name in it.)');return;}
-  if(!storyFlags.has('first-tea')){showToast('THE PLATTER IS EMPTY.');storyLine('(Not yet. He is still out there, among the hooks.)');return;}
+  if(!storyFlags.has('primo-gone')){storyLine('(The platter does not move. Upstairs, somebody pushes back a chair.)');return;}
   storyFlags.add('listened-to-white');
   audio?.stopMusic('dot', 2.4);
   if (listeningPending || gameEnded) return;
@@ -2878,10 +3103,13 @@ function finishListening(){
   storyScene={type:'ending',t:0,dur:22,i:0,switched:false,lines:[
     [.6,'Voice: The room does not become empty. It lends its emptiness to the weather.'],
     [4.8,'Voice: The fog is not a veil. It is what remains when a name stops insisting on its outline.'],
-    [9.4,'Il Primo: You see? Nothing has been taken from you. You are only returning what you have been calling yourself.'],
+    [9.4,'(Four notes. On the amplifier the VU needles do not move.)'],
     [14.2,'Voice: The reeds bend toward the hollow. The trees make room without asking what has left.'],
     [19,'Tobia: I heard the room. I cannot tell you whether The White was the room, or what remained inside the machine.']
   ]};audio?.voidBloom();
+  // v64: Il Bianco: four notes, the needles that do not move, and his nose
+  [196,233,220,175].forEach((f,i)=>setTimeout(()=>audio?.mechanicalTone(f*.944,f*.93,.7,'triangle',.03,0),9400+i*620));
+  setTimeout(()=>{$('nosebleed')?.classList.add('active');flashFragment('nosebleed',180);},12200);
 }
 function revealEndingChoices(){
   // v21: no final menu. The ending emerges from what the house came to believe about Tobia.
@@ -2899,7 +3127,7 @@ function showSocialEnding(E, abrupt = false) {
     $('ending-screen').classList.add('active'); $('ending-title').textContent = E.title; $('ending-copy').textContent = E.copy; $('ending-small').textContent = E.small;
     $('ending-choices').classList.remove('visible'); $('ending-result').classList.add('visible');
     let el = $('ending-ledger'); if (!el) { el = document.createElement('div'); el.id = 'ending-ledger'; el.className = 'ending-ledger'; $('ending-result').prepend(el); }
-    el.innerHTML = '<p class="ledger-head">WHAT HAPPENED, AS FAR AS ANYONE CAN SAY</p>' + (E.ledger || []).map(l => `<p>${l}</p>`).join('');
+    el.innerHTML = '<p class="ledger-head">WHAT HAPPENED, AS FAR AS ANYONE CAN SAY</p>' + (E.ledger || []).map(l => `<p>${l}</p>`).join('') + epilogueHTML();
     storyFlags.add('ending-' + E.id); speakVoice(E.voice, 'RECORDING 14-B');
     $('event-flash').classList.add('active'); setTimeout(() => $('event-flash').classList.remove('active'), 420); audio?.killSting();
   };
@@ -3212,6 +3440,7 @@ $('start-settings').addEventListener('click', openSettings);
 { const b = $('view-toggle'); const cur = () => { try { return localStorage.getItem('epi-view') !== 'first'; } catch (e) { return true; } }; if (b) { const lab = () => { b.textContent = 'VIEW: ' + (cur() ? 'THIRD PERSON' : 'FIRST PERSON'); }; lab(); b.addEventListener('click', () => { const on = !cur(); try { localStorage.setItem('epi-view', on ? 'third' : 'first'); } catch (e) {} if (emptying) emptying.TP.on = on; lab(); }); } }
 { const b = $('lowstrain-toggle'); if (b) { b.textContent = 'LOW STRAIN MODE: ' + (LOW_STRAIN ? 'ON' : 'OFF'); b.addEventListener('click', () => { try { localStorage.setItem('epi-lowstrain', LOW_STRAIN ? '0' : '1'); } catch (e) {} location.reload(); }); } }
 $('journal-button').addEventListener('click', openJournal);
+$('notebook-button')?.addEventListener('click', () => nbUI?.toggle(true));
 $('journal-close').addEventListener('click', closeJournal);
 $('sound-button').addEventListener('click', () => audio.toggle());
 $('return-button').addEventListener('click', () => { clearSavedEvidence(); location.reload(); });
@@ -3237,6 +3466,9 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (PERIL.reflex && !e.repeat && gameStarted && !gameEnded && reflexKey(e.code)) { e.preventDefault(); return; }
   if (docOpen) { if (!e.repeat && ['KeyE', 'Escape', 'Enter', 'Space', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); closeDocument(); } return; }
+  if (nbUI?.open) { if (!e.repeat && nbUI.key(e.code)) e.preventDefault(); return; }
+  if (e.code === 'KeyN' && !e.repeat && gameStarted && !gameEnded) { e.preventDefault(); nbUI?.toggle(true); return; }
+  if (e.code === 'KeyL' && !e.repeat && gameStarted && !gameEnded && !dialogueOpen && !journalOpen && !settingsOpen && discman?.key(e.code)) { e.preventDefault(); return; }
   if (e.code === 'KeyE' && !e.repeat && WARD.inside && playerInputEnabled() && wardrobeKey()) { e.preventDefault(); return; }
   if (gameStarted && !gameEnded && !e.repeat && emptying?.onKey(e.code)) { e.preventDefault(); return; }
   if (e.code === 'KeyV' && !e.repeat && gameStarted && !gameEnded && emptying && !WARD.inside) emptying.setThird(!emptying.third);
@@ -3536,20 +3768,22 @@ function missionSteps(){
     ...clueStep('fork','home','talked-ottavio','SPEAK WITH OTTAVIO, AT THE HARPSICHORD.','TAKE THE TUNING FORK FROM THE SIDE TABLE.').map(o=>({...o,phase:1})),
     ...clueStep('beam','home',null,'','LOOK AT THE CARVED BEAM ON THE FLOOR BY THE TABLE.').map(o=>({...o,phase:1})),
     {phase:2,id:'house-game',zone:'home',done:()=>!!R.gameDone,text:'SIT AT THE TABLE AND WAIT. DARIO HAS BROUGHT A TAPE RECORDER.'},
-    {phase:3,id:'empty-chair',zone:'home',done:()=>has('doubt-answered'),text:has('primo-gone')?'GO BACK TO THE TABLE. HIS CHAIR IS EMPTY.':'STAY AT THE TABLE.'},
+    {phase:3,id:'empty-chair',zone:'home',done:()=>has('doubt-answered'),text:has('primo-gone')?'GO BACK TO THE TABLE. THEY ARE LOOKING AT HIS CHAIR.':'SIT AT THE TABLE. IL PRIMO IS STANDING UP.'},
+    {phase:3,id:'porch',zone:'road',done:()=>has('primo-gone')&&has('porch-watch')&&has('prints-end'),text:'HE WENT OUT FOR A SMOKE. LOOK AT THE PORCH: '+(has('porch-watch')?'':'THE TABLE, ')+'THE STEP, THE WET FOOTPRINTS. FOLLOW THEM TO WHERE THEY STOP.'},
     // Act II — the house without him: where did he go?
     ...clueStep('clipping','road',null,'','THE MAILBOX BY THE ROAD: A NEWSPAPER FROM 1977.').map(o=>({...o,phase:4})),
     ...clueStep('mass','church','talked-remo','SPEAK WITH DON REMO.','READ THE MASS REGISTER ON THE LECTERN.').map(o=>({...o,phase:4})),
     {phase:4,id:'candles',zone:'church',done:()=>has('altar-lit'),text:'LIGHT THE THREE CANDLES ON THE ALTAR ('+candlesLit+' / 3). THEY OPEN THE SIDE DOOR UNDER THE HOUSE.'},
     ...clueStep('photo','ruin','talked-widow','SPEAK WITH THE WIDOW.','TAKE THE BURNED PHOTOGRAPH FROM THE TABLE.').map(o=>({...o,phase:4})),
-    ...clueStep('voicemail','ruin','talked-widow','SPEAK WITH THE WIDOW.','PLAY THE ANSWERING MACHINE.').map(o=>({...o,phase:4})),
+    ...clueStep('voicemail','ruin','talked-widow','SPEAK WITH THE WIDOW.','TAKE THE CD PLAYER FROM THE WIDOW’S TABLE.').map(o=>({...o,phase:4})),
     {phase:5,id:'darkroom',zone:'darkroom',done:()=>has('darkroom-cleared'),text:'SEARCH HIS ARCHIVE — '+darkroomFindCount()+' / 6 RECORDS FOUND. LISTEN FOR THE HATCH.'},
     {phase:6,id:'house-canal',zone:'road',done:()=>!!R.canalDone,text:'THE DITCH ACROSS THE FIELD TO THE SOUTH-WEST, UNDER THE BIG POPLAR. LOOK INTO THE WATER BY THE WHITE STAKE.'},
     {phase:7,id:'house-hospital',zone:'home',done:()=>!!(R.hospitalDone&&R.hospital?.driven&&R.hospital?.phase!=='report-due'),text:'GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL.'},
+    {phase:3,id:'porch',zone:'road',done:()=>has('primo-gone')&&has('porch-watch')&&has('prints-end'),text:'HE WENT OUT FOR A SMOKE. LOOK AT THE PORCH: '+(has('porch-watch')?'':'THE TABLE, ')+'THE STEP, THE WET FOOTPRINTS. FOLLOW THEM TO WHERE THEY STOP.'},
     // Act III — the ledger
     {phase:8,id:'clue-butcher-ledger',zone:'abattoir',done:()=>got('butcher-ledger'),text:'THE SLAUGHTERHOUSE. ON THE TABLE BY THE NORTH-WEST WALL: A LEDGER.'},
-    {phase:8,id:'tea',zone:'abattoir',done:()=>has('first-tea'),text:'HE IS AMONG THE HOOKS. GO TO HIM.'},
-    {phase:9,id:'listen',zone:'cellar',done:()=>has('listened-to-white'),text:'THE BLACK PLATTER. PRESS E TO LISTEN TO THE WHITE.'}
+    {phase:9,id:'house-plugs',zone:'home',done:()=>!!R.plugsDone,text:'GO BACK TO THE TABLE. LISTEN TO THE ROOM.'},
+    {phase:10,id:'listen',zone:'cellar',done:()=>has('listened-to-white'),text:'THE BLACK PLATTER. PRESS E TO LISTEN TO THE WHITE.'}
   ];
 }
 // v59: the step itself (for the notebook), not only its words
@@ -3576,7 +3810,8 @@ let missionsPrimed = false, missionTick = 0; const seenSteps = new Set();
 function updateMissions() {
   if (gameStarted) for (const m of missionSteps()) if (m.done() && !seenSteps.has(m.id)) { seenSteps.add(m.id); if (missionsPrimed && SETTINGS.assist) showToast('OBJECTIVE COMPLETE'); }
   missionsPrimed = gameStarted;
-  const el = $('objective-text'), st = currentStep(); const text = st ? (st.urgent || !notebook ? st.text : notebook.text(st, st.ids)) : null;
+  const el = $('objective-text'), st = currentStep(); const text = st ? (st.urgent || !notebook || SETTINGS.assist || !nbUI ? st.text : nbUI.hud()) : null;
+  const nb = $('notebook-button'); if (nb && notebook) { const n = notebook.unread(); nb.querySelector('em').textContent = n ? String(n) : ''; nb.classList.toggle('has-new', n > 0); }
   if (text && el.textContent !== text) el.textContent = text;
   applyHouseHand();
 }
@@ -3605,7 +3840,6 @@ function applyConsequences(npc, index) {
   if (key === 'the first' && npc.isOpeningPrimo) { storyFlags.add('met-primo'); storyFlags.add('primo-first-contact'); }
   else if (key === 'the first') { const d = primoDialogue(); d.actions?.[index]?.(); }
   applyChoiceEffect(key,index,npc);
-  if(key==='the first'&&npc===storyRef.first&&storyFlags.has('primo-gone')&&collected.has('butcher-ledger')&&!storyFlags.has('first-tea'))startFirstTeaScene(npc);
   if (storyFlags.has('primo-alerted')) placeStalker(currentZone);
   updateMissions();
 }
@@ -3869,11 +4103,12 @@ function buildRelics() {
   addEgg(at('abattoir'), 9, -8.5, 'relic-eye', 'Glass eye', 'A glass eye in a velvet box, the kind used for mannequins. It always faces you from the same angle.');
 }
 function buildHand() {
-  const g = new THREE.Group(); const skin = mat(0xa8927a, .7);
-  g.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(.22, .06, .26), skin), {}));
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(.018, .16, 3, 6), skin); f.position.set(-.075 + i * .05, .02, -.2); f.rotation.x = -.45; g.add(f); }
-  const th = new THREE.Mesh(new THREE.CapsuleGeometry(.02, .12, 3, 6), skin); th.position.set(.13, 0, -.06); th.rotation.z = -.8; g.add(th);
-  g.rotation.x = Math.PI / 2;
+  // v63: the hand that comes up in the church is a hand, not a box with sticks: the anatomical hand of the
+  // people (js/anatomy.js) and its forearm, two and a half times life size, fingers up, the palm to you
+  const g = new THREE.Group(), skin = mat(0xa8927a, .7), wr = new THREE.Group(); wr.rotation.x = Math.PI; g.add(wr);
+  const H = anatomicalHand(wr, skin, 1, 1, false); g.userData.H = H;
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(.03, .024, .42, 14), skin); fore.scale.z = .78; fore.position.y = .2; wr.add(fore);
+  poseHand(H, 'spread', 1, 1, 1); g.scale.setScalar(2.6);
   return g;
 }
 function buildCar(color=0x46525a) {
@@ -3953,7 +4188,6 @@ function buildForest() {
   for(let i=0;i<42;i++){const leaf=new THREE.Mesh(new THREE.PlaneGeometry(.18+(i%4)*.045,.055+(i%3)*.02),new THREE.MeshStandardMaterial({color:[0x5c6245,0x77714e,0x333d2d][i%3],roughness:1,transparent:true,opacity:.82,side:THREE.DoubleSide}));leaf.position.set(Math.cos(i*2.399)*(2.8+(i%3)),.18+(i%6)*.23,-29+Math.sin(i*2.399)*(2+(i%4)));leaf.userData={phase:i*2.399,radius:Math.hypot(leaf.position.x,leaf.position.z+29),height:leaf.position.y};g.add(leaf);storyRef.voidLeaves.push(leaf);}
 }
 // Il Primo: friendly on the surface, and every task he gives brings the new arrival closer to the void.
-function primoFound(){const R=emptying?.RITE||{};return storyFlags.has('primo-gone')&&collected.has('butcher-ledger')&&!!R.canalDone&&!!R.hospitalDone&&!storyFlags.has('first-tea');}
 function primoDialogueBase(){
   const f=storyFlags;
   if(f.has('primo-gone')&&!f.has('first-tea'))return{line:'You read it. Everyone is in it, to the second. Walter took forty-one seconds to stop looking for me. Dario never started. I did not leave you, Tobia. I only stepped out of the frame.',choices:['Why did you go?','What was Il Bianco?'],replies:['To see what a room does when the one who listens is taken out of it. It goes on. It always goes on. You went on.','A church with the door shut and a heater on, and one boy by the gap under the door with wax in his ears. The tape was never threaded. I kept the picture. You have found everything else.'],actions:[()=>storyFlags.add('first-questioned'),()=>storyFlags.add('white-questioned')]};
@@ -4014,7 +4248,10 @@ function endFirstTeaScene(){
   storyScene=null;dialogueOpen=false;$('subtitle-wrap').classList.remove('visible');camera.position.set(0,1.63,0);camera.rotation.set(0,s.savedRot?.[1]||0,0);resetLook();
   showToast('IL PRIMO IS GONE.');
 }
-function storyLine(text, prio = null) { presentLine(() => storyLineNow(text), text, null, prio); }
+function storyLine(text, prio = null) {
+  // v64: once he has gone out, the house speaks for him: Ines
+  if (storyFlags.has('primo-gone') && typeof text === 'string' && /^IL PRIMO:/.test(text)) text = text.replace(/^IL PRIMO:/, 'INES:').replace(/\(He /g, '(She ');
+  presentLine(() => storyLineNow(text), text, null, prio); }
 function ambientLine(text) { if (storyScene?.quiet) return; storyLine(text, 1); }   // v34: a quiet scene is not talked over
 function storyLineNow(text) {
   if (TEST_MODE) (window.__lines = window.__lines || []).push([Math.round(performance.now()), text.slice(0, 60)]);
@@ -4224,7 +4461,7 @@ function updateStoryScene(dt, t) {
   } else if (s.type === 'confession') {
     camera.position.set(6.5,1.25,-7.7);camera.lookAt(6.5,1.35,-10.6);
     const hand=storyRef.hand,rise=THREE.MathUtils.clamp((s.t-15.5)/1.4,0,1),sink=THREE.MathUtils.clamp((s.t-18)/1.4,0,1);
-    hand.visible=s.t>15.5;hand.position.y=-1+2.7*rise-2.7*sink;hand.rotation.z=Math.sin(s.t*3)*.14;if(s.t>=s.dur)endConfession();
+    hand.visible=s.t>15.5;hand.position.y=-1+2.7*rise-2.7*sink;hand.rotation.z=Math.sin(s.t*3)*.14;if(hand.userData.H)poseHand(hand.userData.H,s.t>16.6&&s.t<18?'grip':'spread',1,.016,1);if(s.t>=s.dur)endConfession();
   } else if(s.type==='ending'){
     const growth=storyRef.voidGrowth;
     if(s.t<8.2){
@@ -4803,10 +5040,19 @@ function animateZone(t, dt) {
   }
 }
 function clearSavedEvidence() { try { localStorage.removeItem(EVIDENCE_SAVE_KEY); } catch (_) {} }
+// v64: every death is an ending: afterwards the house goes on, and the reconstruction lists what each of
+// them said he whispered, and one blank line
+function epilogueHTML() {
+  const E = emptying?.primo?.epilogue?.(); if (!E) return '';
+  return '<div class="epilogue"><p class="ledger-head">AFTERWARDS</p>' + E.after.map(l => `<p>${l}</p>`).join('') +
+    '<p class="ledger-head">WHAT EACH OF THEM SAID HE WHISPERED</p>' + E.whispers.map(l => `<p>${l}</p>`).join('') + '<p class="epilogue-blank">______________________________</p></div>';
+}
 function triggerDeath(reason='THE ROOM HAS FOUND YOU',copy='The recording continues for eleven seconds after the body has stopped.') {
   clearSavedEvidence();
   bloodSplat(1.6);
   if(gameEnded)return;gameEnded=true;controls.unlock();keys.clear();$('hud').classList.add('hidden-hud');$('death-title').textContent=reason;$('death-copy').textContent=copy;$('death-screen').classList.add('active');audio?.killSting();
+  { const host = document.querySelector('#death-screen .death-content'); let el = $('death-epilogue'); const h = epilogueHTML();
+    if (h && host) { if (!el) { el = document.createElement('div'); el.id = 'death-epilogue'; host.insertBefore(el, $('retry-button')); } el.innerHTML = h; } }
 }
 function updateHorror(dt,t){
   if(!gameStarted||gameEnded||!zone||dialogueOpen||journalOpen)return;
@@ -4838,11 +5084,12 @@ let _lastFrame = 0;
 function loop() {
   requestAnimationFrame(loop);
   if (LOW_STRAIN) { const n = performance.now(); if (n - _lastFrame < 31) return; _lastFrame = n; }   // v40: half the frames, half the heat
+  const _cpu0 = PROF ? performance.now() : 0;
   const dt = Math.min(clock.getDelta(), .04); const t = performance.now();
   if (gameStarted && !gameEnded) {
     updatePlayer(dt); updateCemeteryTrap(); updateTargets(); animateZone(t, dt); updateCultSequence(dt,t);
     if(listeningPending && !cultFateActive && cultFateQueue.length===0) finishListening();
-    updateMissions(); if (notebook && gameStarted && !gameEnded) { outings?.tick(dt); const st = currentStep(); if (st && !st.urgent) notebook.tick(dt, st, peopleHere().map(npcKey)); } updateDig(dt); updatePresence(dt, t); updatePeople(dt, t); society?.update(dt); emptying?.update(dt); vanishing?.tick(dt); storyRef.wardrobe?.update(dt); updateDark(dt);
+    updateMissions(); nbUI?.update(dt); discman?.tick(dt); if (notebook && gameStarted && !gameEnded) { outings?.tick(dt); const st = currentStep(); if (st && !st.urgent) notebook.tick(dt, st, peopleHere().map(npcKey)); } updateDig(dt); updatePresence(dt, t); updatePeople(dt, t); society?.update(dt); emptying?.update(dt); vanishing?.tick(dt); storyRef.wardrobe?.update(dt); updateDark(dt);
     if(!gameEnded){updateHorror(dt,t);updateDayNight(dt,t);updateWeather(dt,t);updateCameraDirector(dt,t);updateHud(dt);}
     if (activeTarget?.id !== previousTargetId && activeTarget) audio.stinger(.07);
     previousTargetId = activeTarget?.id || '';
@@ -4854,12 +5101,16 @@ function loop() {
   glitchPass.uniforms.time.value = t * .001;
   baconPass.uniforms.time.value = t * .001; baconPass.uniforms.grade.value = .6 + dread * .15;
   glitchPass.uniforms.strength.value = .9 + dread * .4;
+  { const cut = !!storyScene && storyScene.type !== 'hold', viol = !!PERIL.reflex || (society?._req?.scene === 'strike' || society?._req?.scene === 'dead');
+    const want = viol ? .5 : cut ? .4 : .16; INK.v += (want - INK.v) * Math.min(1, (t - (INK.t ?? t)) * .0015); INK.t = t; INK.s = (INK.s ?? 0) + ((cut ? 1 : 0) - (INK.s ?? 0)) * .02;
+    const U = inkPass.uniforms; U.amount.value = INK.v; U.scene.value = INK.s; U.time.value = t * .001; renderer.getDrawingBufferSize(U.res.value); }
   { const fa = society?.distort || 0; fleshPass.uniforms.amount.value = fa; fleshPass.uniforms.time.value = t * .001; fleshPass.enabled = fa > .004; }
   bloom.strength = .24 + dread * .15; bloom.threshold = .78 - dread * .12;
   storyTick(dt, t);
   updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt); updateFish(dt); updateMosh(dt);
   lightBudget(dt); shadowTick();
   perilCamPre(t); emptying?.renderPre(); composer.render(); emptying?.renderPost(); perilCamPost();
+  PROF?.frame(performance.now() - _cpu0);
 }
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
@@ -5236,6 +5487,22 @@ function buildRuinV6() {
   for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .26, 10), new THREE.MeshStandardMaterial({ color: [0x2f4a2a, 0x4a3a1a, 0x2a3a3a][i % 3], roughness: .1, transparent: true, opacity: .7 })); b.rotation.set(Math.PI / 2, 0, Math.random() * 6); b.position.set(-6 + Math.random() * 12, .035, -6 + Math.random() * 12); g.add(b); }
   for (let i = 0; i < 22; i++) { const pp = new THREE.Mesh(new THREE.PlaneGeometry(.21, .29), mat(0xb9ae94, 1)); pp.rotation.set(-Math.PI / 2, 0, Math.random() * 6); pp.position.set((Math.random() - .5) * 14, .005 + i * .0003, (Math.random() - .5) * 14); g.add(pp); }
   for (const [hx, hz, r] of [[2.6, -1.4, .55], [-5.4, 4.2, .4]]) { const hole = new THREE.Mesh(new THREE.CircleGeometry(r, 9), M.black); hole.rotation.x = -Math.PI / 2; hole.position.set(hx, .004, hz); hole.scale.set(1.4, 1, 1); g.add(hole); for (let i = 0; i < 4; i++) addBox(g, hx + (i - 1.5) * .22, .02, hz, .16, .04, r * 2.4, M.wood, { rotation: [0, 0, (i % 2 ? .3 : -.25)] }); z.solids.push({ minX: hx - r * 1.2, maxX: hx + r * 1.2, minZ: hz - r * .8, maxZ: hz + r * .8 }); }
+  // v64: what was a shop before it was a house: wooden crates stacked by the wall, fluorescent tubes hanging off
+  // their cables, a patch of cracked shop tile where the boards have rotted away
+  { const crate = (x, y, zz, w, h, d, ry) => { const c = new THREE.Group(); c.position.set(x, y, zz); c.rotation.y = ry; g.add(c);
+      const wd = mat(0x7a6448, .95, { map: TEX.planks }); for (const [sx, sy, sz, px, py, pz] of [[w, .035, d, 0, h, 0], [w, .035, d, 0, .02, 0], [.035, h, d, -w / 2, h / 2, 0], [.035, h, d, w / 2, h / 2, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), wd); b.position.set(px, py, pz); c.add(b); }
+      for (let k = 0; k < 4; k++) for (const sz of [-1, 1]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(w - .04, h / 5, .025), wd); sl.position.set(0, h * (.15 + k * .23), sz * d / 2); c.add(sl); }
+      c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); z.solids.push({ minX: x - w / 2 - .05, maxX: x + w / 2 + .05, minZ: zz - d / 2 - .05, maxZ: zz + d / 2 + .05 }); return c; };
+    crate(6.7, 0, 1.0, .8, .6, .6, .1); crate(6.75, .62, 1.05, .7, .5, .55, -.15); crate(6.6, 0, 2.0, .7, .55, .6, .35); crate(-6.6, 0, -6.4, .9, .65, .7, .2);
+    const tubeMat = new THREE.MeshStandardMaterial({ color: 0xe8ebe6, emissive: 0x9aa6a0, emissiveIntensity: .25, roughness: .3 }), hous = mat(0x8a8a84, .6, { metalness: .4 }), cable = mat(0x151515, .8);
+    for (const [x, zz, tilt, drop] of [[1.6, -2.6, .55, .9], [-3.2, 3.4, -.25, .35], [3.8, 4.2, .9, 1.4]]) {
+      const f = new THREE.Group(); f.position.set(x, H - .05 - drop, zz); f.rotation.set(0, .4, tilt); g.add(f);
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(1.25, .06, .16), hous); f.add(hb);
+      const t1 = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, 1.2, 8), tubeMat); t1.rotation.z = Math.PI / 2; t1.position.set(drop > 1 ? .2 : 0, -.05, .04); f.add(t1);
+      if (drop < 1) { const t2 = t1.clone(); t2.position.z = -.04; f.add(t2); }
+      const cb = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, drop + .2, 5), cable); cb.position.set(-.55, (drop + .2) / 2 * Math.cos(tilt), 0); cb.rotation.z = -tilt; f.add(cb); }
+    const tile = mat(0xbdb8a8, .55), dirt = mat(0x6d6555, .9);
+    for (let i = 0; i < 7; i++) for (let k = 0; k < 6; k++) { if ((i * 7 + k * 3) % 11 === 0) continue; const tt = new THREE.Mesh(new THREE.BoxGeometry(.29, .02, .29), (i + k) % 5 === 0 ? dirt : tile); tt.position.set(-6.6 + i * .3, .005 + ((i * k) % 3) * .004, -.9 + k * .3); tt.rotation.set(((i + k) % 4 - 1.5) * .02, ((i * k) % 5 - 2) * .03, 0); tt.receiveShadow = true; g.add(tt); } }
   // Light: cold daylight through the windows, with visible shafts and dust.
   addLamp(g, -4, 2.5, -9.6, { style: 'none', color: 0xc4d2d8, intensity: 14, distance: 16, shadow: true, flicker: 0, spot: { angle: .45, target: [1.5, -2.6, 7] } });
   addLamp(g, 9.6, 2.4, -2, { style: 'none', color: 0xb8c6cc, intensity: 9, distance: 14, flicker: 0, spot: { angle: .5, target: [-7, -2.4, .5] } });
@@ -5249,10 +5516,10 @@ function buildRuinV6() {
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
   const dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xe2ddcc, size: .025, transparent: true, opacity: .55, depthWrite: false })); g.add(dust); storyRef.ruinDust = dust;
   const woman = makeNPC(g, 1.4, -.5, 'The Widow', 0x2d302e, 0);
-  woman.dialogue = { line: 'My husband is not dead. He simply stopped answering the telephone. Eleven winters. I keep the house as he left it — the damp did the rest.', choices: ['Why do you stay here?', 'Did you know about the recording?'], replies: ['Because night comes in through the broken windows, and somebody has to be here when it does.', 'A technician came in 1977 with an empty suitcase. He left with a song nobody remembers. He left this machine too.'] };
+  woman.dialogue = { line: 'My husband is not dead. He simply stopped answering the telephone. Eleven winters. I keep the house as he left it — the damp did the rest.', choices: ['Why do you stay here?', 'Did you know about the recording?'], replies: ['Because night comes in through the broken windows, and somebody has to be here when it does.', 'A technician came in 1977 with an empty suitcase. He left with a song nobody remembers. And this summer a boy from the farm used to sit on my step with that silver thing in his ears. He left it here the last time. He didn’t come back for it.'] };
   addClueMesh(g, new THREE.Vector3(-2.0, storyRef.ruinTableTop, -4.35), 'Burned Photograph', 'The church in winter 1977. In one corner, almost outside the frame, a small gas heater stands behind the choir.', 'photo', 'paper', { requiresFlag: 'talked-widow', blockedHint: 'Speak with the Widow before examining the burned photograph.' });
   addWoodTable(g, 5.6, 1.6, .7, .5, .6, 13);
-  addClueMesh(g, new THREE.Vector3(5.6, .6 + .6 * .045 + .025, 1.6), 'Answering Machine', 'The red light is blinking. One new message, left tonight. His voice: “Don’t look for me in the water. Look at what they do.”', 'voicemail', 'machine', { requiresFlag: 'talked-widow', blockedHint: 'Speak with the Widow before playing the answering machine.' });
+  addClueMesh(g, new THREE.Vector3(5.6, .6 + .6 * .045 + .025, 1.6), 'Portable CD Player', 'A round silver Discman with the earphones wound twice round it. The lid is empty. On the back, scratched in with a key: A. — and a phone number with the last digits scored out. The widow says the boy from the ditch used to sit on her step with it and never say what he was listening to.', 'voicemail', 'discman', { requiresFlag: 'talked-widow', blockedHint: 'Speak with the Widow before you touch what is on her table.' });
   addDoor(g, 0, 7.95, 'the road', 'road', [-28, 0, -2]);
   z.mist = addFog(g, 14, 20, 0xb2b7b3, 18);
   z.solids.push({ minX: -8, maxX: -7.7, minZ: -8, maxZ: 8 }, { minX: 7.7, maxX: 8, minZ: -8, maxZ: 8 }, { minX: -8, maxX: 8, minZ: -8.2, maxZ: -8 }, { minX: -8, maxX: -2.5, minZ: 7.7, maxZ: 8 }, { minX: 2.5, maxX: 8, minZ: 7.7, maxZ: 8 });
@@ -6872,7 +7139,8 @@ function writeEndingLedger(choice) {
   if (storyFlags.has('grave-body-seen')) lines.push('A body with your scar is still under the willow. Nobody has asked whose.');
   if (storyFlags.has('church-collapsed')) lines.push('The church came down inward. The sound arrived four seconds after the image.');
   let el = $('ending-ledger'); if (!el) { el = document.createElement('div'); el.id = 'ending-ledger'; el.className = 'ending-ledger'; $('ending-result').prepend(el); }
-  el.innerHTML = lines.map(l => `<p>${l}</p>`).join('');
+  if (storyFlags.has('primo-gone')) lines.push('Il Primo went out for a smoke.');
+  el.innerHTML = lines.map(l => `<p>${l}</p>`).join('') + epilogueHTML();
 }
 
 // ---- The material world: paper on floors, leaves on the lane, the rusted box --
@@ -7298,7 +7566,7 @@ function buildHomeFirstV8() {
 }
 function updateWelcome(dt) {
   const n = welcome.first; if (!n) return;
-  if (storyFlags.has('primo-gone')) { if (n.object.visible) hidePrimo(); return; }
+  if (storyFlags.has('primo-gone')) { n.object.visible = false; return; }
   if (!welcome.done && currentZone === 'home' && storyFlags.has('porch-primo-gone')) {
     welcome.done = true; n.object.visible = true; if (!zones.home.interactables.includes(n)) zones.home.interactables.push(n);
     if (society?.introScene()) return;
@@ -7349,9 +7617,9 @@ function buildGraveV8() {
   const hand = new THREE.Group(); hand.position.set(-.25, .1, .3); hand.rotation.y = -.3; body.add(hand); grave.hand = hand;
   const fore = new THREE.Mesh(new THREE.CapsuleGeometry(.045, .3, 4, 8), flesh); fore.rotation.z = Math.PI / 2; fore.position.x = .2; hand.add(fore);
   for (let i = 0; i < 4; i++) { const cut = new THREE.Mesh(new THREE.BoxGeometry(.004, .002, .05), v7mat(0x4a1f17, 1)); cut.position.set(.14 + i * .035, .045, 0); hand.add(cut); }
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(.1, .025, .085), flesh); hand.add(palm);
-  for (let i = 0; i < 4; i++) { const fg = new THREE.Mesh(new THREE.CapsuleGeometry(.011, .06, 3, 5), flesh); fg.rotation.z = Math.PI / 2; fg.position.set(-.09, .006, -.032 + i * .022); fg.rotation.y = (i - 1.5) * .08; hand.add(fg); }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(.013, .05, 3, 5), flesh); thumb.position.set(-.03, .01, .06); thumb.rotation.set(0, .8, Math.PI / 2); hand.add(thumb);
+  // v63: the anatomical hand (js/anatomy.js), palm up, the fingers half closed the way a dead hand lies
+  { const wr = new THREE.Group(); wr.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0))); wr.position.x = .045; hand.add(wr); const H = anatomicalHand(wr, flesh, 1, 1, false); poseHand(H, 'relaxed', 1, 1, 1); H.fingers.forEach((f, i) => { f.base.rotation.x = .25 + i * .08; f.mid.rotation.x = .35 + i * .07; if (f.tip) f.tip.rotation.x = .25; }); }
+  if (false) for (let i = 0; i < 4; i++) { const fg = new THREE.Mesh(new THREE.CapsuleGeometry(.011, .06, 3, 5), flesh); fg.rotation.z = Math.PI / 2; fg.position.set(-.09, .006, -.032 + i * .022); fg.rotation.y = (i - 1.5) * .08; hand.add(fg); }
   const scar = new THREE.Mesh(new THREE.BoxGeometry(.035, .003, .004), v7mat(0xe8dfcc, .6, { emissive: 0x2a2620 })); scar.position.set(-.03, .025, .06); scar.rotation.y = .8; hand.add(scar);
   const string = inkCurveTube([[.3, .05, -.02], [.18, .06, .02], [.05, .05, -.01], [-.04, .04, .03]], .0018, v7mat(0xb8b4a8, .2, { metalness: .9 })); hand.add(string);
   // Larvae in the folds.
@@ -7763,7 +8031,7 @@ function driveRig(n, t, dt) {
   if (n.talkT > 0) { P.talk = Math.max(P.talk, n.talkT); n.talkT -= dt; }
   // v29: a hand that holds something (a cigarette, a knife, a wrench, a cup) keeps its grip and stays out of
   // speech gestures; an arm driven by a scene (a threat, a strike) is posed after the rig, then smoothed
-  P.holdArm = n.smoker?.on ? 1 : n.wielding ? 0 : -1; P.holdShape = n.wielding ? 'grip' : 'ring';
+  P.holdArm = n.smoker?.on ? 1 : n.wielding ? 0 : -1; P.holdShape = n.wielding ? (['knife', 'cleaver', 'wrench', 'burin'].includes(n.wielding.userData.kind) ? 'hold' : 'grip') : 'ring';
   updatePerson(P, dt, t * .001, cam);
   if (n.smoker?.on) smokerArm(n.smoker);
   if (n.armPose) n.armPose(P, dt);
@@ -7933,7 +8201,7 @@ function moveStalker() {}
 
 // ---- The nosebleed: drops stay on the floor for minutes, and he follows them ----
 function updateBlood(dt) {
-  const now = elapsed, life = 210;
+  const now = elapsed, life = 540;   // v62: the drops stay most of the night
   for (let i = blood.drops.length - 1; i >= 0; i--) { const d = blood.drops[i], age = now - d.born; if (age > life) { d.mesh.parent?.remove(d.mesh); blood.drops.splice(i, 1); continue; } d.mesh.material.opacity = .9 * Math.min(1, (life - age) / 40) * (age < 25 ? 1 : .8); if (age > 25) d.mesh.material.color.setHex(0x4a1108); }
   const cine = gameEnded || (storyScene && storyScene.type !== 'hold'); if (cine) blood.bleedT = 0;
   $('nosebleed')?.classList.toggle('active', blood.bleedT > 0);
@@ -7941,11 +8209,13 @@ function updateBlood(dt) {
   blood.bleedT -= dt; blood.dropT -= dt; fear = Math.min(1, fear + dt * .006);
   if (!blood.told) { blood.told = true; showToast('YOUR NOSE IS BLEEDING. IT LEAVES A TRAIL ON THE FLOOR.'); journal.push({ id: 'nosebleed', title: 'Epistassi', description: 'My nose bleeds when the one in the hood is near. A thin line, then drops. They stay on the floor a long time, and he follows them the way a dog follows a spill. Ines wipes it without asking what caused it.', kind: 'symptom', zone: currentZone }); updateJournalCount(); }
   const p = playerAnchor.position;
-  if (blood.dropT <= 0 && (p.distanceTo(blood.last) > .45 || blood.dropT < -2.2)) {
-    blood.dropT = .55 + Math.random() * .5; blood.last.copy(p);
-    const n = 1 + (Math.random() < .35 ? 1 : 0);
-    for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(.022 + Math.random() * .03, 9), new THREE.MeshBasicMaterial({ map: paintDrop(i + blood.drops.length), color: 0xd0a0a0, transparent: true, opacity: .9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(p.x + (Math.random() - .5) * .22, .014 + Math.random() * .002, p.z + (Math.random() - .5) * .22); m.scale.set(1, .7 + Math.random() * .6, 1); zone.group.add(m); blood.drops.push({ mesh: m, zone: currentZone, born: now, visited: false }); }
-    if (blood.drops.length > 160) { const d = blood.drops.shift(); d.mesh.parent?.remove(d.mesh); }
+  // v62: standing still, it does not make more drops, it makes one place: a pool that spreads under his face
+  if (blood.dropT <= 0 && p.distanceTo(blood.last) < .2 && blood.pool?.parent) { blood.dropT = .5; const sc = Math.min(4, blood.pool.scale.x * 1.06 + .03); blood.pool.scale.set(sc, sc * blood.pool.userData.k, 1); blood.pool.userData.d.born = now; }
+  else if (blood.dropT <= 0 && (p.distanceTo(blood.last) > .45 || blood.dropT < -2.2)) {
+    blood.dropT = .45 + Math.random() * .4; blood.last.copy(p);
+    const n = 1 + (Math.random() < .5 ? 1 : 0);
+    for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(.03 + Math.random() * .045, 9), new THREE.MeshBasicMaterial({ map: paintDrop(i + blood.drops.length), color: 0xd0a0a0, transparent: true, opacity: .9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(p.x + (Math.random() - .5) * .22, .014 + Math.random() * .002, p.z + (Math.random() - .5) * .22); m.scale.set(1, .7 + Math.random() * .6, 1); zone.group.add(m); const d = { mesh: m, zone: currentZone, born: now, visited: false }; blood.drops.push(d); m.userData.d = d; m.userData.k = m.scale.y; blood.pool = m; }
+    if (blood.drops.length > 260) { const d = blood.drops.shift(); d.mesh.parent?.remove(d.mesh); }
   }
 }
 
@@ -8034,13 +8304,14 @@ function startApocalypse(choice) {
   const fog0 = scene.fog.color.clone(), bg0 = scene.background.clone(), white = new THREE.Color(0xdedbd2);
   const lampsOff = lampFlickers.filter(l => l.light.parent && isVisibleChain(l.light)).sort(() => Math.random() - .5);
   storyScene = { type: 'v8', t: 0, dur: 52, i: 0, lines: [
-    [1.5, 'IL PRIMO: I thought I could take the world apart and leave the pieces arranged.'],
-    [6.5, 'IL PRIMO: First the roofs will fall inward.'],
-    [13, 'IL PRIMO: Then the roads will forget their ends.'],
-    [19, 'IL PRIMO: The trees will come through the rooms.'],
-    [26, 'IL PRIMO: Names will come loose from faces.'],
-    [32, 'IL PRIMO: The world will turn white. Not bright. Not clean. White like the dust left after every wall has failed.'],
-    [40.5, 'IL PRIMO: And when there is no room left to contain it, the Lord of Dust approaches.']],
+    // v64: a voice reads the last page of Svevo's La coscienza di Zeno (1923), in Italian
+    [1.5, 'VOCE: «La vita attuale è inquinata alle radici.» — Life today is poisoned at the root.'],
+    [6.5, 'VOCE: «Forse traverso una catastrofe inaudita prodotta dagli ordigni ritorneremo alla salute.» — Perhaps through some unheard-of catastrophe, brought about by our devices, we shall return to health.'],
+    [13, 'VOCE: «Quando i gas velenosi non basteranno più, un uomo fatto come tutti gli altri, nel segreto di una stanza di questo mondo, inventerà un esplosivo incomparabile…» — When poison gas is no longer enough, a man like all the others, in the secret of a room in this world, will invent an incomparable explosive…'],
+    [19.5, 'VOCE: «…in confronto al quale gli esplosivi attualmente esistenti saranno considerati quali innocui giocattoli.» — …beside which the explosives we have now will look like harmless toys.'],
+    [26, 'VOCE: «Ed un altro uomo fatto anche lui come tutti gli altri, ma degli altri un po’ più ammalato, ruberà tale esplosivo e s’arrampicherà al centro della terra per porlo nel punto ove il suo effetto potrà essere il massimo.» — And another man, also like all the others, but a little sicker than the rest, will steal it, and climb down to the centre of the earth, and set it where it will do the most.'],
+    [34, 'VOCE: «Ci sarà un’esplosione enorme che nessuno udrà…» — There will be an enormous explosion that no one will hear…'],
+    [40.5, 'VOCE: «…e la terra ritornata alla forma di nebulosa errerà nei cieli priva di parassiti e di malattie.» — …and the earth, returned to the shape of a nebula, will wander the heavens, free of parasites and of sickness.']],
     update(s, dt) {
       const t = s.t; playerAnchor.position.set(-.6, 0, 13.5); camera.position.set(0, 1.6, 0); aimCamera(new THREE.Vector3(.4, 2.6 + Math.sin(t * .2) * .2, -12), Math.min(1, dt * 1.2)); setFov(72 + THREE.MathUtils.smoothstep(t, 6, 40) * 14);
       updateSmoker(smoker, dt);
@@ -8068,7 +8339,33 @@ function startApocalypse(choice) {
 function endApocalypse(s, choice, restore) {
   storyScene = null; setCinema(false); setFov(72); restore?.(); $('subtitle-wrap').classList.remove('visible');
   const wf = $('finale-white'); if (wf) wf.style.opacity = '1';
-  setTimeout(() => { resolveEnding(choice); $('ending-screen').classList.add('active'); if (wf) wf.style.opacity = '0'; }, 4200);
+  setTimeout(() => startLoopV64(choice, () => { resolveEnding(choice); $('ending-screen').classList.add('active'); }), 4200);
+}
+// v64 — and then the loop: fog, the lane, headlights, the farmhouse. A man in a black leather jacket on
+// the porch says a name before it has been given. Then the title.
+function startLoopV64(choice, then) {
+  const wf = $('finale-white'); viewZone('road'); const R = zones.road.group; keys.clear();
+  if (wf) { wf.style.transition = 'opacity 3.5s linear'; wf.style.opacity = '0'; }
+  scene.fog.density = .045;
+  const man = extraFigure(R, -1.9, -5.6, 'The First', 0x0d0d0d, 1); man.object.rotation.y = 0;
+  const lamp = new THREE.PointLight(0xffb066, 6, 7, 1.6); lamp.position.set(-1.2, 2.6, -6.4); R.add(lamp);
+  const beams = []; for (const sx of [-1, 1]) { const l = new THREE.SpotLight(0xfff2d0, 70, 46, .42, .5, 1.1); l.position.set(sx * .62, .72, 0); R.add(l, l.target); beams.push(l); }
+  const old = porchFirst(); if (old) old.object.visible = false;
+  storyScene = { type: 'v8', t: 0, dur: 26, i: 0, skippable: true, lines: [
+    [1.2, '(Fog. The lane. Your headlights, and the fog standing up in them.)'],
+    [7.5, '(The farmhouse. The porch lamp is lit. Someone has left it lit.)'],
+    [13, '(A man in a black leather jacket is waiting under the porch lamp. You stop the car. Before you can tell him your name, he says it.)'],
+    [19.5, 'THE MAN ON THE PORCH: Tobia.']],
+    update(st, dt) {
+      const t = st.t, k = THREE.MathUtils.smoothstep(t, 0, 17), z = 46 - k * 38;
+      playerAnchor.position.set(.6, 0, z); camera.position.set(0, 1.18 + Math.sin(t * 2.3) * .006, 0);
+      aimCamera(new THREE.Vector3(-.6, 1.3 + k * .3, z - 14 + k * 6), Math.min(1, dt * 2)); setFov(62 - k * 18);
+      beams.forEach((b, i) => { b.position.set(.6 + (i ? .62 : -.62), .72, z - 1.5); b.target.position.set(.6 + (i ? .6 : -.6), -.3, z - 20); });
+      if (t > 19.5) man.object.rotation.y = Math.sin(t * .4) * .03;
+      if (wf && t > 23) { wf.style.transition = 'opacity 2.6s linear'; wf.style.opacity = '1'; }
+      if (t >= st.dur) { storyScene = null; setCinema(false); beams.forEach(b => b.intensity = 0); then(); setTimeout(() => { if (wf) wf.style.opacity = '0'; }, 600); }
+    }, skip(st) { st.t = st.dur; } };
+  setCinema(true);
 }
 
 // ---- Posters: invented, in the manner of the house's record shelf ----------------
@@ -8515,7 +8812,7 @@ const LIGHT_BUDGET = LOW_STRAIN ? { point: 3, spot: 2, spotShadow: 0 } : { point
 function lightBudget(dt) {
   if (!zone) return;
   _lb.t -= dt; if (_lb.zone === zone && _lb.t > 0) return; _lb.t = .35;
-  if (_lb.zone !== zone) { _lb.zone = zone; _lb.list = []; _lb.seen = new WeakSet(); }
+  if (_lb.zone !== zone) { _lb.list.forEach(l => { l.userData.shStale = true; }); _lb.zone = zone; _lb.list = []; _lb.seen = new WeakSet(); }
   // lights found in the zone the first time they are switched on are managed; ones that game code keeps
   // switched off by hiding them (car headlights) are left alone
   zone.group.traverse(o => { if (o.isLight && (o.isPointLight || o.isSpotLight) && !_lb.seen.has(o)) { _lb.seen.add(o); if (o.visible) _lb.list.push(o); } });
@@ -8525,7 +8822,20 @@ function lightBudget(dt) {
   for (const [k, arr] of Object.entries(kinds)) { if (arr.length <= LIGHT_BUDGET[k]) { arr.forEach(x => x.l.visible = true); continue; } arr.sort((a, b) => a.score - b.score); arr.forEach((x, i) => { x.l.visible = i < LIGHT_BUDGET[k]; }); }
 }
 renderer.shadowMap.autoUpdate = false; let _shadowFrame = 0;
-function shadowTick() { renderer.shadowMap.needsUpdate = (++_shadowFrame & 1) === 0 || !!storyScene; }
+// v61: a lamp's shadow (a point light) is a cube: six more drawings of the room. Those are redrawn every
+// fourth frame instead of every other; the torch, the moon and the spot lamps keep their rate.
+function shadowTick() {
+  const on = (++_shadowFrame & 1) === 0 || !!storyScene; renderer.shadowMap.needsUpdate = on;
+  if (!on || FX_CLASSIC) return;
+  const cube = (_shadowFrame & 3) === 0;
+  for (const l of _lb.list) {
+    if (!l.isPointLight || !l.castShadow) continue;
+    // a lamp that has just been switched on (or met for the first time) draws its cube at once
+    if (!l.visible) { l.userData.shStale = true; continue; }
+    if (l.shadow.autoUpdate || l.userData.shStale) { l.shadow.autoUpdate = false; l.userData.shStale = false; l.shadow.needsUpdate = true; }
+    else if (cube) l.shadow.needsUpdate = true;
+  }
+}
 // =============================================================================
 // v40 — DYING. When an attack is not answered, the killing is shown through Tobia's own eyes, close and
 // slow, with the weapon in frame, and then his eyes follow his body down to the floor and close. The
@@ -8843,12 +9153,12 @@ function wield(n, kind) {
   const steel = new THREE.MeshStandardMaterial({ color: 0xb9b8b0, metalness: .85, roughness: .32 }), dull = new THREE.MeshStandardMaterial({ color: 0x8e8c84, metalness: .7, roughness: .55 });
   if (kind === 'knife') {
     // a butcher's knife: a broad, worn blade, a riveted dark handle; held in a fist, the blade out of the thumb side
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(.026, .028, .125), mat(0x2b1d14, .7)); g.add(handle);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(.0135, .0145, .125, 12), mat(0x2b1d14, .7)); handle.rotation.x = Math.PI / 2; handle.scale.x = .72; g.add(handle);
     for (const z of [-.035, .03]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, .03, 8), mat(0xb08d4a, .4, { metalness: .8 })); r.rotation.z = Math.PI / 2; r.position.z = z; g.add(r); }
     const sh = new THREE.Shape(); sh.moveTo(0, -.022); sh.lineTo(.235, -.012); sh.quadraticCurveTo(.262, .004, .245, .022); sh.lineTo(0, .03); sh.closePath();
     const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .0025, bevelEnabled: false }), steel); blade.rotation.y = -Math.PI / 2; blade.position.set(-.001, 0, .062); g.add(blade);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(.003, .004, .2), dull); edge.position.set(0, -.019, .17); g.add(edge);
-    g.position.set(0, -.085 * k, .012); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -.45, .9).normalize());
+    seatInFist(g, P.arms[0].sd ?? -1, 25);
   } else if (kind === 'wrench') {
     // a 24-inch pipe wrench, red handle chipped to the metal, carried hanging from the fist
     const red = new THREE.MeshStandardMaterial({ color: 0x7a1d14, roughness: .75, metalness: .25 });
@@ -8856,13 +9166,13 @@ function wield(n, kind) {
     const jawB = new THREE.Mesh(new THREE.BoxGeometry(.05, .04, .13), dull); jawB.position.set(0, 0, .42); g.add(jawB);
     const hook = new THREE.Mesh(new THREE.BoxGeometry(.045, .09, .035), dull); hook.position.set(0, .045, .47); g.add(hook);
     const nut = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, .05, 10), dull); nut.rotation.x = Math.PI / 2; nut.position.set(0, .03, .37); g.add(nut);
-    g.position.set(0, -.085 * k, 0); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -.8, .6).normalize());
+    handle.position.z = .2; jawB.position.z = .5; hook.position.z = .55; nut.position.z = .45; seatInFist(g, P.arms[0].sd, 22);   // held by the end of the handle, the jaw beyond the thumb
   } else if (kind === 'cleaver') {
     // a butcher's cleaver: a broad rectangular blade, a hole at the top corner, a short dark handle
     const handle = new THREE.Mesh(new THREE.BoxGeometry(.026, .03, .12), mat(0x2b1d14, .7)); g.add(handle);
     const sh = new THREE.Shape(); sh.moveTo(0, -.01); sh.lineTo(.17, -.012); sh.lineTo(.175, .075); sh.lineTo(0, .07); sh.closePath(); const hole = new THREE.Path(); hole.absarc(.15, .055, .008, 0, Math.PI * 2); sh.holes.push(hole);
     const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .003, bevelEnabled: false }), steel); blade.rotation.y = -Math.PI / 2; blade.position.set(-.0015, -.03, .06); g.add(blade);
-    g.position.set(0, -.085 * k, .012); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -.5, .85).normalize());
+    seatInFist(g, P.arms[0].sd, 25);
   } else if (kind === 'cord') {
     // a rosary wound twice round the knuckles: dark wooden beads on a cord, the crucifix hanging below the fist
     const bead = new THREE.SphereGeometry(.0065, 6, 5), bm = mat(0x2a1a10, .5);
@@ -8934,22 +9244,23 @@ function impact(kind) {
 }
 society = createSociety({ THREE, camera, playerAnchor, look, attend, beginInteraction, fishPulse, body: (n, zn, x, z) => leaveBody(n, zn, x, z), passNote, openDoc: (id) => openDocument(id), paper: (o) => paperSound(o), hold: holdInView, place: placeObject, thermos: () => storyRef.homeThermos, thermosLook: () => storyRef.thermosLook, interaction: () => ES, mark: markConsequence, errands: setErrands, skull: { state: skullState, lift: liftSkull, rebury: reburySkull, kiss: skullKiss, at: skullWorld, place: placeSkull, grave: () => grave }, zone: () => currentZone, home: () => zones.home, elapsed: () => elapsed, people: socialPeople, seats: () => storyRef.tableSeats,
   line: storyLine, lineNow: storyLine, say: storyLine, ambient: ambientLine, queueAction, linesBusy: () => linesPending(), clearLines,
-  scene: (def) => { keys.clear(); storyScene = Object.assign({ type: 'v8', t: 0, dur: 99999, i: 0, lines: [], skippable: false }, def); setCinema(true); $('skip-hint').classList.remove('visible'); }, endScene: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); }, aim: aimCamera, fov: setFov, fade: (on, sec = .6) => { const d = $('intro-dark'); d.style.transition = `opacity ${sec}s linear`; d.style.opacity = on ? '1' : '0'; }, firstNpc: () => welcome.first, resetLook, talk: (n) => openDialogue(n), enter: (name, sp) => enterZone(name, sp), voice: speakVoice, audio: () => audio, flags: storyFlags, journal: (e) => { journal.push(e); updateJournalCount(); }, canAct: () => playerInputEnabled(), blood,
+  scene: (def) => { keys.clear(); storyScene = Object.assign({ type: 'v8', t: 0, dur: 99999, i: 0, lines: [], skippable: false }, def); setCinema(true); $('skip-hint').classList.remove('visible'); }, endScene: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); }, aim: aimCamera, fov: setFov, fade: (on, sec = .6) => { const d = $('intro-dark'); d.style.transition = `opacity ${sec}s linear`; d.style.opacity = on ? '1' : '0'; }, firstNpc: () => storyFlags.has('primo-gone') ? null : welcome.first, resetLook, talk: (n) => openDialogue(n), enter: (name, sp) => enterZone(name, sp), voice: speakVoice, audio: () => audio, flags: storyFlags, journal: (e) => { journal.push(e); updateJournalCount(); }, canAct: () => playerInputEnabled(), blood,
   fear: () => fear, difficulty: () => SETTINGS.difficulty, cut: (k) => !!CUT[k], ward: () => ({ inside: WARD.inside, closed: !!storyRef.wardrobe?.closed(), hidden: wardHidden(), since: elapsed - WARD.at, W: storyRef.wardrobe }), darkness: (v) => { DARK.target = v; }, toast: (t) => showToast(t), shadows: () => renderer.shadowMap.enabled, walk: walkNPC, turn: turnNPC, earplugs: setEarplugs, mat: v7mat, photoTex: socialPhotoTexture, el: (id) => $(id), welcomed: () => welcome.done, parkedVan: () => storyRef.van?.visible ? storyRef.van : null, zones: () => zones, flashlight: () => flashlightOn, buildVan: (g) => buildVan(g), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); },
   end: (E) => showSocialEnding(E, true),
+  rite: () => !!emptying?.RITE?.plugs || !!emptying?.primo?.busy,
   dresser: () => storyRef.dresser,
   inspects: () => inspectCount,
   clues: () => collected.size,
   progress: () => Math.min(1, collected.size / 8 * .7 + ['altar-lit', 'darkroom-cleared', 'church-collapsed', 'escaped-forest'].filter(f => storyFlags.has(f)).length * .075),
   peril: { PERIL, splat: bloodSplat, vanCut, trapPulse, deathFall, startReflex, lurch, shake, shock, poison: poisonLevel, wield, unwield, pose: setAttackPose, impact, flash: (k, d) => flashFragment(k, d), fragment: (k, d) => flashFragment(k, d), extraFigure: (g, x, z, name, coat, v) => extraFigure(g, x, z, name, coat, v), seat: (n, x, z, r) => seatNPC(n, x, z, r), cup: (g, x, y, z) => buildTeacup(g, x, y, z), bleed: () => { blood.bleedT = Math.max(blood.bleedT || 0, 30); bloodSplat(1); }, input: () => playerInputEnabled(), cam: camera, anchor: playerAnchor, fovSet: setFov } });
-emptying = createEmptying({ hud: (on) => $('hud').classList.toggle('intro', !on), gameReady: () => collected.has('list') && collected.has('fork') && collected.has('beam'), THREE, camera, anchor: playerAnchor, scene, society: () => society, ambient: (t) => ambientLine(t), linesBusy: () => linesPending(), mosh: (a, s) => mosh(a, s), moshLevel: () => MOSH.v, elapsed: () => elapsed, speed: () => 1,
-  zoneObj: () => zone, zoneName: () => currentZone, zones: () => zones, home: () => zones.home, seats: () => storyRef.tableSeats, people: socialPeople, first: () => welcome.first,
-  canAct: () => playerInputEnabled(), nbSeed: (st, k, t) => notebook?.seed(st, k, t), docOpen: () => !!docOpen, zoneGroup: (n) => zones[n]?.group, running: () => gameStarted && !gameEnded, introDone: () => !!society?.S?.introDone, block: (v) => { emptyBlock = !!v; if (v) keys.clear(); },
+emptying = createEmptying({ hud: (on) => $('hud').classList.toggle('intro', !on), gotLedger: () => collected.has('butcher-ledger'), gameReady: () => collected.has('list') && collected.has('fork') && collected.has('beam'), THREE, camera, anchor: playerAnchor, scene, society: () => society, ambient: (t) => ambientLine(t), linesBusy: () => linesPending(), mosh: (a, s) => mosh(a, s), moshLevel: () => MOSH.v, elapsed: () => elapsed, speed: () => 1,
+  zoneObj: () => zone, zoneName: () => currentZone, zones: () => zones, home: () => zones.home, seats: () => storyRef.tableSeats, people: socialPeople, first: () => welcome.first, primoNpc: () => welcome.first, walk: (n, x, z, sp, dt, last) => walkNPC(n, x, z, sp, dt, last), turnN: turnNPC, choice: leadChoice, canvasTex, softTex, cup: (g, x, y, z) => buildTeacup(g, x, y, z), extraFigure: (g, x, z, nm, coat, v) => extraFigure(g, x, z, nm, coat, v), smoker: (n, g) => makeSmoker(n, g), updSmoker: (S, dt) => updateSmoker(S, dt), fragmentFx: (k, d) => flashFragment(k, d),
+  canAct: () => playerInputEnabled(), nbSeed: (st, k, t) => notebook?.seed(st, k, t), docOpen: () => !!docOpen, zoneGroup: (n) => zones[n]?.group, running: () => gameStarted && !gameEnded, introDone: () => !!society?.S?.introDone, block: (v) => { emptyBlock = !!v; if (v) keys.clear(); }, die: (t, c) => triggerDeath(t, c), difficulty: () => SETTINGS.difficulty,
   subjective: () => (!!storyScene && storyScene.type !== 'hold') || !!docOpen || listeningPending || !!bench || !!PERIL.reflex || !!cultFateActive || gameEnded,
   bleeding: () => (blood.bleedT || 0) > 0, talkTarget: () => dialogueOpen ? dialogueNpc : (ES.open && ES.target?.type === 'npc' ? ES.target : null),
   camKids: () => ({ torch: flashlight, fill: fillFlash, hide: [playerRig, directorOccluder] }), torchOn: () => flashlightOn, wardInside: () => WARD.inside, setGround: (f) => { GROUND.at = f; }, audio: () => audio, attend, line: storyLine, clearLines, toast: showToast, passNote: (id, o) => { passNote(id, o); openDocument(id); },
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); },
-  skull: { state: skullState, place: placeSkull }, peril: { shake, shock, splat: bloodSplat, pose: setAttackPose, wield, unwield },
+  skull: { state: skullState, place: placeSkull }, peril: { shake, shock, splat: bloodSplat, pose: setAttackPose, wield, unwield, seat: (n, x, z, r) => seatNPC(n, x, z, r) },
   // v42: the hospital journey and the earplugs
   newZone, enterZone: (n, sp) => enterZone(n, sp), setEarplugs, flags: () => storyFlags, car: () => storyRef.tobiaCar, carEntry: () => updateCarEntry(), keys: () => keys, resetLook,
   story: (o) => { cancelHold(); storyScene = o; setCinema(true); }, endStory: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); },
@@ -8957,32 +9268,32 @@ emptying = createEmptying({ hud: (on) => $('hud').classList.toggle('intro', !on)
   provinciale: () => zones.provinciale ? PROV : (PROV = buildProvinciale({ newZone })), end: (E) => showSocialEnding(E, true), el: (id) => $(id), glitch: (v) => { glitchPulse = Math.max(glitchPulse, v); } });
 notebook = createNotebook({ elapsed: () => elapsed, society: () => society, zone: () => currentZone, pos: () => playerAnchor.position.clone(), leadDialogue, overhear: nbOverhear, springTrap: nbSpringTrap, privateCost: nbPrivateCost,
   canOverhear: () => gameStarted && !gameEnded && playerInputEnabled() && !dialogueOpen && !storyScene && !linesPending(), assist: () => !!SETTINGS.assist,
-  journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); } });
+  journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); },
+  clock: () => $('clock')?.textContent || '', bleed: nbBleed, hand: nbHand, hazard: nbHazard, has: (id) => journal.some(j => j.id === id) || storyFlags.has(id) || collected.has(id), onNote: (e) => nbUI?.onNote(e) });
+nbUI = createNotebookUI(notebook, { bleed: nbBleed, sound: nbSound, unlock: () => { keys.clear(); controls.unlock(); }, lock: () => { if (gameStarted && !gameEnded) requestMouseLock(); },
+  canOpen: () => gameStarted && !gameEnded && !dialogueOpen && !journalOpen && !settingsOpen && !docOpen && !bench && !listeningPending && !cultFateActive && (!storyScene || storyScene.type === 'hold'),
+  quiet: () => !gameStarted, onOpen: () => updateMissions() });
 notebook.seed('house', 'tobia', 'A man is waiting under the porch lamp. The lane goes up to him');
-// v60 — Il Primo leaves the table on the first night (js/vanishing.js)
-function hidePrimo() {
-  for (const n of [welcome.first, porchFirst()]) { if (!n?.object) continue; n.object.visible = false; for (const z of Object.values(zones)) { const i = z.interactables.indexOf(n); if (i >= 0) z.interactables.splice(i, 1); } }
-}
-function blackoutVeil(on) {
-  let el = $('blackout'); if (!el) { el = document.createElement('div'); el.id = 'blackout'; el.style.cssText = 'position:fixed;inset:0;background:#000;z-index:6;pointer-events:none;opacity:0;transition:opacity .12s steps(2)'; document.body.appendChild(el); }
-  el.style.opacity = on ? '1' : '0';
-}
+// v60 — what the table does with Il Primo's absence (js/vanishing.js)
 const _vTimers = [];
 vanishing = createVanishing({ society: () => society, rite: () => emptying?.RITE, running: () => gameStarted && !gameEnded, now: () => elapsed, zone: () => currentZone,
   canAct: () => playerInputEnabled(), busy: () => !!storyScene || dialogueOpen || docOpen || doorTransitioning || linesPending() || !!society?.S?.ui || !!society?.ext?.busy?.() || !!emptying?.RITE?.game || !!PERIL.reflex,
-  later: (sec, fn) => _vTimers.push({ at: elapsed + sec, fn }), block: (v) => { emptyBlock = !!v; if (v) keys.clear(); }, clearLines, dark: blackoutVeil, dropOut: (s) => emptying?.dropOut?.(s), audio: () => audio,
-  flags: () => storyFlags, got: (id) => collected.has(id), hidePrimo, seats: () => storyRef.tableSeats, v3: (x, y, z) => new THREE.Vector3(x, y, z),
-  bowlPlugs: () => { const B = society?.S?.belong?.earplugs, T = storyRef.tableSeats; if (B?.mesh && T && B.state === 'here') { B.mesh.position.set(T.top[0] + .02, T.topY + .045, T.top[1] - 4.6 / 2 + .24); } },
-  story: (o) => { cancelHold(); storyScene = o; setCinema(true); }, endStory: () => { storyScene = null; setCinema(false); $('subtitle-wrap').classList.remove('visible'); resetLook(); },
-  shot: (pos, look, fov) => { camera.position.copy(pos).sub(playerAnchor.position); const m = new THREE.Matrix4().lookAt(pos, look, new THREE.Vector3(0, 1, 0)); camera.quaternion.setFromRotationMatrix(m); if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); } },
+  later: (sec, fn) => _vTimers.push({ at: elapsed + sec, fn }), block: (v) => { emptyBlock = !!v; if (v) keys.clear(); }, clearLines, nightBusy: () => !!emptying?.primo?.busy, audio: () => audio,
+  flags: () => storyFlags, got: (id) => collected.has(id), seats: () => storyRef.tableSeats, v3: (x, y, z) => new THREE.Vector3(x, y, z),
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); },
   line: storyLine, queue: queueAction, offer: (t, l, o, x) => society?.offerExt?.(t, l, o, x) });
 { const tick0 = vanishing.tick; vanishing.tick = (dt) => { for (let i = _vTimers.length - 1; i >= 0; i--) if (elapsed >= _vTimers[i].at) { const f = _vTimers[i].fn; _vTimers.splice(i, 1); try { f(); } catch (e) { console.error(e); } } tick0(dt); }; }
+discman = createDiscman({ running: () => gameStarted && !gameEnded, zone: () => currentZone, elapsed: () => elapsed, line: (t) => storyLine(t), audio: () => audio, musicVolume: () => SETTINGS.master * SETTINGS.music,
+  notebook: () => notebook, choice: leadChoice, nbSeed: (st, k, t) => notebook?.seed(st, k, t), journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); },
+  affect: (k, fx, why) => society?.ext?.affect(k, fx, why), alive: (k) => !!society?.ext?.alive(k) && !!society?.ext?.npcOf(k), npcOf: (k) => society?.ext?.npcOf(k), sendTo: (k, z, x, zz, yaw) => society?.ext?.sendTo(k, z, x, zz, yaw), returnHome: (n) => society?.ext?.returnHome(n),
+  busy: () => !!society?.ext?.busy?.(), canAct: () => playerInputEnabled(), pos: () => playerAnchor.position, calm: (v) => { fear = Math.max(.04, fear - v); },
+  nearestMember: (r) => { const n = peopleHere().filter(q => npcKey(q) !== 'primo' && SOCIAL[npcKey(q)]).find(q => q.object.position.distanceTo(playerAnchor.position) < r); return n ? npcKey(n) : null; },
+  noticeLine: (k) => `(${society?.ext?.nm(k) || k} is saying something to you. You see the mouth move, slowly, the way you speak to the deaf. Then ${['ines', 'anna', 'livia', 'marta'].includes(k) ? 'she' : 'he'} mimes taking out an earphone, and nobody laughs.)` });
 outings = createOutings({ THREE, elapsed: () => elapsed, zone: () => currentZone, zoneObj: (n) => zones[n], zoneReady: (n) => !!zones[n], choice: leadChoice, say: leadDialogue, line: storyLine, closeLine: (t) => storyLine(t),
-  affect: (k, fx, why) => society?.ext?.affect(k, fx, why), nm: (k) => society?.ext?.nm(k) || k, lying: (k) => notebook?.lying(k), note: (st, k, t) => notebook?.outing(k, t), springTrap: nbSpringTrap,
+  affect: (k, fx, why) => society?.ext?.affect(k, fx, why), nm: (k) => society?.ext?.nm(k) || k, lying: (k) => notebook?.lying(k), note: (st, k, t, id) => notebook?.outing(k, t, id), springTrap: nbSpringTrap,
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); }, audio: () => audio,
   distTo: (v) => Math.hypot(v.x - playerAnchor.position.x, v.z - playerAnchor.position.z), ring: (v) => { if (v > .3) audio?.phoneBuzz?.(); } });
-if (TEST_MODE) window.__epi = { vanishing: () => vanishing, notebook: () => notebook, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { vanishing: () => vanishing, loopV64: (c) => startLoopV64(c || 'preserve', () => { resolveEnding(c || 'preserve'); $('ending-screen').classList.add('active'); }), primoNight: () => emptying?.primo, wieldT: (n, k) => wield(n, k), poseT: (n, a, b, k) => setAttackPose(n, a, b, k), bloodTick: (dt) => updateBlood(dt), discman: () => discman, notebook: () => notebook, nbUI: () => nbUI, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);

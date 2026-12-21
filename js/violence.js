@@ -185,7 +185,7 @@ export function createViolence(C) {
     blast: { lead: 1.5, window: .8, late: .3, keys: { KeyE: 'drop', KeyS: 'run', ArrowDown: 'run' }, hint: 'E — LET GO OF IT    S — AWAY' }
   };
   function strike(m, kind, n, fromPose) {
-    if (V.scene || R.scene === 'dead') return;
+    if (V.scene || R.scene === 'dead' || G.rite?.()) return;   // v64: not during the house's own rites (the night he went out, the earplugs)
     const k = m.k, def = STRIKES[kind]; n = n || C.npcOf(k); if (!n) return;
     if (kind !== 'blast' && (!n.object.visible || !C.sameZone(n))) return;      // nobody can strike from where they are not
     C.closeUI(); R.scene = 'strike'; V.scene = { k, kind };
@@ -296,7 +296,10 @@ export function createViolence(C) {
   function endStrike(sc, how) {
     if (sc.ended) return; sc.ended = true; const n = sc.n;
     G.endScene(); G.resetLook(); n.armPose = null; n.lookAt = null; R.scene = null; V.scene = null; G.peril.PERIL.off.set(0, 0, 0);
-    const m = R.motives[sc.k]; incident(m, sc.kind, how, sc.act, n);
+    const m = R.motives[sc.k];
+    // v63b: a body takes one wound and goes on; not two. Hurt again while the first is still fresh, he dies of it
+    if (how === 'hurt' && V.incidents.some(i => i.how === 'hurt' && now() - i.at < 300)) { const k = sc.kind; n.armPose = null; C.kill(sc.k, m?.ditch ? (k === 'knife' ? 'ditch' : 'ditchHands') : k === 'knife' ? 'butcher' : k === 'wrench' ? 'wrench' : k === 'blast' ? 'collapse' : (C.TOOL[sc.k]?.[0] || 'hands')); return; }
+    incident(m, sc.kind, how, sc.act, n);
   }
   function vanNear(n) { const v = vanPos(); return v && G.zone() === 'road' && Math.hypot(v.x - n.object.position.x, v.z - n.object.position.z) < 4; }
   function dropped(k, g) {
@@ -320,7 +323,7 @@ export function createViolence(C) {
     if (!C.B.on && Math.random() < .7) C.startBleed();
     // the one who did it: their own state, coloured by who they are and how it ended
     const after = afterState(k, kind, how, act);
-    if (m) { m.after = m.kind === 'envy' ? 'resentful' : after; m.cool = now() + ((after === 'humiliated' ? 120 : after === 'afraid' ? 220 : 160) + Math.random() * 60) * (m.kind === 'envy' ? DIFFV([1, .5, .35, .25]) : 1); m.retries = (m.retries || 0) + 1; if (m.v) { m.v.stage = 'after'; m.v.t = 0; } }
+    if (m) { m.after = m.kind === 'envy' ? 'resentful' : after; m.cool = now() + ((after === 'humiliated' ? 120 : after === 'afraid' ? 220 : 160) + Math.random() * 60) * (m.kind === 'envy' ? DIFFV([1, .5, .35, .25]) : DIFFV([1, .6, .45, .35])); m.retries = (m.retries || 0) + 1; if (m.v) { m.v.stage = 'after'; m.v.t = 0; } }
     affect(k, { g: after === 'humiliated' ? 1.6 : after === 'resentful' ? 1 : .3, f: after === 'afraid' ? 1.2 : .4 }, `${nm(k)} came at you with ${WEAPON[kind] || 'something'} ${PLACE_OF[inc.zone] || ''}, and you are still alive.`);
     note(k, `${nm(k)} came at you with ${WEAPON[kind] || 'something'} ${PLACE_OF[inc.zone] || ''}. You ${how === 'hurt' ? 'were hurt, and lived' : 'got out of the way'}.`);
     S.truths.push(`${nm(k)} tried to kill you with ${WEAPON[kind]}. You lived.`);
@@ -333,7 +336,7 @@ export function createViolence(C) {
       if (!n || !C.alive(k)) return;
       if (kind === 'knife' && k === 'franco') C.walkTo('franco', [BOARD], () => { const f = C.npcOf('franco'); if (f) f.object.rotation.y = Math.PI; });
       else if ((kind === 'grip' || kind === 'thrust') && m?.hunt) {
-        if (m.kind === 'envy') { G.peril.unwield(n); } m.hunt.state = 'withdraw'; m.hunt.cd = Math.max(m.hunt.cd || 0, (m.cool || now()) - now()); m.hunt.seenT = 0; }
+        if (m.kind === 'envy') { G.peril.unwield(n); } m.hunt.state = 'withdraw'; m.hunt.cd = Math.max(m.hunt.cd || 0, DIFFV([90, 45, 28, 18]) + Math.random() * 12); m.hunt.seenT = 0; }   // v63b: back for another try in under a minute, not three
     });
     V.react.push(inc);
     // Il Primo will hear of it before anyone tells him
@@ -454,7 +457,7 @@ export function createViolence(C) {
   // finished. He never says the word. He gives permission, one person at a time.
   // ---------------------------------------------------------------------------------
   function primoTick() {
-    if (!V.primo.length || !canStart() || G.zone() !== 'home') return;
+    if (!V.primo.length || !canStart() || G.zone() !== 'home' || !C.alive('primo')) return;   // v64: once he has gone out, nobody gives permission at the sink
     for (const job of V.primo) { if (job.done || now() < job.at) continue; if (primoJob(job) !== false) return; }
     V.primo = V.primo.filter(j => !j.done);
   }
@@ -922,7 +925,7 @@ export function createViolence(C) {
   function graceOver(extra = 0) { return SUS().grace >= graceNeeded() + extra; }
   // the moment it turns: a short scene, close on the face, and the anger is not hidden
   function envyScene(k, n, line, then, flavour) {
-    C.closeUI(); R.scene = 'envy'; V.scene = { k, kind: 'envy' }; n.forceEmo = { anger: 1, contempt: .5 }; n.seated = false; n.lookAt = null;
+    C.closeUI(); R.scene = 'envy'; V.scene = { k, kind: 'envy' }; n.forceEmo = { anger: 1, contempt: .5 }; n.lookAt = null; C.keepHome?.(n); C.crowdReset?.(n); if (!C.crowdStep) n.seated = false;
     const p0 = C.playerPos(), o = n.object.position, from = { x: o.x, z: o.z }, sc = { t: 0, said: false };
     // v31: where they can go. From a chair at the table they push back and stand out on their own side of
     // it, never across it; standing, they come toward Tobia only as far as the floor is clear.
@@ -930,8 +933,9 @@ export function createViolence(C) {
     const dx = to.x - o.x, dz = to.z - o.z, d = Math.hypot(dx, dz) || 1, step = Math.hypot(dx, dz);
     G.peril.shock(.6); G.audio()?.mechanicalNoise(.25, 200, .8, .2, 0);
     G.scene({ dur: 99999, skippable: false, update: (s, dt) => {
-      sc.t += dt; const q = ease(sc.t / 1.1); n.object.position.x = from.x + dx / d * step * q; n.object.position.z = from.z + dz / d * step * q; n.walking = sc.t < 1.1 && step > .1;
-      G.turn(n, p0.x, p0.z, dt, 6); n.lookAt = G.camera.getWorldPosition(v3());
+      // v63: up out of the chair (the rig's rise, the chair shoved back), then the step toward him
+      sc.t += dt; if (C.crowdStep) { if (sc.t < 4.2) C.crowdStep(n, to.x, to.z, 1.1, dt, [], { stop: .06, face: p0, avoid: p0, avoidR: .8 }); else n.walking = false; if (!n.walking && !n.rig?.rise) G.turn(n, p0.x, p0.z, dt, 6); }
+      else { const q = ease(sc.t / 1.1); n.object.position.x = from.x + dx / d * step * q; n.object.position.z = from.z + dz / d * step * q; n.walking = sc.t < 1.1 && step > .1; G.turn(n, p0.x, p0.z, dt, 6); } n.lookAt = G.camera.getWorldPosition(v3());
       const head = n.object.getWorldPosition(v3()); head.y += 1.55 * (n.rig?.k || 1); G.aim(head, Math.min(1, dt * 4));
       if (!sc.said && sc.t > .5) { sc.said = true; G.line(line); if (flavour) G.line(flavour); }
       if (sc.t > 1.3 && G.linesBusy()) return;
@@ -974,7 +978,7 @@ export function createViolence(C) {
       // after an attempt, when it has cooled: the resentful, the humiliated and the satisfied come back
       // to it by themselves; the ashamed and the afraid only if the grievance grows, or someone works on them
       if (m.v?.stage === 'after' && now() > (m.cool || 0)) {
-        const back = ['resentful', 'humiliated', 'satisfied', 'renewed'].includes(m.after) || (S.rel[m.k]?.grievance ?? 0) > 3.2;
+        const back = ['resentful', 'humiliated', 'satisfied', 'renewed'].includes(m.after) || (S.rel[m.k]?.grievance ?? 0) > 3.2 || G.difficulty() >= 1;   // v63b: past Easy, a failed attempt is a delay, not a change of heart
         if (back) { m.v.stage = m.kind === 'cup' ? 'wait' : 'carry'; m.v.t = 0; note(m.k, `${nm(m.k)} has not let it go.`); }
         else m.cool = now() + 90;
       }

@@ -59,6 +59,99 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 **Pictures.** No fisheye, no watermark, no REC readout, no scanlines. One film grain and a light grade. The table is cleared of bottles, caps, eggs, butter and the spare knife: it is dirty, but you can find what you came for. The tea, the empty chair and the finds are framed symmetrically.
 
 **Test.** `tests/mandatory-path.mjs` follows the new order. The bot names somebody when asked where Il Primo is, and keys the escapes a blow asks for.
+## Version 62 — the hand goes, the water, Franco's hand, Aurelio's Discman
+
+**Tobia's handwriting gets worse, and so does his judgement.**
+- The hand degrades with fear, with the blood he has lost, with the hour, and with what he has done: the knife game, the ditch, the stake, the dark room. Past a point the words lean, drop off the line and stretch. Further on, the ink shakes (an SVG displacement filter at three strengths) and words slip in that he did not mean, struck through twice: *water, Aurelio, under, thirteen, me, sotto, mine, still*. With the earphones on, the hand steadies.
+- After a true lead he sometimes writes what he thinks it means (**⇒ So: …**). The worse his hand, the more often that reading is his own and wrong. A wrong reading sends him to a dangerous corner of the cellar, the abattoir, the church or the ruin.
+  - Go there and the place answers: shelves, the rail, the roof or the floor. You get a split second to dodge with A, D, S or C. Too late, and you are hurt. Not at all, and you die.
+  - If one of the house has gone cold on him (standing below −0.45), that person is waiting there with a trap instead.
+  - Afterwards the reading is struck out with *WRONG*, and a margin thought says nobody ever said it. When his hand is bad, idle fears also turn into readings. So you have to question Tobia: a reading in his notebook is not a lead.
+
+**The ditch can kill you.** When the two come down to the bank, what decides it is how they stand with Tobia.
+- If they trust him and he says the right thing, they walk back up the field.
+- If he says the wrong thing, or they have stopped trusting him (average standing below −0.45; Dario and Walter start near −0.33, so it takes trust he has lost), they try to drown him where the rope was. Below that line nothing he says is right: putting the rope back is "you'd come back for it", and Aurelio's words are "not in your mouth".
+- **Why they want him dead.** For them Aurelio did not drown: he went down to be completed (*I sunk / As I levitate*). That only holds if nobody held him. Tobia has the rope with hair in the knot and the poem in his head, so he is the one piece of the world that says otherwise.
+  - A group that has agreed on a miracle cannot argue with a witness; it removes him. Disconfirmation hardens believers (Festinger, Riecken and Schachter, *When Prophecy Fails*, 1956).
+  - The way they remove him repeats their story: "If you go in too, then he went in by himself. Then nobody held him." One more body restores the unanimity, and the violence belongs to everybody's hands, so to nobody's (René Girard, *Violence and the Sacred*, 1972; *The Scapegoat*, 1982).
+- **How it is shot.** The look of *Barry Lyndon* (Kubrick, 1975):
+  - a static, symmetric picture from across the water, the poplar and the rope in frame;
+  - one storm lantern for light, held out by the other so there is light to do it by;
+  - the lens slowly letting go in a reverse zoom, the camera never moving;
+  - a narrator, in cards at the top of the picture, who knows how it ends and is too polite to say so plainly.
+- **How you survive.** Then you are under the water, in first person, with a breath bar.
+  - Press A and D, one after the other, to fight. Each time your face breaks the surface you get a gasp.
+  - Your hand finds the white surveyor's stake the rope was tied to. Press E.
+  - The point goes into the side of the holder's neck. Blood sprays in time with his heart, on the lens and over the grass, and the water clouds red round your knees. He falls back into the ditch, and the other drags him up the bank by the collar.
+  - If the breath runs out first: IN THE SCOLO.
+  - Surviving leaves blood on the bank, a journal entry and a truth. Later the man with the neck is the one on the floor with the empty pill bottle, and the one you drive to the hospital.
+
+**Franco's hand, after the knife game.** A cutscene of about 26 s, in five held shots lit by the table's candles and lamp:
+- If you refused, faltered or won the game, Franco puts the knife through the back of his own hand to show you what the game was for. If you cut him, he unwraps the hand you opened.
+- He holds it up to the lamp and turns it like a cut on the block. It pumps in time with his heart, and he squeezes it into his plate. The pool on the cloth stays.
+- Il Primo, peeling a pear without looking up: "Use the bread, Franco. We don't throw bread away in this house." Franco does, and eats it. If Il Primo is not at the table, he says it from the dark of the doorway.
+- Fixes that came with it:
+  - cutscene shots are now placed in the world and held through the third-person lens, so they no longer jump to the player's camera;
+  - the eye's own torch is off during them.
+
+**Aurelio's Discman** replaces the answering machine in the empty house: a round silver portable CD player on the widow's table, the earphones wound round it, empty. Pino burned the disc for Aurelio.
+- Once you have the player, Pino waits by the gatepost of the empty house and gives you a CD-R marked DRUMSS 17·12.
+- **L** puts the earphones on. Only drums, and somebody counting in. While they are on:
+  - the house is muffled to almost nothing;
+  - his nerves come down and his handwriting steadies;
+  - he cannot hear anyone come up behind him;
+  - wearing them at the table is noticed, because that is what the other one used to do.
+- In the room under the cellar the batteries die.
+- Music: the disc plays `assets/drumss - 17_12_26, 22.32.m4a`. The dark room now has its own track, `assets/lips.m4a`, instead of the old drone. The music structure will be reworked when more tracks arrive.
+
+**More blood that stays.** The nosebleed's drops are bigger and come faster, and now stay on the floor for nine minutes instead of three and a half. If he stands still while it runs, it stops making new drops and makes one place instead: a pool that spreads under his face.
+
+**Checked in the running game (Playwright, software WebGL).**
+- Franco's hand: every shot screenshotted.
+- The drowning:
+  - the whole scene screenshotted;
+  - surviving with A/D and E, and the flag and journal afterwards;
+  - the death branch;
+  - the dialogue route: they come down, ask, Tobia accuses, the water.
+- The Discman:
+  - found in the ruin after the widow;
+  - Pino placed at the gatepost; he gives the disc once;
+  - L plays, and the HUD follows;
+  - in the dark room the batteries die and `lips` plays.
+- The handwriting at six hand levels, screenshotted.
+- A wrong reading in the cellar:
+  - the dodge prompt starts;
+  - the reading is struck WRONG and the "never said" thought appears;
+  - with no dodge, UNDER THE SHELVES.
+- The nosebleed pool grows.
+- `npm run test:path -- --until=ditch` passes.
+
+## Version 60 — the notebook is a notebook
+
+The screen no longer tells you anything. When Tobia writes something down, a small paper slip says so ("Tobia wrote down what Ines said", "Tobia crossed something out", "Something is written in the notebook"), and the HUD only counts the new lines. To know what they are, open the notebook: **N**, or the NOTEBOOK button.
+
+- **A real notebook.** An oilcloth-covered school notebook with ruled pages, a red margin, an elastic band and Tobia's name inside the cover. Entries are handwritten in the order they happened, with the time in the margin. New lines are written out while you watch.
+- **What it holds.**
+  - What people told him, with their name.
+  - What he noticed while they said it, in the margin. Liars hurry, speak for Il Primo and look away, but honest people get margin notes too, so a note is never proof on its own.
+  - His fears and doubts, in pencil, when nothing has happened for a while.
+  - His own deductions.
+- **He goes back and changes things.**
+  - What is over gets a line through it and a tick, sometimes with a word about what it was like.
+  - A lie that is found out gets two red lines and "LIE" written over the top.
+  - The people who told the truth about the same thing get underlined.
+  - When two people contradict each other, he writes it down: "One of them is lying. Maybe both."
+- **Your own marks.** Click a line to underline it, put a question mark by it, or cross it out.
+- **The map at the back.** Squared paper, in pencil: *chi mi ha mandato dove*, who sent him where. Places appear as people mention them and get underlined once he has been there. Each person is a circled name with an arrow to where they sent him. A liar is crossed out and the arrow is marked *bugia*. A place where two stories disagree gets a question mark.
+- **Things he did not write.** The notebook gets less reliable as the night goes on:
+  - An old line grows "and he has been waiting since 1977".
+  - *sono ancora sotto* appears in a hand that is nobody's.
+  - The map gains AURELIO, 13, THE WHITE and finally "me", at the table, in his chair.
+  - Page 13 is torn out.
+- **Blood.** If his nose bleeds while the notebook is open, it bleeds on the paper: drops, a few that run, and smears and thumbprints when he turns the page. The stains are permanent, and he notes the first one.
+- The world does not stop while he reads, and Tobia cannot move.
+- **Assist** still puts plain directions on the screen.
+- **Phones held upright** get the two pages one above the other, scrolling.
 
 ## Version 59 — the notebook, the errands, cloth, December 2006
 
