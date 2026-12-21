@@ -793,7 +793,7 @@ export function createSociety(G) {
   // a member dies, and everyone has to live at the same table with it
   function memberDies(k, line, journalText) {
     if (R.dead.has(k)) return; R.dead.add(k); const n = npcOf(k);
-    if (n) { n.fate = 'dead'; n.object.visible = false; const L = G.home().interactables, i = L.indexOf(n); if (i >= 0) L.splice(i, 1); }
+    if (n) { n.fate = 'dead'; const L = G.home().interactables, i = L.indexOf(n); if (i >= 0) L.splice(i, 1); if (n.object.visible && G.body) G.body(n); else n.object.visible = false; }   // v60: the body stays where it fell
     S.truths.push(journalText); note(k, journalText);
     if (G.zone() === 'home') G.line(line); else later(1, () => { R.pendingNews = (R.pendingNews || []).concat(line); });
     G.journal({ id: 'dead-' + k, title: `${nm(k)}`, description: journalText, kind: 'the table', zone: 'home' });
@@ -1743,8 +1743,8 @@ export function createSociety(G) {
     if (F.phase === 'after') {
       // the one who did it goes back to the house as if from an errand; the other stays where he is
       if (!F.walking) { F.walking = true; A.object.rotation.x = 0; G.peril.pose(A, null); A.posed = false; walkTo(F.a, [[0, -6.8]], () => { const n = npcOf(F.a); if (n) { n.hunting = false; returnHome(n); } }); if (F.witnessed) later(2.5, () => { if (G.zone() === 'road') G.line(`(${nm(F.a)} straightens his cuffs and walks back toward the house. ${Math.hypot(A.object.position.x - p.x, A.object.position.z - p.z) < 8 ? 'He nods to you as he passes.' : ''})`); }); }
-      if (G.zone() !== 'road' && F.t > 3) { B.object.visible = false; B.object.rotation.x = 0; B.object.position.y = 0; R.feud = null; }
-      else if (F.t > 90) { B.object.visible = false; R.feud = null; }
+      // v60: the body stays by the wall. It is not tidied away when Tobia looks somewhere else.
+      if (F.t > 3 && !F.laid) { F.laid = true; B.hunting = false; B.object.rotation.x = 0; B.object.position.y = 0; if (G.body) G.body(B, 'road'); R.feud = null; }
     }
   }
   function stageFeud(a, b, why) {
@@ -3104,7 +3104,19 @@ export function createSociety(G) {
   const faceShot = (k, dist = 1.55, fov = 44) => {
     let fixed = null;
     const pos = () => { if (fixed) return fixed; const n = npcOf(k); if (!n) return G.playerAnchor.position.clone().setY(1.2); const o = n.object.getWorldPosition(new THREE.Vector3()), yaw = n.object.rotation.y, side = (k.length % 2 ? 1 : -1) * .35;
-      fixed = new THREE.Vector3(o.x + Math.sin(yaw + side) * dist, n.seated ? 1.2 : 1.55, o.z + Math.cos(yaw + side) * dist); return fixed; };
+      // v65: the lens looks for a place from which the face can be seen, with nothing hanging in front of it
+      const y = n.seated ? 1.2 : 1.55, grp = n.object.parent, B = G.home().bounds, ray = new THREE.Raycaster(); ray.camera = G.camera; let best = null, cost = 99;
+      const seen = (h) => { if (!h.object.isMesh || h.object.material?.opacity < .3) return false; for (let q = h.object; q; q = q.parent) if (q === n.object || !q.visible) return false; return true; };
+      for (const [a, up, k] of [[side, 0, 1], [-side, 0, 1], [0, 0, 1], [side * 2, 0, 1], [-side * 2, 0, 1], [side, .35, .85], [-side, .35, .85], [0, .4, .75], [side * 3, .2, .8], [-side * 3, .2, .8]]) {
+        const d = dist * k, to = new THREE.Vector3(o.x + Math.sin(yaw + a) * d, y + up, o.z + Math.cos(yaw + a) * d); if (to.x < B.minX + .4 || to.x > B.maxX - .4 || to.z < B.minZ + .4 || to.z > B.maxZ - .4) continue;
+        let c = 0; const rx = Math.cos(yaw + a) * .28, rz = -Math.sin(yaw + a) * .28;
+        for (const [sx, dy] of [[0, 0], [0, -.3], [-1, -.1], [1, -.1]]) {   // the face, the chest, and a little to either side of it
+          const at = new THREE.Vector3(o.x + rx * sx, y + dy, o.z + rz * sx), v = at.sub(to), L = v.length(); ray.set(to, v.normalize()); ray.near = 0; ray.far = L - .12;
+          const h = grp && ray.intersectObject(grp, true).find(seen); if (h && (!sx && !dy ? true : h.distance < .4)) c += !sx && !dy ? 3 : 1;
+        }
+        if (c < cost) { cost = c; best = to; } if (!c) break;
+      }
+      fixed = best || new THREE.Vector3(o.x + Math.sin(yaw + side) * dist, y, o.z + Math.cos(yaw + side) * dist); return fixed; };
     return { pos, look: headOf(k), fov, speed: 5 };
   };
   const headOf = (k) => () => { const p = k === 'primo' ? (G.firstNpc() && { npc: G.firstNpc() }) : who(k); if (!p) return null; const v = p.npc.object.getWorldPosition(new THREE.Vector3()); v.y += p.npc.seated ? 1.15 : 1.6; return v; };
@@ -3227,7 +3239,7 @@ export function createSociety(G) {
     offerExt: (title, line, opts, o) => offer(title, line, opts, o), affectExt: (k, fx, cause) => affect(k, fx, cause), clickExt: (k, why) => { if (alive(k)) click(k, why); },
     get seated() { return S.seated; }, get busy() { return B.wipe > 0; }, tenseExt: (v) => tense(v), violence: () => vio(), get distort() { return B.distort; },
     // v41: what the rites of emptying (emptying.js) need from the house
-    ext: { belong: (id) => S.belong[id], putBelong: (id, v, where) => { const B = S.belong[id]; if (B) putAt(B, v, where); }, npcOf: (k) => npcOf(k), alive: (k) => alive(k), present: () => present(), nm: (k) => nm(k), note: (k, t) => note(k, t), set: (f) => set(f), has: (f) => has(f), affect: (k, fx, cause) => affect(k, fx, cause), sendTo: (k, z, x, zz, yaw) => sendTo(k, z, x, zz, yaw), walkTo: (k, path, then) => walkTo(k, path, then), crowdStep: (n, x, z, sp, dt, crowd, opt) => crowdStep(n, x, z, sp, dt, crowd, opt), crowdReset: (n) => crowdReset(n), returnHome: (n) => returnHome(n), keepHome: (n) => keepHome(n), killed: (F) => feudDone(F, npcOf(F.a), npcOf(F.b)), tense: (v) => tense(v), truths: () => S.truths, circle: (k) => CIRCLE[k], dead: () => R.dead, busy: () => !!(S.ui || R.scene || R.active || R.kissing || S.gather.active || R.feud || R.intruder) },
+    ext: { feud: (a, b, why) => stageFeud(a, b, why), hunt: (k) => { const m = R.motives[k]; if (!m || !m.alive || m.hunt) return false; release(m); return true; }, motive: (k) => R.motives[k] || null, click: (k, why) => { if (alive(k)) click(k, why); }, belong: (id) => S.belong[id], putBelong: (id, v, where) => { const B = S.belong[id]; if (B) putAt(B, v, where); }, npcOf: (k) => npcOf(k), alive: (k) => alive(k), present: () => present(), nm: (k) => nm(k), note: (k, t) => note(k, t), set: (f) => set(f), has: (f) => has(f), affect: (k, fx, cause) => affect(k, fx, cause), sendTo: (k, z, x, zz, yaw) => sendTo(k, z, x, zz, yaw), walkTo: (k, path, then) => walkTo(k, path, then), crowdStep: (n, x, z, sp, dt, crowd, opt) => crowdStep(n, x, z, sp, dt, crowd, opt), crowdReset: (n) => crowdReset(n), returnHome: (n) => returnHome(n), keepHome: (n) => keepHome(n), killed: (F) => feudDone(F, npcOf(F.a), npcOf(F.b)), tense: (v) => tense(v), truths: () => S.truths, circle: (k) => CIRCLE[k], dead: () => R.dead, busy: () => !!(S.ui || R.scene || R.active || R.kissing || S.gather.active || R.feud || R.intruder) },
     // test hooks
     introScene, _leave: (k, then) => leaveHouse(k, then), _plot: () => plotScene(), _click: (k, w) => click(k, w || 'test'), _errand: () => { R.errandT = 0; }, _req: R, _gatherEnded: () => gatherEnded(), _beckon: (id) => beckon(id), _motive: (k, kind, why, hidden) => motive(k, kind, why, hidden), _set: set, _canAct: () => G.canAct(), _gesture: gesture, _ask: ask, _startBleed: startBleed, _gather: gatherStart, _affect: affect, _giveSkull: () => giveSkull(), _drip: () => R.drip, _unsoc: () => { R.unsocT = 0; unsocialTick(0); }, _intruderNow: () => R.intruder, _plotQ: () => R.plotQ, _note: () => R.notePending, _meet: () => R.meet, _deliver: (w, k, kind) => deliverNote(w, { k, kind: 'stalk', at: now(), noted: true }, kind), _knife: (k) => fetchKnife(k, S.belong.knife), _dripNow: () => { R.dripAt = 0; S.beatAt = -1e9; }, _feud: (a, b, why) => stageFeud(a, b, why || 'a test'), _feudState: () => R.feud, _aftermath: () => R.aftermath, _priv: () => R.priv, _hunt: (k) => { const m = R.motives[k], n = npcOf(k); if (!m || !n) return false; keepHome(n); m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 2 }; placeH(m, G.zone(), n.object.position.x, n.object.position.z, n.object.rotation.y); m.hunt.state = 'stalk'; return true; }, _bold: (k) => bold(R.motives[k]), _wipe: (k) => wipe(k), onInspect, _errand: errand, _snap: snapErrand, _spring: springTrap, _assign: assignErrands, _directAsk: () => { R.askedAt = -1e9; directAsk(); }, attention: () => attention(), _circle: CIRCLE, _veglia: () => veglia(), _vegliaWhy: () => Object.entries({ done: !S.veglia, stage: attention().stage >= 4, home: G.zone() === 'home', act: G.canAct(), welcomed: G.welcomed(), intro: S.introDone, ui: !S.ui, scene: !R.scene, active: !R.active, beckon: !R.beckon, huddle: !R.huddle, gather: !S.gather.active, lines: !G.linesBusy(), kiss: !R.kissing, people: present().filter(p => p.key !== 'primo').length >= 5, primo: !!who('primo') }).filter(([k, v]) => !v).map(([k]) => k), _vegliaVoices: () => vegliaVoices(), _huddle: (r) => huddleFor(r), _intruder: () => R.intruder, _reqGate: (n) => requestGate(n), _startTalk: (id) => startTalk(id)
   };

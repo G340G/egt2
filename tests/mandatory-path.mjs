@@ -9,16 +9,17 @@
 //   npm run test:path -- --headed     watch it in a window
 //
 // What it does: serves the repository on a local static server, opens the game
-// in Chromium (Playwright) with ?test, and walks the one road to the record:
-// the clues and the talks that open them, the three candles, the eighth clue,
-// the dark room (the archive), the church coming down, the night Il Primo goes out for a smoke,
-// the hooks, then the house's own four: the knife and the tape, the ditch, the
-// hospital drive, the earplugs, and finally the platter.
+// in Chromium (Playwright) with ?test, and walks the one road to the record
+// (STORY.md): the porch, the first three clues, the knife and the tape, the
+// night Il Primo goes out for a smoke and "where is he?", the porch, the
+// church and its candles, the Widow and the Discman, the dark room, the ditch,
+// the hospital drive, Il Primo's ledger, the earplugs, and the platter.
 //
 // Nothing in the game is switched off. The house's social life, the tragedies
 // and the timers all run as in play; the bot only stands where a player would
 // stand and presses E (it calls the same inspectTarget the E key calls), closes
-// papers, answers dialogue and table questions with the first answer, and waits.
+// papers, answers dialogue and table questions with the first answer (it names
+// somebody when asked where Il Primo is), keys the escapes a blow asks for, and waits.
 // Each step has a time limit in game seconds; a step that never comes is
 // reported with the objective text and the story flags at that moment, and a
 // screenshot is saved in tests/output/.
@@ -134,7 +135,14 @@ await page.evaluate((busy) => {
       const so = [...$('social').querySelectorAll('button')];
       if ($('social').classList.contains('visible') && so.length) {
         const title = $('social').querySelector('.social-title')?.textContent || '';
-        B.answers.push([title, so[0].textContent]); did.push(`${title}: ${so[0].textContent.replace(/^\d/, '')}`); so[0].click();
+        const b = (B.prefer && so.find(x => B.prefer.test(x.textContent.replace(/^\d\s*/, '')))) || so[0];
+        B.answers.push([title, b.textContent]); did.push(`${title}: ${b.textContent.replace(/^\d/, '')}`); b.click();
+      }
+      // a blow coming: the bot reads the prompt like a player would, and then keys the escape it asks for
+      const RX = E.peril.reflex;
+      if (RX && !RX.done) {
+        if (RX.chain) { const w = RX.chain.steps[RX.chain.i]; if (w) { E.reflexKey(w[0]); did.push('escape: ' + w[0]); } }
+        else if (RX.t >= RX.open && RX.t <= RX.close) { const k = Object.keys(RX.def.keys)[0]; E.reflexKey(k); did.push('reflex: ' + k); }
       }
       // v62: held under at the ditch: fight (A, D), and when the hand finds the stake, use it
       const Dr = E.emptying().RITE.drown;
@@ -162,13 +170,15 @@ class Stuck extends Error {}
 
 // let the game run, answering what opens, until the goal holds or the time (game seconds) runs out
 async function until(label, goal, { max = 180, chunk = 500, endOk = false, quiet = false } = {}) {
-  for (let s = 0; ; s += chunk / 1000) {
+  for (let s = 0, step = chunk; ; s += step / 1000) {
     if (await page.evaluate(goal)) { if (!quiet) console.log(`  ✓ ${label.padEnd(44)} ${stamp()}`); return; }
     const st = await state();
     if (st.ended && !endOk) throw new Stuck(`${label}: the game ended (${st.ended})`);
     if (s >= max) throw new Stuck(`${label}: not reached in ${max} s of game time`);
     for (const d of await page.evaluate(() => window.__bot.popups())) console.log(`      · ${d.slice(0, 90)}`);
-    await page.clock.runFor(chunk); gameT += chunk / 1000;
+    // while a blow is coming the bot looks four times a second, like a person: an escape step is open for .8 s
+    step = (await page.evaluate(() => !!window.__epi.peril.reflex && !window.__epi.peril.reflex.done)) ? Math.min(250, chunk) : chunk;
+    await page.clock.runFor(step); gameT += step / 1000;
   }
 }
 const canAct = () => window.__epi.tragedyBusy().input && !window.__epi.WARD.inside;
@@ -192,7 +202,7 @@ const atTable = () => page.evaluate(() => window.__bot.atTable());
 const section = (t) => console.log(`\n${t}`);
 
 async function run() {
-  section('THE PORCH AND THE CLUES');
+  section('ACT I — THE PORCH AND THE TABLE');
   await until('the title is gone, Tobia can move', canAct, { max: 60 });
   await task('Il Primo on the porch', 'road', 'npc_the_first', flag('primo-first-contact'));
   await task('into the farmhouse', 'road', 'door_home', flag('visited-home'));
@@ -201,13 +211,26 @@ async function run() {
   await task('talk to Ottavio', 'home', 'npc_ottavio', flag('talked-ottavio'));
   await task('clue: the tuning fork', 'home', 'fork', clue('fork'));
   await task('clue: the carved beam', 'home', 'beam', clue('beam'));
+
+  section('THE KNIFE AND THE TAPE');
+  await atTable();
+  await until('Dario sets the recorder on the table', rite('R.game || R.gameDone'), { max: 300, chunk: 1000 });
+  await until('the knife is laid in front of Tobia', rite('R.game?.phase === "offer" || R.gameDone'), { max: 300, chunk: 1000 });
+  await until('he does not take it; the knife goes back', rite('R.gameDone'), { max: 120, chunk: 1000 });
+
+  section('THE NIGHT HE WENT OUT FOR A SMOKE');
+  await page.evaluate(() => { window.__bot.prefer = /^“Ask /; });   // name somebody: the house turns on them, not on the bot
+  await until('Il Primo goes out for a smoke', flag('primo-gone'), { max: 400, chunk: 1000 });
+  await until('"where is he?" is answered', flag('doubt-answered'), { max: 150, chunk: 1000 });
+
+  section('ACT II — THE ROAD, THE CHURCH, THE WIDOW');
   await door('home', 'road');
+  await task('his watch on the porch table', 'road', 'primo-watch', flag('porch-watch'));
+  await task('where the wet footprints stop', 'road', 'primo-prints-end', flag('prints-end'));
   await task('clue: the 1977 newspaper', 'road', 'clipping', clue('clipping'));
   await door('road', 'church');
   await task('talk to Don Remo', 'church', 'npc_don_remo', flag('talked-remo'));
   await task('clue: the mass register', 'church', 'mass', clue('mass'));
-
-  section('THE CANDLES');
   for (const c of ['candle_-1.2_-14.4', 'candle_0_-14.4', 'candle_1.2_-14.4'])
     await task(`light ${c.replace('candle_', 'the candle at ')}`, 'church', c, new Function(`return !!window.__bot.find('church', ${JSON.stringify(c)})?.candle?.lit`));
   await until('the altar is lit', flag('altar-lit'), { max: 10 });
@@ -215,14 +238,11 @@ async function run() {
   await door('road', 'ruin');
   await task('talk to the widow', 'ruin', 'npc_the_widow', flag('talked-widow'));
   await task('clue: the burned photograph', 'ruin', 'photo', clue('photo'));
-  await task('clue: the answering machine', 'ruin', 'voicemail', clue('voicemail'));
+  await task('clue: the Discman', 'ruin', 'voicemail', clue('voicemail'));
   await door('ruin', 'road');
-  await door('road', 'abattoir');
-  await task('clue 8: the slaughterhouse ledger', 'abattoir', 'butcher-ledger', clue('butcher-ledger'));
-  await until('eight clues', () => window.__epi.collected.size >= 8, { max: 5 });
+  await until('seven clues: the hatch opens', () => window.__epi.collected.size >= 7, { max: 5 });
 
   section('THE ARCHIVE (THE DARK ROOM)');
-  await door('abattoir', 'road');
   await door('road', 'home');
   await door('home', 'cellar');
   await door('cellar', 'darkroom');
@@ -232,29 +252,6 @@ async function run() {
   await task('walk: darkroom → cellar', 'darkroom', 'door_cellar', inZone('cellar'), { max: 400 });
   await door('cellar', 'home');
   await door('home', 'road');
-
-  section('THE CHURCH COMES DOWN');
-  await until('the church comes down (watched from the road)', flag('church-collapsed'), { max: 400, chunk: 1000 });
-
-  section('THE FOREST, AND THE HOOKS');
-  await door('road', 'abattoir');
-  await until('the forest is counted as done (car cut)', flag('escaped-forest'), { max: 30 });
-  await task('the hanging bodies', 'abattoir', 'abattoir_ropes', flag('carcasses-decided'));
-  await door('abattoir', 'road');
-  await door('road', 'home');
-
-  section('THE KNIFE AND THE TAPE');
-  await atTable();
-  await until('Dario sets the recorder on the table', rite('R.game || R.gameDone'), { max: 400, chunk: 1000 });
-  await until('the knife is laid in front of Tobia', rite('R.game?.phase === "offer" || R.gameDone'), { max: 300, chunk: 1000 });
-  await until('he does not take it; the knife goes back', rite('R.gameDone'), { max: 120, chunk: 1000 });
-
-  section('THE NIGHT HE WENT OUT FOR A SMOKE');
-  await atTable();
-  await until('Il Primo goes out for a smoke', flag('primo-gone'), { max: 400, chunk: 1000 });
-  await door('home', 'road');
-  await task('his watch on the porch table', 'road', 'primo-watch', flag('porch-watch'));
-  await task('where the wet footprints stop', 'road', 'primo-prints-end', flag('prints-end'));
 
   section('THE DITCH');
   await task('look into the water by the white stake', 'road', 'canal-rope', rite('R.ropeFound'));
@@ -275,11 +272,17 @@ async function run() {
   await until('the table is told', rite('R.hospital?.phase === "reported"'), { max: 120, chunk: 1000 });
   if (UNTIL === 'hospital') return;
 
-  section('THE EARPLUGS, AND THE PLATTER');
-  await until('the earplugs', rite('R.plugs || R.plugsDone'), { max: 300, chunk: 1000 });
-  await until('the fall, the white table, waking', rite('R.plugsDone'), { max: 300, chunk: 1000 });
-  await until('nothing left in the house', () => window.__epi.emptying().pending().length === 0, { max: 30 });
-  await door('home', 'cellar');
+  section('ACT III — THE LEDGER, THE HOOKS, THE PLATTER');
+  await door('home', 'road');
+  await door('road', 'abattoir');
+  await task('clue: Il Primo’s ledger (tonight)', 'abattoir', 'butcher-ledger', clue('butcher-ledger'));
+  await door('abattoir', 'road');
+  await door('road', 'home');
+  await atTable();
+  await page.evaluate(() => { window.__bot.prefer = /^“Ask |leave them out/i; });
+  await until('the earplugs: the fall, and the cellar', rite('R.plugsDone'), { max: 500, chunk: 1000 });
+  await until('nothing left in the house', () => window.__epi.emptying().pending().length === 0, { max: 60 });
+  if (!(await page.evaluate(inZone('cellar')))) await door('home', 'cellar');
   await task('listen to the White', 'cellar', 'listen', flag('listened-to-white'));
   await until('an ending', () => !!window.__bot.state().ended, { max: 400, chunk: 1000, endOk: true });
   const st = await state(); if (st.ended !== 'ending') throw new Stuck(`expected an ending, got ${st.ended}`);
