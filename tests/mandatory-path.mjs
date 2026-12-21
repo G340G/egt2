@@ -194,6 +194,17 @@ async function task(label, zone, id, goal, { max = 120, tries = 6 } = {}) {
   }
 }
 const flag = (f) => new Function(`return window.__epi.storyFlags.has(${JSON.stringify(f)})`);
+// the bot is put next to what it uses, so it would never notice being stuck: after each clue it has to walk
+async function find(label, zone, id) {
+  await task(label, zone, id, clue(id));
+  await until(`(free to walk after: ${label})`, canAct, { max: 60, quiet: true });
+  const at = () => page.evaluate(() => { const p = window.__epi.playerAnchor.position; return [p.x, p.z]; });
+  const a = await at(); let far = 0;
+  for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) {
+    await page.keyboard.down(k); await page.clock.runFor(400); await page.keyboard.up(k); const b = await at(); far = Math.max(far, Math.hypot(b[0] - a[0], b[1] - a[1])); if (far > .3) break;
+  }
+  if (far < .1 && await page.evaluate(canAct)) throw new Stuck(`${label}: Tobia cannot walk away from it (moved ${far.toFixed(2)} m)`);
+}
 const clue = (c) => new Function(`return window.__epi.collected.has(${JSON.stringify(c)})`);
 const rite = (expr) => new Function(`const R = window.__epi.emptying().RITE; return !!(${expr});`);
 const inZone = (z) => new Function(`return window.__bot.zone() === ${JSON.stringify(z)}`);
@@ -207,10 +218,10 @@ async function run() {
   await task('Il Primo on the porch', 'road', 'npc_the_first', flag('primo-first-contact'));
   await task('into the farmhouse', 'road', 'door_home', flag('visited-home'));
   await task('talk to Ines', 'home', 'npc_ines', flag('talked-ines'));
-  await task('clue: the seating list', 'home', 'list', clue('list'));
+  await find('clue: the seating list', 'home', 'list');
   await task('talk to Ottavio', 'home', 'npc_ottavio', flag('talked-ottavio'));
-  await task('clue: the tuning fork', 'home', 'fork', clue('fork'));
-  await task('clue: the carved beam', 'home', 'beam', clue('beam'));
+  await find('clue: the tuning fork', 'home', 'fork');
+  await find('clue: the carved beam', 'home', 'beam');
 
   section('THE KNIFE AND THE TAPE');
   await atTable();
@@ -227,18 +238,18 @@ async function run() {
   await door('home', 'road');
   await task('his watch on the porch table', 'road', 'primo-watch', flag('porch-watch'));
   await task('where the wet footprints stop', 'road', 'primo-prints-end', flag('prints-end'));
-  await task('clue: the 1977 newspaper', 'road', 'clipping', clue('clipping'));
+  await find('clue: the 1977 newspaper', 'road', 'clipping');
   await door('road', 'church');
   await task('talk to Don Remo', 'church', 'npc_don_remo', flag('talked-remo'));
-  await task('clue: the mass register', 'church', 'mass', clue('mass'));
+  await find('clue: the mass register', 'church', 'mass');
   for (const c of ['candle_-1.2_-14.4', 'candle_0_-14.4', 'candle_1.2_-14.4'])
     await task(`light ${c.replace('candle_', 'the candle at ')}`, 'church', c, new Function(`return !!window.__bot.find('church', ${JSON.stringify(c)})?.candle?.lit`));
   await until('the altar is lit', flag('altar-lit'), { max: 10 });
   await door('church', 'road');
   await door('road', 'ruin');
   await task('talk to the widow', 'ruin', 'npc_the_widow', flag('talked-widow'));
-  await task('clue: the burned photograph', 'ruin', 'photo', clue('photo'));
-  await task('clue: the Discman', 'ruin', 'voicemail', clue('voicemail'));
+  await find('clue: the burned photograph', 'ruin', 'photo');
+  await find('clue: the Discman', 'ruin', 'voicemail');
   await door('ruin', 'road');
   await until('seven clues: the hatch opens', () => window.__epi.collected.size >= 7, { max: 5 });
 
@@ -275,7 +286,7 @@ async function run() {
   section('ACT III — THE LEDGER, THE HOOKS, THE PLATTER');
   await door('home', 'road');
   await door('road', 'abattoir');
-  await task('clue: Il Primo’s ledger (tonight)', 'abattoir', 'butcher-ledger', clue('butcher-ledger'));
+  await find('clue: Il Primo’s ledger (tonight)', 'abattoir', 'butcher-ledger');
   await door('abattoir', 'road');
   await door('road', 'home');
   await atTable();

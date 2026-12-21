@@ -72,10 +72,10 @@ export function createPadania(G) {
   // lamps in pairs, facing each other across the road
   for (const zz of [40, 22, 4]) for (const s of [-1, 1]) {
     addLamp(root, s * 6.95, 4.3, zz, { style: 'post', rotY: -s * Math.PI / 2, color: 0xffa250, intensity: 9, distance: 16, flicker: .03 });
-    const lx = s * 6.13; halo(lx, 4.15, zz, 0xff9a48, 4.6, .2); addLightShaft(root, V(lx, 4.2, zz), V(lx, 0, zz), 2.1, 0xffa860, .022); pool(lx, zz, 11, 0xff8a3a, .17);
+    const lx = s * 6.13; halo(lx, 4.15, zz, 0xf4a65c, 4.6, .2); addLightShaft(root, V(lx, 4.2, zz), V(lx, 0, zz), 2.1, 0xffa860, .022); pool(lx, zz, 11, 0xf0924a, .17);
   }
-  pool(0, -7.4, 12, 0xff8a3a, .15);   // the porch
-  pool(35.2, -17, 10, 0xff8a3a, .05); pool(38.8, -17, 10, 0xff8a3a, .05);   // the church lanterns
+  pool(0, -7.4, 12, 0xf0924a, .15);   // the porch
+  pool(35.2, -17, 10, 0xf0924a, .05); pool(38.8, -17, 10, 0xf0924a, .05);   // the church lanterns
   // pollarded mulberries (gelsi a capitozza), cut every winter to the same fist
   const mulberry = (seed) => {
     const r = rng(seed), parts = [], put = (g, m) => { g.applyMatrix4(m); parts.push(g.index ? g.toNonIndexed() : g); };
@@ -91,7 +91,7 @@ export function createPadania(G) {
     }
     return mergeGeometries(parts);
   };
-  { const bark = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1, map: M.darkWood.map }), at = [];
+  { const bark = new THREE.MeshStandardMaterial({ color: 0x523c28, roughness: 1, map: M.darkWood.map }), at = [];
     for (const zz of [52, 46, 34, 28, 16, 10]) for (const s of [-1, 1]) at.push([s * 10, zz, s]);
     for (let k = 0; k < 2; k++) { const L = at.filter((_, i) => (i >> 1) % 2 === k), im = new THREE.InstancedMesh(mulberry(3 + k * 11), bark, L.length); im.castShadow = im.receiveShadow = true;
       // the two sides of the road mirror each other
@@ -125,7 +125,7 @@ export function createPadania(G) {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 1.2, .22, 7.6), M.rust); roof.position.set(0, H + .75, -2.45); roof.rotation.x = .2; roof.castShadow = true; g.add(roof);
     const gel = canvasTex(256, 384, (c, w, h) => { c.clearRect(0, 0, w, h); const s = 32; for (let y = 0; y < h / s; y++) for (let x = 0; x < w / s; x++) if ((x + y) % 2 || y % 4 === 3) { c.fillStyle = ['#6d5346', '#624a3e', '#745a4a'][(x * 7 + y * 3) % 3]; c.fillRect(x * s + 1, y * s + 1, s - 2, s - 2); } });
     for (const i of [-2, 2]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 3.55), new THREE.MeshStandardMaterial({ map: gel, alphaTest: .5, roughness: 1, side: THREE.DoubleSide })); p.position.set(i * 3.45, 1.76, .1); g.add(p); }
-    addLamp(g, 0, 3.0, -2.6, { style: 'pendant', color: 0xffa250, intensity: 5, distance: 11, flicker: .05 }); pool(-26, 31, 16, 0xff8a3a, .14); halo(-26.4, 2.5, 31, 0xff9a48, 7, .3);
+    addLamp(g, 0, 3.0, -2.6, { style: 'pendant', color: 0xffa250, intensity: 5, distance: 11, flicker: .05 }); pool(-26, 31, 16, 0xf0924a, .14); halo(-26.4, 2.5, 31, 0xf4a65c, 7, .3);
     solid(Z, -27.6, 31, 6.0, 18.4); }
   // crows on the crossarms
   { const cr = mergeGeometries([new THREE.SphereGeometry(.1, 8, 6).scale(.8, .85, 1.7), new THREE.SphereGeometry(.062, 8, 6).translate(0, .1, .13), new THREE.ConeGeometry(.02, .09, 5).rotateX(Math.PI / 2).translate(0, .095, .22), new THREE.BoxGeometry(.07, .02, .2).translate(0, -.02, -.22)].map(x => x.toNonIndexed()));
