@@ -43,7 +43,7 @@ Three acts in one night and the morning after. Each mission follows from the one
 
 ### Act I — The fourteenth place
 
-1. **The porch.** Il Primo waits under the yard lamp with a book and a cigarette. He is kind. He knew Tobia's name before Tobia said it. He walks him in.
+1. **The road and the porch.** In the mailbox, the first thing on the way in, a newspaper from 1977: thirteen dead in a country church, a tape recorder still running. A few steps on, in the middle of the road, a santella with her face scraped off and thirteen tin hearts, her lamp going out. Tobia has to light it. If he walks past her, Il Primo sends him back: *nobody comes into this house past her in the dark.* Il Primo waits under the yard lamp with a book and a cigarette. He is kind. He knew Tobia's name before Tobia said it. He walks him in.
 2. **The table.** Il Primo introduces the eleven. Ines feeds Tobia before she asks his name. Ottavio taps the table and waits for the answer through the wood. The house's three objects say what this place is: the *seating list* (fourteen places, the fourteenth line scratched out), the *tuning fork* (Ottavio's proof that there was a sound) and the *carved beam* (Marta's memories, cut until they are no longer true).
 3. **The knife and the tape.** Dario sets a cassette recorder on the cloth. The game is old: spread your fingers and stab between them on the beat, and keep still in the silence. Il Primo watches and writes in a ledger. Tobia can take the knife or refuse it. Either choice is remembered.
 4. **He went out for a smoke.** Il Primo gets up, hangs his jacket on his chair and walks the length of the table, touching every chair back. He sets his orange earplugs beside Tobia's plate, bends to his ear and says something, and every sound in the house stops while he says it. *Vado a fumare.* He goes out in his shirt. He does not come back. After one cigarette's worth of time Dario says it: *it was you he spoke to. Where is he?*
@@ -52,7 +52,7 @@ Three acts in one night and the morning after. Each mission follows from the one
 
 The answer Tobia gives at the table decides who comes for him (see *Doubt* below). Then he goes out to look.
 
-5. **The porch and the road.** His watch lies on the porch table, stopped at 03:17. Wet footprints in indoor shoes go out across the field for forty metres and stop. Held close to the torch there is a second set beside them: bigger, work boots. In the mailbox, a newspaper from 1977 lists the thirteen. One of the names is Sergio's father.
+5. **The porch and the road.** His watch lies on the porch table, stopped at 03:17. Wet footprints in indoor shoes go out across the field for forty metres and stop. Held close to the torch there is a second set beside them: bigger, work boots.
 6. **The church.** Don Remo keeps the register of the 1977 Mass. Three candles on the altar, lit in order, open the side door under the cellar where Il Primo kept his archive.
 7. **The empty house.** The Widow has a burned photograph of the thirteen, with a fourteenth face cut out. Aurelio's Discman is there, with a disc in it. It is the nearest anyone comes to hearing the record.
 8. **The dark room.** Under the farmhouse, among chairs and partitions, are six records of 1977: the heater, the wax earplugs, Il Primo's paperback with the timings in its margins, the reel transport with no tape, the coroner's copy, and fourteen signs scratched in the plaster. A member comes down the stairs while Tobia is there. He has to hide.
@@ -87,8 +87,8 @@ The land outside is composed like a church. The road is the nave.
 
 - **The axis.** Lamps and pollarded mulberries stand in pairs down both sides of the road, the farmhouse closes it, and behind its roof, on the same line, stands a bell tower with no church under it. Its clock is lit. It says 03:17 all night.
 - **The fog** lies on the fields in sheets, waist high. It opens round whoever stands in it, and it takes the colour of whatever lamp is over it. It rises with fear, and it rises for good when Il Primo has gone.
-- **The santelle.** Three votive shrines, each at the end of its own axis, each holding one thing back. On the road, the Madonna's face has been scraped off, among thirteen tin hearts. By the ditch, she has bled from the nose; *it is the iron in the wall*. In the graveyard there is no Madonna, only her pale shape and a reel of tape. Tobia can light their lamps. When Il Primo goes out, the lamps go out too, and there are fourteen hearts.
-- Nothing here is needed to finish the story, and nothing here is explained.
+- **The santelle.** Three votive shrines, each at the end of its own axis, each holding one thing back. In the middle of the road, with the farmhouse and the tower rising behind her, the Madonna's face has been scraped off, among thirteen tin hearts. By the ditch, she has bled from the nose; *it is the iron in the wall*. In the graveyard there is no Madonna, only her pale shape and a reel of tape. Tobia has to light the one on the road, and can light the others. When Il Primo goes out, the lamps go out too, and there are fourteen hearts.
+- Only the lamp on the road is needed to go on. Nothing here is explained.
 
 ## Tone and rules
 

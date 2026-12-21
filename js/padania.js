@@ -7,12 +7,13 @@
 //   THE AXIS  the road is a nave: lamps and pollarded mulberries in pairs, the farmhouse at the end, and behind its
 //             roof, on the same line, a bell tower with no church under it. Its clock is lit. It says 03:17.
 //   SANTELLE  three roadside shrines, each at the end of its own axis (js: SITES). Each holds one thing back:
-//             the road       a Madonna with her face scraped away, thirteen tin hearts; later there are fourteen
+//             the road       in the middle of it, the farmhouse and the tower rising behind her: a Madonna with her face scraped away, thirteen tin hearts; later there are fourteen
 //             the ditch      a Madonna whose nose has bled down the plaster
 //             the graveyard  no Madonna: the pale shape where she was, and a tape reel in her place
 //             E lights the lamp and holds the frame. After Il Primo goes out, somebody has put them all out again.
 //
-// Nothing here explains itself, and nothing here is needed to finish the story.
+// The one on the road has to be lit before Il Primo will open the door. The others are not needed.
+// Nothing here explains itself.
 // =============================================================================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -74,6 +75,8 @@ export function createPadania(G) {
     addLamp(root, s * 6.95, 4.3, zz, { style: 'post', rotY: -s * Math.PI / 2, color: 0xffa250, intensity: 9, distance: 16, flicker: .03 });
     const lx = s * 6.13; halo(lx, 4.15, zz, 0xf4a65c, 4.6, .2); addLightShaft(root, V(lx, 4.2, zz), V(lx, 0, zz), 2.1, 0xffa860, .022); pool(lx, zz, 11, 0xf0924a, .17);
   }
+  // the newspaper in the mailbox, until he takes it: the one pale thing on the left of the road
+  const post = { halo: halo(-3.3, 1.5, 19.75, 0xf2d6a0, 1.5, 0), pool: pool(-3.3, 19.9, 4, 0xe8b878, .16), light: new THREE.PointLight(0xffd9a0, 0, 3.4, 1.5), k: 1 }; post.light.position.set(-3.1, 1.95, 20.2); root.add(post.light);
   pool(0, -7.4, 12, 0xf0924a, .15);   // the porch
   pool(35.2, -17, 10, 0xf0924a, .05); pool(38.8, -17, 10, 0xf0924a, .05);   // the church lanterns
   // pollarded mulberries (gelsi a capitozza), cut every winter to the same fist
@@ -116,7 +119,7 @@ export function createPadania(G) {
       hand((3 + 17 / 60) * 30, 58, 15); hand(17 * 6, 92, 9); });   // 03:17
     const clock = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40), new THREE.MeshBasicMaterial({ map: face, color: 0xb09a68, transparent: true, fog: false })); clock.position.set(0, H - 2.3, W / 2 + .12); tower.add(clock); S.clock = clock;
     halo(0, H - 2.3, -35 + W / 2 + .7, 0xd9b878, 9, .13); }
-  // the barchessa: five arches, a lamp in the middle one, behind the first santella
+  // the barchessa: five arches, a lamp in the middle one, closing the field on the left where he comes in
   { const g = new THREE.Group(); g.position.set(-25, 0, 31); g.rotation.y = Math.PI / 2; root.add(g); const W = 18, H = 4.6, sh = new THREE.Shape([[-W / 2, 0], [W / 2, 0], [W / 2, H], [-W / 2, H]].map(p => new THREE.Vector2(...p)));
     for (let i = -2; i <= 2; i++) { const x = i * 3.45, r = 1.2, h = new THREE.Path(); h.moveTo(x - r, .02); h.lineTo(x - r, 2.3); h.absarc(x, 2.3, r, Math.PI, 0, true); h.lineTo(x + r, .02); h.closePath(); sh.holes.push(h); }
     const geo = new THREE.ExtrudeGeometry(sh, { depth: .5, bevelEnabled: false, curveSegments: 14 }), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.2, uv.getY(i) / 2.2);
@@ -168,7 +171,7 @@ export function createPadania(G) {
   const tin = new THREE.MeshStandardMaterial({ color: 0xa39e90, roughness: .4, metalness: .35 }), newTin = new THREE.MeshStandardMaterial({ color: 0xf2eee2, roughness: .2, metalness: .3, emissive: 0x8f8a78 });
   const heartGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, -.05); s.bezierCurveTo(-.062, -.002, -.045, .045, -.018, .042); s.quadraticCurveTo(0, .04, 0, .022); s.quadraticCurveTo(0, .04, .018, .042); s.bezierCurveTo(.045, .045, .062, -.002, 0, -.05); return new THREE.ExtrudeGeometry(s, { depth: .006, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 1 }); })();
   const SITES = {
-    road: { at: [-10, 31], yaw: Math.PI / 2, kind: 'scraped', words: 'O · VOI · CHE · PASSATE' },
+    road: { at: [0, 13], yaw: 0, kind: 'scraped', words: 'O · VOI · CHE · PASSATE' },
     ditch: { at: null, yaw: 0, kind: 'bleeding', words: 'PER · GRAZIA · RICEVUTA' },
     graves: { at: [51.2, 18], yaw: -Math.PI / 2, kind: 'gone', words: 'ORA · PRO · NOBIS · 1977' }
   };
@@ -207,7 +210,7 @@ export function createPadania(G) {
     const sw = Math.abs(Math.sin(yaw)) > .5; solid(Z, at[0], at[1], sw ? D + .5 : W + .4, sw ? W + .4 : D + .5);
     const f = V(Math.sin(yaw), 0, Math.cos(yaw)), P = pool(at[0] + f.x * .9, at[1] + f.z * .9, 5, 0xff4a1c, .2); P.k = 0;
     const H1 = halo(at[0] + f.x * .55, 1.42, at[1] + f.z * .55, 0xff4a20, 1.5, 0);
-    const o = S.shrines[id] = { id, g, light, cup, hearts, pool: P, halo: H1, f, at: V(at[0], 0, at[1]), k: 0, want: 0, seen: 0 };
+    const o = S.shrines[id] = { id, low: id === 'road' ? .16 : 0, g, light, cup, hearts, pool: P, halo: H1, f, at: V(at[0], 0, at[1]), k: 0, want: 0, seen: 0 };
     Z.interactables.push({ id: 'santella-' + id, type: 'story', object: g, point: V(at[0] + f.x * .7, 1.2, at[1] + f.z * .7), radius: 2.6, get prompt() { return o.want ? '[ E ] THE SANTELLA' : '[ E ] LIGHT THE LAMP'; }, run: () => look(o) });
     return o;
   }
@@ -241,12 +244,13 @@ export function createPadania(G) {
   // ---- every frame -------------------------------------------------------------------------------------------
   const cam = V(0, 0, 0), order = [];
   function tick(dt, t, dread) {
-    if (!S.out && G.flags().has('primo-gone')) { S.out = true; S.shrines.road.hearts[13].visible = true; for (const o of Object.values(S.shrines)) o.want = 0; }
+    if (!S.out && G.flags().has('primo-gone')) { S.out = true; S.shrines.road.hearts[13].visible = true; for (const o of Object.values(S.shrines)) o.want = o.low = 0; }
     if (!Z.group.visible && !Ch?.group.visible) return;
     fogU.uT.value = t; const want = .8 + dread * .45 + (S.out ? .25 : 0) - (Z.group.visible ? 0 : .45); fogU.uAmt.value += (want - fogU.uAmt.value) * Math.min(1, dt * .3);
     const F = G.scene.fog?.color, bg = G.scene.background; if (F) fogU.uCol.value.copy(bg?.isColor ? bg : F).multiplyScalar(Z.group.visible ? 2.1 : 1.35);
     { G.camera.getWorldPosition(cam); const d = Math.hypot(cam.x, cam.z + 35), k = Math.max(0, Math.min(1, (d - 30) / 16)); S.shape.material.opacity = k * .8; S.shape.visible = k > .01; if (F) S.shape.material.color.copy(bg?.isColor ? bg : F).multiplyScalar(.5); }
-    for (const o of Object.values(S.shrines)) { o.k += (o.want - o.k) * Math.min(1, dt * 1.6); const fl = o.k * (.86 + Math.sin(t * 7.3 + o.at.x) * .07 + Math.sin(t * 17.1) * .05); o.light.intensity = Math.max(.001, fl * 3.6); o.cup.emissiveIntensity = fl * 2.4; o.halo.material.opacity = fl * .34; o.pool.k = fl; }
+    { const on = Z.interactables.some(i => i.id === 'clipping') ? 1 : 0; post.k += (on - post.k) * Math.min(1, dt * 1.5); const b = post.k * (.85 + Math.sin(t * 1.4) * .15); post.halo.material.opacity = b * .3; post.pool.k = b; post.light.intensity = b * 1.7; }
+    for (const o of Object.values(S.shrines)) { const to = Math.max(o.want, o.low * (.55 + .45 * Math.sin(t * 2.3) * Math.sin(t * .9)));   /* the road's lamp is guttering when he comes: a red point on the axis */ o.k += (to - o.k) * Math.min(1, dt * 1.6); const fl = o.k * (.86 + Math.sin(t * 7.3 + o.at.x) * .07 + Math.sin(t * 17.1) * .05); o.light.intensity = Math.max(.001, fl * 3.6); o.cup.emissiveIntensity = fl * 2.4; o.halo.material.opacity = fl * .34; o.pool.k = fl; }
     if (!Z.group.visible) { for (const c of fogU.uC.value) c.setRGB(0, 0, 0); return; }
     // the nine pools of light nearest the eye
     G.camera.getWorldPosition(cam); order.length = 0; for (const l of lamps) { l.d = (l.x - cam.x) ** 2 + (l.z - cam.z) ** 2; order.push(l); } order.sort((p, q) => p.d - q.d);

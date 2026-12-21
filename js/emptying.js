@@ -2663,7 +2663,7 @@ export function createEmptying(G) {
   function findFrame(f, L, R0, k) {
     const a = f.yaw + L.off, w = V(Math.sin(a), 0, Math.cos(a)), O = f.at, S = f.seated;
     const A = O.clone().addScaledVector(w, (f.low ? 1.55 : 1.2) * L.dist).setY(f.low ? .8 : O.y + .64), la = O.clone().lerp(V(R0.x, 0, R0.z), .4).setY(f.low ? .62 : S ? .98 : O.y + .3);
-    const C = V(R0.x, 0, R0.z).addScaledVector(f.dir, .2), B = C.clone().addScaledVector(w, 1.42 * L.dist).setY(S ? 1.16 : 1.42), lb = C.clone().setY(S ? 1.1 : 1.36);
+    const C = V(R0.x, 0, R0.z).addScaledVector(f.dir, .2), B = C.clone().addScaledVector(w, 1.42 * L.dist).setY(S ? 1.16 : O.y > 1.1 ? 1.92 : 1.42), lb = C.clone().setY(S ? 1.1 : O.y > 1.1 ? 1.4 : 1.36);   // over a box as high as his chest the lens looks down a little
     return { pos: A.lerp(B, k), look: la.lerp(lb, k) };
   }
   function findCam() {

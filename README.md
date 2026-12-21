@@ -42,6 +42,14 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 67 — the road in
+
+**One line.** The walk from the car now ends further back, and everything there is to do is in front of Tobia, on the road's axis: the mailbox on the left with a little light on the newspaper, the santella in the middle of the road, the farmhouse, and the clock at 03:17 above her cross. The mailbox and the santella used to be behind him.
+
+**The santella has to be lit.** Her lamp is guttering when he arrives. Until **E** lights it Il Primo will not begin: he sends Tobia back to her. He greets him differently if he had to.
+
+**The first clue** is the 1977 newspaper: thirteen dead, then thirteen tin hearts, then the table. If it is left behind, it is asked for again after Il Primo has gone.
+
 ## Version 66 — earth colours, and hands that take things
 
 **Fixed: stuck after a clue.** Stepping up to a clue used a slightly narrower body than walking does, so Tobia could be left a centimetre inside the table (the burned photograph was the usual place) with every direction refused. He now always takes a free place beside the thing. As a general safety, if anything ever leaves him inside furniture he is walked back out.
@@ -58,9 +66,9 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 
 **Fog** (`js/padania.js`). Five thin sheets lie over the fields, thicker the lower the eye looks across them. They open round Tobia, drift, and take the colour of the lamps. A little has got into the church. With `?lowfx`, two sheets are drawn.
 
-**The axis.** The road is symmetrical: lamps and pollarded mulberries in facing pairs, the farmhouse, and a bell tower behind it on the same line, its clock stopped at 03:17. A five-arched barn stands behind the first shrine.
+**The axis.** The road is symmetrical: lamps and pollarded mulberries in facing pairs, the farmhouse, and a bell tower behind it on the same line, its clock stopped at 03:17. A five-arched barn closes the field on the left.
 
-**Santelle.** Three votive shrines: on the road, at the ditch, at the end of the graveyard. **E** lights the lamp and holds a frontal shot. After Il Primo goes out they have changed.
+**Santelle.** Three votive shrines: in the middle of the road, at the ditch, at the end of the graveyard. **E** lights the lamp and holds a frontal shot. After Il Primo goes out they have changed.
 
 **One grade.** Row tearing, chroma shift, scratches, scanlines and split-colour subtitles are gone. What is left is film grain, lead in the shadows, warm lamps and a light vignette. The ink pass stays, much lighter in play than in scenes.
 
