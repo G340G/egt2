@@ -16,11 +16,11 @@ The cult has made a theology out of an absence. Nietzsche's sentence about willi
 
 The full story bible (premise, the hidden truth, who is who, the thirteen missions and the rules of tone) is in **[STORY.md](STORY.md)**. In short:
 
-**Act I — The table.** Il Primo on the porch. Inside, Ines and the seating list, Ottavio and the tuning fork, the carved beam. Then Dario sets the cassette recorder on the cloth: the knife game. Twenty minutes later the lamp goes out for four seconds, and when it comes back Il Primo's chair is empty and his wax earplugs are in his bowl. Dario asks Tobia: *where is he?*
+**Act I — The table.** Il Primo on the porch. Inside, Ines and the seating list, Ottavio and the tuning fork, the carved beam. Then Dario sets the cassette recorder on the cloth: the knife game. Afterwards Il Primo hangs his jacket on his chair, leaves his orange earplugs by Tobia's plate, whispers something nobody hears, and goes out for a smoke. He does not come back. Dario asks Tobia: *where is he?*
 
-**Act II — The house without him.** What Tobia answered decides who comes for whom. The 1977 clipping on the road; Don Remo and the mass register; the three candles; the Widow, the burned photograph and the answering machine with Il Primo's voice on it, left *tonight*. Seven clues open the hatch: the dark room (the archive). The ditch. Somebody goes down at the table from SATRAGNOSIUM, and Tobia drives them through the fog.
+**Act II — The house without him.** What Tobia answered decides who comes for whom. His watch on the porch and his footprints, which stop in the middle of a field. The 1977 clipping on the road; Don Remo and the mass register; the three candles; the Widow, the burned photograph and Aurelio's Discman. Seven clues open the hatch: the dark room (the archive). The ditch. Somebody goes down at the table from SATRAGNOSIUM, and Tobia drives them through the fog.
 
-**Act III — The ledger.** In the slaughterhouse, Il Primo's ledger: every member, what they did after his chair was empty, and the seconds. The last line is Tobia's, at 03:17. Il Primo is sitting between the hooks. The tea. The platter.
+**Act III — The ledger.** In the slaughterhouse, Il Primo's ledger: every member, what they did after his chair was empty, and the seconds. The last line is Tobia's, at 03:17. The earplugs at the table. The platter.
 
 ## The people
 
@@ -42,7 +42,23 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 65 — la Bassa: fog, santelle, the axis
+
+**The merge.** This version joins the rewrite (Version 60, below) with Versions 59–64. Where the two told the same event twice, one was kept: Il Primo's exit is Version 64's (*he went out for a smoke*), and the table's question, *where is he?*, follows it. The empty chair after a blackout, his voice on an answering machine and the tea among the hooks are gone. The earplugs are back, but the fall is black and ends on the cellar floor: there is no white room.
+
+**Fog** (`js/padania.js`). Five thin sheets lie over the fields, thicker the lower the eye looks across them. They open round Tobia, drift, and take the colour of the lamps. A little has got into the church. With `?lowfx`, two sheets are drawn.
+
+**The axis.** The road is symmetrical: lamps and pollarded mulberries in facing pairs, the farmhouse, and a bell tower behind it on the same line, its clock stopped at 03:17. A five-arched barn stands behind the first shrine.
+
+**Santelle.** Three votive shrines: on the road, at the ditch, at the end of the graveyard. **E** lights the lamp and holds a frontal shot. After Il Primo goes out they have changed.
+
+**One grade.** Row tearing, chroma shift, scratches, scanlines and split-colour subtitles are gone. What is left is film grain, lead in the shadows, warm lamps and a light vignette. The ink pass stays, much lighter in play than in scenes.
+
+**Fixed.** A remark still in the queue is no longer spoken by somebody who has died in the meantime. The graveyard gate had a rail across it.
+
 ## Version 60 — one story, the empty chair, the find
+
+*(Some of this was replaced in Version 65, above.)*
 
 **One story.** The game is cut down to the chain in [STORY.md](STORY.md): Il Bianco, the 1977 church, SATRAGNOSIUM, what is done to people at the table, and Il Primo's disappearance as his last experiment. The fire rites in the fields, the forest chase, the church collapse, the earplugs set-piece and the pale "pastorale" rooms are gone from the playthrough. The order of missions now follows the acts.
 - **Il Primo vanishes on the first night**, after the knife game: a blackout, the sound drops out, and the chair is empty with his earplugs in the bowl (a long, centred shot down the table). **"Where is he?"** has three answers with consequences: *he left* turns the faithful on Tobia; *naming somebody* gets that member taken to the wall; *I don't know* turns the doubters on him. Later, what the answering machine says can be told or kept.
@@ -59,6 +75,7 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 **Pictures.** No fisheye, no watermark, no REC readout, no scanlines. One film grain and a light grade. The table is cleared of bottles, caps, eggs, butter and the spare knife: it is dirty, but you can find what you came for. The tea, the empty chair and the finds are framed symmetrically.
 
 **Test.** `tests/mandatory-path.mjs` follows the new order. The bot names somebody when asked where Il Primo is, and keys the escapes a blow asks for.
+
 ## Version 62 — the hand goes, the water, Franco's hand, Aurelio's Discman
 
 **Tobia's handwriting gets worse, and so does his judgement.**

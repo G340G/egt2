@@ -170,13 +170,15 @@ class Stuck extends Error {}
 
 // let the game run, answering what opens, until the goal holds or the time (game seconds) runs out
 async function until(label, goal, { max = 180, chunk = 500, endOk = false, quiet = false } = {}) {
-  for (let s = 0; ; s += chunk / 1000) {
+  for (let s = 0, step = chunk; ; s += step / 1000) {
     if (await page.evaluate(goal)) { if (!quiet) console.log(`  ✓ ${label.padEnd(44)} ${stamp()}`); return; }
     const st = await state();
     if (st.ended && !endOk) throw new Stuck(`${label}: the game ended (${st.ended})`);
     if (s >= max) throw new Stuck(`${label}: not reached in ${max} s of game time`);
     for (const d of await page.evaluate(() => window.__bot.popups())) console.log(`      · ${d.slice(0, 90)}`);
-    await page.clock.runFor(chunk); gameT += chunk / 1000;
+    // while a blow is coming the bot looks four times a second, like a person: an escape step is open for .8 s
+    step = (await page.evaluate(() => !!window.__epi.peril.reflex && !window.__epi.peril.reflex.done)) ? Math.min(250, chunk) : chunk;
+    await page.clock.runFor(step); gameT += step / 1000;
   }
 }
 const canAct = () => window.__epi.tragedyBusy().input && !window.__epi.WARD.inside;
