@@ -1640,10 +1640,10 @@ function buildRoad() {
   abattoirDoor.radius = 4.8;
   abattoirDoor.requiredClues = 7;
   addLight(z.group, 0xffb35d, 1.25, 7, 27, 2.5, 27.6, { decay: 1.5 });
-  // Clue at the roadside mailbox: the first thing on the way in, on the left, before the santella (js/padania.js).
-  addBox(z.group, -3.38, .63, 19.6, .55, 1.25, .48, M.rust);
-  addBox(z.group, -3.38, 1.32, 19.6, .7, .09, .58, M.darkWood); solid(z, -3.38, 19.6, .7, .58);
-  addClueMesh(z.group,new THREE.Vector3(-3.3,1.366,19.6),'The 1977 Newspaper','A local clipping reports thirteen people found dead in a country church during the winter of 1977. Beside the bodies, a tape recorder was still running. The newspaper does not name the record.','clipping','paper');
+  // Clue at the roadside mailbox: the first thing on the way in, on the left verge, before the santella (js/padania.js).
+  addBox(z.group, -7.3, .63, 20, .55, 1.25, .48, M.rust);
+  addBox(z.group, -7.3, 1.32, 20, .7, .09, .58, M.darkWood); solid(z, -7.3, 20, .7, .58);
+  addClueMesh(z.group,new THREE.Vector3(-7.22,1.366,20),'The 1977 Newspaper','A local clipping reports thirteen people found dead in a country church during the winter of 1977. Beside the bodies, a tape recorder was still running. The newspaper does not name the record.','clipping','paper');
   // A wet-coated figure at the bridge, more like a stain than a person.
   const woman = makeNPC(z.group,-31,-3,'The Woman by the Canal',0x242a28,1);
   woman.prompt = '[ E ] SPEAK — THE WOMAN BY THE CANAL';
@@ -3786,7 +3786,7 @@ function missionSteps(){
   return [
     // the road in: the newspaper, the shrine, the man on the porch. Once her lamp is lit the porch comes first; a
     // newspaper left behind is asked for again in Act II
-    ...(has('santella-road')||has('visited-home')?[]:[...clipping(0),{phase:0,id:'santella-road',zone:'road',done:()=>has('santella-road'),text:'THE SANTELLA IN THE MIDDLE OF THE ROAD. HER LAMP IS GOING OUT. LIGHT IT.'}]),
+    ...(has('santella-road')||has('visited-home')?[]:[...clipping(0),{phase:0,id:'santella-road',zone:'road',done:()=>has('santella-road'),text:'THE SANTELLA ON THE LEFT SIDE OF THE ROAD, PAST THE MAILBOX. HER LAMP IS GOING OUT. LIGHT IT.'}]),
     {phase:0,id:'house',zone:'road',done:()=>has('visited-home'),text:'WALK UP THE LANE TO THE FARMHOUSE PORCH. A MAN IS WAITING UNDER THE LAMP.'},
     ...(has('santella-road')&&!has('visited-home')?clipping(0):[]),
     // Act I — the fourteenth place: what the house is
@@ -6476,8 +6476,8 @@ Object.assign(AmbientSound.prototype, {
 // v6 — the opening: two title cards (1977, the poem), then Tobia walks up the
 // lane from his car. The HUD and the objective only appear when you can move.
 // =============================================================================
-// v67: where the walk in ends: everything there is to do is in front of him, on one line: the mailbox, the santella,
-// the porch, the bell tower
+// v67: where the walk in ends: everything there is to do is in front of him: the mailbox and the santella on
+// the left verge, one after the other, and the porch at the end of the road
 const ARRIVE_Z = 27;
 function startIntroV6() {
   if (storyFlags.has('intro-seen')) return;
@@ -9317,7 +9317,7 @@ nbUI = createNotebookUI(notebook, { bleed: nbBleed, sound: nbSound, unlock: () =
   canOpen: () => gameStarted && !gameEnded && !dialogueOpen && !journalOpen && !settingsOpen && !docOpen && !bench && !listeningPending && !cultFateActive && (!storyScene || storyScene.type === 'hold'),
   quiet: () => !gameStarted, onOpen: () => updateMissions() });
 notebook.seed('clue-clipping', 'tobia', 'A mailbox by the road, on the left. There is a newspaper in it');
-notebook.seed('santella-road', 'tobia', 'A santella in the middle of the road. Her lamp is going out');
+notebook.seed('santella-road', 'tobia', 'A santella on the side of the road, past the mailbox. Her lamp is going out');
 notebook.seed('house', 'tobia', 'A man is waiting under the porch lamp. The lane goes up to him');
 // v60 — what the table does with Il Primo's absence (js/vanishing.js)
 const _vTimers = [];

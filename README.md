@@ -44,7 +44,7 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 
 ## Version 67 — the road in
 
-**One line.** The walk from the car now ends further back, and everything there is to do is in front of Tobia, on the road's axis: the mailbox on the left with a little light on the newspaper, the santella in the middle of the road, the farmhouse, and the clock at 03:17 above her cross. The mailbox and the santella used to be behind him.
+**The left verge.** The walk from the car now ends further back, and everything there is to do is in front of Tobia. On the left verge, where such things stand along a road of the Bassa, the mailbox comes first, with a little light on the newspaper, and then the santella, between two mulberries, with the arches of the barn behind her. The farmhouse and the clock at 03:17 close the road. The mailbox and the santella used to be behind him.
 
 **The santella has to be lit.** Her lamp is guttering when he arrives. Until **E** lights it Il Primo will not begin: he sends Tobia back to her. He greets him differently if he had to.
 
@@ -66,9 +66,9 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 
 **Fog** (`js/padania.js`). Five thin sheets lie over the fields, thicker the lower the eye looks across them. They open round Tobia, drift, and take the colour of the lamps. A little has got into the church. With `?lowfx`, two sheets are drawn.
 
-**The axis.** The road is symmetrical: lamps and pollarded mulberries in facing pairs, the farmhouse, and a bell tower behind it on the same line, its clock stopped at 03:17. A five-arched barn closes the field on the left.
+**The axis.** The road is symmetrical: lamps and pollarded mulberries in facing pairs, the farmhouse, and a bell tower behind it on the same line, its clock stopped at 03:17. A five-arched barn stands behind the first shrine.
 
-**Santelle.** Three votive shrines: in the middle of the road, at the ditch, at the end of the graveyard. **E** lights the lamp and holds a frontal shot. After Il Primo goes out they have changed.
+**Santelle.** Three votive shrines: on the side of the road, at the ditch, at the end of the graveyard. **E** lights the lamp and holds a frontal shot. After Il Primo goes out they have changed.
 
 **One grade.** Row tearing, chroma shift, scratches, scanlines and split-colour subtitles are gone. What is left is film grain, lead in the shadows, warm lamps and a light vignette. The ink pass stays, much lighter in play than in scenes.
 
