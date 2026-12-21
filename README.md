@@ -14,15 +14,13 @@ The cult has made a theology out of an absence. Nietzsche's sentence about willi
 
 ## Story route
 
-1. **The farmhouse.** Meet Ines and Ottavio before examining the evidence they keep. Ines's warmth is not fanaticism: her thermos connects the house to Gabri's death, and she remains the person who can still care for another body. Ottavio is deaf, yet insists he listened by placing his jaw against the table and feeling the motor stop.
-2. **The wall.** After speaking with both of them, listen through the thin partition. A voice gives Dario a task. Dario asks where to stand. Tobia hears the instruction and does not open the door. That silence is recorded as an action in the journal.
-3. **The grave and the church.** Recover the name beneath the willow, question the Widow and speak with Don Remo. He continues to wear the collar and perform the gestures of a vocation whose addressee no longer answers. The altar's instructions are deliberately deceptive. The bell sequence makes the player's hand part of Dario's martyrdom: Walter carries out the order while Tobia keeps the rope moving.
-4. **The dark archive.** Three altar candles open the cellar's side door. The dark room is a maze of chairs, tables, partitions and papers. The flashlight reveals six records: a radiant gas heater, wax earplugs, The First's paperback, an empty reel transport, the coroner's copy and fourteen invented signs scratched into the plaster. The heater report remains inconclusive.
-5. **The slaughterhouse.** A bedsheet, a 16 mm projector and thirteen seats turn the room into a private cinema. The player must take a seat and watch a silent collapse. A child claps before the body reaches the floor. The image arrives first; the sound comes later. The screening is required before the final platter can be heard.
-6. **The tea at 03:17.** Return to The First after searching the archive. The First explains why he wore the earplugs: he wanted to keep the image without hearing the sound. Ines brings the tea. The First watches the dust settle. His fall appears before its sound; Ines remains, and the house still has someone to open the door for the next arrival.
-7. **The platter.** With the eight main clues, the altar rejected, the dark archive searched, The First's tea scene witnessed and the slaughterhouse screening completed, the player can approach The White. The ending does not resolve whether the room was the recording or merely the place where people learned to hear one.
+The full story bible (premise, the hidden truth, who is who, the thirteen missions and the rules of tone) is in **[STORY.md](STORY.md)**. In short:
 
-After the forest chase, an optional **Pastorale** trail can be recovered at the paddy, grain field and canal reeds. The Mass has contracted to a few gestures; mourning moves out of the church and into water, crops and trees. No funeral is held. The landscape inherits the interval. The fourth, testimony ending is available only after the grave name and all three pastoral intervals have been recorded.
+**Act I — The table.** Il Primo on the porch. Inside, Ines and the seating list, Ottavio and the tuning fork, the carved beam. Then Dario sets the cassette recorder on the cloth: the knife game. Twenty minutes later the lamp goes out for four seconds, and when it comes back Il Primo's chair is empty and his wax earplugs are in his bowl. Dario asks Tobia: *where is he?*
+
+**Act II — The house without him.** What Tobia answered decides who comes for whom. The 1977 clipping on the road; Don Remo and the mass register; the three candles; the Widow, the burned photograph and the answering machine with Il Primo's voice on it, left *tonight*. Seven clues open the hatch: the dark room (the archive). The ditch. Somebody goes down at the table from SATRAGNOSIUM, and Tobia drives them through the fog.
+
+**Act III — The ledger.** In the slaughterhouse, Il Primo's ledger: every member, what they did after his chair was empty, and the seconds. The last line is Tobia's, at 03:17. Il Primo is sitting between the hooks. The tea. The platter.
 
 ## The people
 
@@ -43,6 +41,24 @@ After the forest chase, an optional **Pastorale** trail can be recovered at the 
 The world uses recognisable objects rather than generic display blocks wherever the object carries story weight: a 1970s saloon car, an enamel thermos, a radiant LPG heater with ceramic panels and hose, wax earplugs in a brass case, a reel-to-reel transport, a 16 mm projector, a cast-metal church bell with clapper and rope, a turntable cabinet, a trowel, tableware, wooden chairs and a rusted combine harvester. The dark archive and the slaughterhouse use damp plaster, brick, timber, metal and paper to keep the spaces materially grounded.
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
+
+## Version 60 — one story, the empty chair, the find
+
+**One story.** The game is cut down to the chain in [STORY.md](STORY.md): Il Bianco, the 1977 church, SATRAGNOSIUM, what is done to people at the table, and Il Primo's disappearance as his last experiment. The fire rites in the fields, the forest chase, the church collapse, the earplugs set-piece and the pale "pastorale" rooms are gone from the playthrough. The order of missions now follows the acts.
+- **Il Primo vanishes on the first night**, after the knife game: a blackout, the sound drops out, and the chair is empty with his earplugs in the bowl (a long, centred shot down the table). **"Where is he?"** has three answers with consequences: *he left* turns the faithful on Tobia; *naming somebody* gets that member taken to the wall; *I don't know* turns the doubters on him. Later, what the answering machine says can be told or kept.
+- **The ledger** is now Il Primo's record of tonight, written from what really happened in this playthrough: who did what, and how many seconds it took, who is struck out. The last line is Tobia, 03:17. When it is read, Il Primo is found among the hooks; if Ines is dead, he pours his own tea.
+
+**The farmhouse, second half.** With Il Primo gone, the gatherings that sent people walking up to the table stop. Killings complete: a body stays where it fell, with a pool of blood, and can be looked at. Nothing teleports Tobia into a white room any more.
+
+**Escapes.** A blow you react to in time now opens an **escape chain**: a short sequence of keys (2–5 by difficulty) against a shrinking timer. A miss narrows the window; a second miss is death (a wound, on the easiest setting).
+
+**Picking things up.** Every clue is found by hand. Tobia steps to it, bends over the table or goes down on one knee, takes it, and comes up holding it in both hands in front of his chest under one warm light, in a square, centred frame. Only then is it read. Large things (the beam) he kneels at and touches.
+
+**The knife game.** The hand is solved once against the cloth and frozen, so it no longer scatters or clips into the table. The knife only appears once the hand is down. Every shot is on the axis of the hand, with a single key light; the table lamps dim.
+
+**Pictures.** No fisheye, no watermark, no REC readout, no scanlines. One film grain and a light grade. The table is cleared of bottles, caps, eggs, butter and the spare knife: it is dirty, but you can find what you came for. The tea, the empty chair and the finds are framed symmetrically.
+
+**Test.** `tests/mandatory-path.mjs` follows the new order. The bot names somebody when asked where Il Primo is, and keys the escapes a blow asks for.
 
 ## Version 59 — the notebook, the errands, cloth, December 2006
 

@@ -83,9 +83,9 @@ export function createEmptying(G) {
     return best;
   }
   function pickMode() {
+    if (FIND.on) return FIND.on.third ? 'find' : 'fp';
     if (RITE.game?.phase === 'beer') return 'fp';   // the cutscene holds its own camera
     if (RITE.game?.phase === 'play' || RITE.game?.shot) return 'game';
-    if (RITE.plugs && ['fall', 'void', 'wake'].includes(RITE.plugs.phase)) return 'fp';   // the fall and the white are lived from inside
     if (!TP.on) return 'fp';
     if (G.subjective()) return 'fp';          // cinematics, the death fall, documents, reflexes
     if (G.bleeding()) return 'fp';            // a nosebleed is lived from inside
@@ -104,6 +104,7 @@ export function createEmptying(G) {
     if (mode === 'talk' && !talkTarget()) mode = 'follow';
     if (mode === 'cut' && !TP.cut) mode = 'follow';
     if (mode === 'witness' && !TP.witness) mode = 'follow';
+    if (mode === 'find') { if (FIND.on) return findCam(); mode = 'follow'; }
     if (mode === 'game' && !RITE.game) mode = 'follow';
     if (mode === 'follow' || mode === 'sick') {
       // v59: the frame follows the space. How much room there is round Tobia (six probes against the walls, and
@@ -160,16 +161,18 @@ export function createEmptying(G) {
       return { pos, look: W.clone().setY(TP.witness.y ?? .95), fov: TP.witness.fov || 28, rate: 1.4, key: 'wit' };
     }
     if (mode === 'game') {
-      const g = RITE.game, at = g.camAt || g.handAt || H;
-      if (g.phase === 'play' || (g.phase === 'after' && g.cut && g.t < 3)) {  // over his hand, close, from where Tobia stands with the knife: the fingers fill the frame
-        // v50: steeply over the spread fingers from across the table, close enough that the knife's handle leaves the top of frame
-        // v50: low over the fingertips, looking back along the spread hand toward his wrist: the gaps run toward the lens
-        const P = g.pn?.rig, w = P ? P.arms[1].wr.getWorldPosition(V()) : at.clone(), el = P ? P.arms[1].el.getWorldPosition(V()) : at.clone().add(V(-1, 0, 0)), f = w.clone().sub(el).setY(0).normalize();
-        const lat = V(-f.z, 0, f.x), sd = Math.sign(lat.x * (T0().top[0] - w.x) + lat.z * (T0().top[1] - w.z)) || 1, mid = w.clone().addScaledVector(f, .085), pos = mid.clone().addScaledVector(f, .2).addScaledVector(lat, .17 * sd).add(V(0, .33, 0));
-        return { pos, look: mid.clone().addScaledVector(f, .05).add(V(0, -.015, 0)), fov: 40, rate: 6, key: 'gameplay' };
+      // v60: every shot of the game is on the axis of the hand, symmetrical: the spread fingers in the middle of the
+      // frame, the gaps running straight away from the lens, the one light falling on them from above. Close and
+      // steep while Tobia plays; wider while he watches, so the face of the one whose hand it is sits at the top.
+      const g = RITE.game, P = (g.phase === 'play' || g.phase === 'after') ? g.pn?.rig : g.turn === 'g' ? g.gn?.rig : g.fn?.rig;
+      const F = P && P._clothF !== undefined ? handFrame(P) : null;
+      if (!F) { const at = g.camAt || g.handAt || H; return { pos: clear(H, at.clone().add(V(0, .9, 0)).addScaledVector(g.camFrom || V(0, 0, 1), .7)), look: at.clone(), fov: 34, rate: 2.5, key: 'game0' }; }
+      if (g.phase === 'play' || (g.phase === 'after' && g.cut && g.t < 3)) {
+        const pos = F.mid.clone().addScaledVector(F.fwd, .3).add(V(0, .4, 0));
+        return { pos, look: F.mid.clone().addScaledVector(F.fwd, -.02), fov: 34, rate: 8, key: 'gameplay' };
       }
-      const pos = clear(H, at.clone().add(V(0, .72, 0)).addScaledVector(g.camFrom || V(0, 0, 1), .62));
-      return { pos, look: at.clone(), fov: 36, rate: 2.5, key: 'game' + (g.turn || '') };
+      const pos = F.mid.clone().addScaledVector(F.fwd, 1.05).add(V(0, .62, 0));
+      return { pos, look: F.mid.clone().addScaledVector(F.fwd, -.28).add(V(0, .2, 0)), fov: 30, rate: 3, key: 'game' + (g.turn || '') };
     }
     return null;
   }
@@ -204,8 +207,9 @@ export function createEmptying(G) {
       Pb.pose = now() < (TP.reachUntil || 0) ? 'reach' : TP.idleT > 1.6 && BODY.implicated < 1 && !BODY.hand && TORCH.k < .01 && !TORCH.want ? 'fold' : 'stand';
     }
     Pb.extWalk = { on: !s && !drv && moved / Math.max(dt, 1e-3) > .3, dist: s || drv ? 0 : moved };
+    findTick(dt, Pb);   // v60: the find takes the body over
     Pb.tremble = BODY.hand ? .5 : (BODY.sick > 0 ? 1 : 0);
-    torchWant(!!(s || drv)); if (!s && !drv) wadeTick(dt, Pb); waterTick(dt); TORCH.walk = Pb.extWalk.on ? (TORCH.walk || 0) + moved : TORCH.walk;
+    torchWant(!!(s || drv || FIND.on)); if (!s && !drv) wadeTick(dt, Pb); waterTick(dt); TORCH.walk = Pb.extWalk.on ? (TORCH.walk || 0) + moved : TORCH.walk;
     Pb.holdArm = TORCH.k > .3 ? 0 : -1; Pb.holdShape = 'grip';
     updatePerson(Pb, dt, now(), cam.getWorldPosition(V()));
     torchArm(Pb, dt);
@@ -426,7 +430,7 @@ export function createEmptying(G) {
     BI.lastDrop = now();
   }
   function biancoTick(dt) {
-    const B = bed(); if (B) B.g.gain.setTargetAtTime(BI.dropping ? 0 : RITE.plugs?.phase === 'void' ? .09 : .004 + BI.level * .03, B.ctx.currentTime, .4);
+    const B = bed(); if (B) B.g.gain.setTargetAtTime(BI.dropping ? 0 : .004 + BI.level * .03, B.ctx.currentTime, .4);
     if (!G.running()) return;
     BI.nextFrag -= dt; BI.nextDrop -= dt;
     if (BI.nextFrag <= 0) { BI.nextFrag = 80 - BI.level * 50 + Math.random() * 40; fragment(); }
@@ -581,22 +585,28 @@ export function createEmptying(G) {
   // an arm laid on the cloth (i = 1, the left), or the right arm over it with the knife
   function layArm(Pr, i, f, a, e, sup, w = 0) { const q = armAngles(i, f, a, 0, e, sup, w), A = Pr.arms[i]; A.sh.rotation.set(q.shX, q.shY, q.shZ); A.el.rotation.x = q.elX; A.wr.rotation.x = q.wrX; A.wr.rotation.y = q.wrY; }
   function override(n, fn) { const R = n.rig; if (!R || R._prevIdle !== undefined) return; R._prevIdle = R.idle; R.idle = (P, t, dt) => { R._prevIdle?.(P, t, dt); fn(P, t, dt); }; }
-  function release(n) { const R = n?.rig; if (!R || R._prevIdle === undefined) return; R.idle = R._prevIdle; delete R._prevIdle; }
+  function release(n) { const R = n?.rig; if (!R) return; delete R._clothF; delete R._hf; if (R._prevIdle === undefined) return; R.idle = R._prevIdle; delete R._prevIdle; }
   // the left hand flat on the cloth, whatever the chair and the body: the shoulder is searched until the wrist sits on the table
   function handOnCloth(P) {
+    if (P._clothF !== undefined) { layArm(P, 1, P._clothF, 6, 32, -1.0, -6); poseHand(P.arms[1].H, 'spread', 1, 1, 1); layArm(P, 0, 46, 4, 58, -.4, 10); return; }
     const T = G.seats(), want = (T?.topY ?? .76) + .028, A = P.arms[1];
     const yAt = (f) => { layArm(P, 1, f, 6, 32, -1.0, -6); A.wr.updateWorldMatrix(true, false); return A.wr.getWorldPosition(V()).y; };
     let lo = 25, hi = 95; const ylo = yAt(lo), yhi = yAt(hi), up = yhi > ylo;
-    if ((up ? ylo : yhi) >= want) yAt(up ? lo : hi);
-    else if ((up ? yhi : ylo) <= want) yAt(up ? hi : lo);
-    else { for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2, y = yAt(m); if ((y < want) === up) lo = m; else hi = m; } yAt((lo + hi) / 2); }
+    let f = (up ? ylo : yhi) >= want ? (up ? lo : hi) : (up ? yhi : ylo) <= want ? (up ? hi : lo) : null;
+    if (f === null) { for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2, y = yAt(m); if ((y < want) === up) lo = m; else hi = m; } f = (lo + hi) / 2; }
+    yAt(f); P._clothF = f; delete P._hf;
     P._clothErr = A.wr.getWorldPosition(V()).y - want;
     poseHand(A.H, 'spread', 1, 1, 1); layArm(P, 0, 46, 4, 58, -.4, 10);
   }
+  function handFrame(P) {
+    if (P._hf) return P._hf;
+    const w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V());
+    const fwd = w.clone().sub(el).setY(0).normalize(), lat = V(-fwd.z, 0, fwd.x);
+    return (P._hf = { w, fwd, lat, mid: w.clone().addScaledVector(fwd, .085).setY(G.seats().topY + .006) });
+  }
   function gaps(P) {   // the four spaces between the fingers of the left hand, on the cloth
-    const T = G.seats(), w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V());
-    const fwd = w.clone().sub(el).setY(0).normalize(), lat = V(-fwd.z, 0, fwd.x), y = T.topY + .006;
-    return [-.042, -.014, .014, .042].map(o => w.clone().addScaledVector(fwd, .085).addScaledVector(lat, o).setY(y));
+    const F = handFrame(P);
+    return [-.042, -.014, .014, .042].map(o => F.mid.clone().addScaledVector(F.lat, o));
   }
   function startGame() {
     if (RITE.game || RITE.gameDone) return false;
@@ -640,8 +650,11 @@ export function createEmptying(G) {
     raise(.12);
   }
   function gameTick(dt) {
-    const g = RITE.game; if (!g) return;
+    const g = RITE.game;
+    if (!g) { if (RITE.keySpot?.visible) { keyLight(false); quietTable(false); } return; }
     g.t += dt;
+    if (g.phase !== 'beer' && g.phase !== 'offer') { if (!g.dark) { g.dark = true; quietTable(true, false); } keyLight(true, g); }
+    else if (g.dark) { g.dark = false; keyLight(false); quietTable(false); }
     const nm = (k) => X().nm(k);
     if (g.phase === 'setup') {
       override(g.fn, handOnCloth); g.handAt = g.fn.rig.arms[1].wr.getWorldPosition(V()); g.camAt = g.handAt; g.camFrom = V(-Math.sign(g.handAt.x - G.seats().top[0]), 0, .35).normalize(); g.turn = 'f'; g.shot = true;
@@ -732,19 +745,24 @@ export function createEmptying(G) {
   // v50: while Tobia plays, nothing in the frame but the hand, the knife and the cloth: the table candles' flames
   // (which sat right in the shot and blew it out) are snuffed, and the subtitles step out of the way
   const T0 = () => G.seats();
-  function quietTable(on) {
+  function keyLight(on, g) {
+    if (on && !RITE.keySpot) { const L = new THREE.SpotLight(0xffd9a8, 0, 3.2, .42, .55, 1.6); L.castShadow = true; L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -.0015; G.home().group.add(L, L.target); RITE.keySpot = L; }
+    const L = RITE.keySpot; if (!L) return; L.intensity = on ? 9 : 0; L.visible = on;
+    if (on && g) { const P = g.phase === 'play' ? g.pn?.rig : g.turn === 'g' ? g.gn?.rig : g.fn?.rig; const F = P && P._clothF !== undefined ? handFrame(P) : null;
+      const at = F ? F.mid : g.handAt; if (at) { L.position.set(at.x, at.y + 1.55, at.z); L.target.position.copy(at); } }
+  }
+  function quietTable(on, text = true) {
     const T = G.seats(); if (!T) return;
     G.home().group.children.forEach(o => { if (Math.abs(o.position.y - T.topY) < .05 && Math.hypot(o.position.x - T.top[0], o.position.z - T.top[1]) < 2 && o.children.some(c => c.isPointLight)) o.children.forEach(c => { if (c.isMesh && c.material?.isMeshBasicMaterial) c.visible = !on; if (c.isPointLight) { if (on && c.userData.i0 === undefined) c.userData.i0 = c.intensity; c.intensity = on ? c.userData.i0 * .1 : c.userData.i0 ?? c.intensity; } }); });
     // and the pendant over the table is turned down to a glow, so the skin and the cloth are not burnt white
     G.home().group.traverse(o => { if (!o.isPointLight || o.position.y < 1.5 && o.parent === G.home().group) return; const w = o.getWorldPosition(V()); if (w.y < 1.6 || Math.hypot(w.x - T.top[0], w.z - T.top[1]) > 2.4) return;
       if (on && o.userData.i0 === undefined) o.userData.i0 = o.intensity; if (o.userData.i0 !== undefined) o.intensity = on ? o.userData.i0 * .22 : o.userData.i0; });
+    if (!text && on) return;
     const sw = document.getElementById('subtitle-wrap'); if (sw) sw.style.visibility = on ? 'hidden' : '';
     const pr = document.getElementById('prompt'); if (pr) pr.style.visibility = on ? 'hidden' : '';
   }
   function bladeAt(g, sOff) {   // a point over the cloth across the spread hand: sOff is sideways, + toward his thumb
-    const P = g.pn.rig, T = G.seats(), w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V());
-    const fwd = w.clone().sub(el).setY(0).normalize(), lat = V(-fwd.z, 0, fwd.x);
-    return w.addScaledVector(fwd, .085).addScaledVector(lat, sOff).setY(T.topY + .006);
+    const F = handFrame(g.pn.rig); return F.mid.clone().addScaledVector(F.lat, sOff);
   }
   function playTick(g, dt) {
     const n = g.pn; if (!n?.rig) { finishPlay('faltered'); return; }
@@ -756,10 +774,11 @@ export function createEmptying(G) {
     const per = 4 * A, ph = ((g.sw % per) + per) % per; g.s = ph < 2 * A ? -A + ph : 3 * A - ph;
     // v50: it hovers a hand's height over the fingers and rocks a little with the sweep; SPACE drives it down
     // in a few hundredths of a second, the point bites into the wood and stands there quivering, then comes up
+    if (n.rig._clothF === undefined) { g.knife.visible = false; return; }
     const hov = .068 + Math.sin(g.sw * 90) * .004; let y = hov, wob = 0;
     if (g.down) { const u = g.t - g.down.at; y = u < .055 ? hov * (1 - (u / .055) ** 2) : u < .34 ? -.004 : Math.min(hov, (u - .34) * .55); wob = u > .055 && u < .34 ? Math.sin((u - .055) * 70) * .09 * Math.exp(-(u - .055) * 9) : 0; if (u > .5) g.down = null; }
     const k = g.knife; k.visible = true; k.position.copy(bladeAt(g, g.down ? g.down.s : g.s)).add(V(0, y, 0));
-    { const P = n.rig, w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V()), f = w.sub(el).setY(0).normalize(); k.rotation.set(0, Math.atan2(f.x, f.z) + Math.PI / 2, 0, 'YXZ'); k.rotation.x = g.down ? wob : -.1 + (g.s || 0) * .8; k.rotation.z = g.down ? 0 : -(g.s || 0) * 1.6; }
+    { const f = handFrame(n.rig).fwd; k.rotation.set(0, Math.atan2(f.x, f.z) + Math.PI / 2, 0, 'YXZ'); k.rotation.x = g.down ? wob : -.1 + (g.s || 0) * .8; k.rotation.z = g.down ? 0 : -(g.s || 0) * 1.6; }
     // he waits, and then he does not
     if (!g.down && g.t > 1.4) { g.idle += dt; if (g.idle > 7 && !g.nag) { g.nag = 1; g.say = `${X().nm(g.pk).toUpperCase()}: Go on, then. It doesn't bite. Not you.`; } if (g.idle > 30) finishPlay('faltered'); }
     knifeHud(true, g);
@@ -793,7 +812,7 @@ export function createEmptying(G) {
     m.rotation.x = -Math.PI / 2; m.position.copy(at).add(V(0, .002, 0)); G.home().group.add(m); (RITE.stains || (RITE.stains = [])).push(m);
     const k = g.pk, n = g.pn, nm = X().nm(k), finger = ['thumb', 'first finger', 'middle finger', 'ring finger', 'little finger'][KNIFE.fingers.reduce((bi, o, i) => Math.abs(o - s0) < Math.abs(KNIFE.fingers[bi] - s0) ? i : bi, 0)];
     n.forceEmo = { anger: .9, sad: .3 }; n.wounded = 'hand'; G.peril?.shake?.(.45); raise(.1);
-    { const P = n.rig, w = P.arms[1].wr.getWorldPosition(V()), el = P.arms[1].el.getWorldPosition(V()), f = w.sub(el).setY(0).normalize(); spurts(at, -f.z * Math.sign(s0 || 1), f.x * Math.sign(s0 || 1)); }
+    { const f = handFrame(n.rig).fwd; spurts(at, -f.z * Math.sign(s0 || 1), f.x * Math.sign(s0 || 1)); }
     if (g.knife.userData.bloodM) g.knife.userData.bloodM.opacity = .95; G.peril?.splat?.(.7);
     A?.mechanicalNoise(.5, 300, .8, .12, 0); later(.15, () => G.audio()?.mechanicalTone(520, 300, .6, 'sawtooth', .03, 0));   // the chair goes back; he makes a sound
     g.say = null; knifeHud(false);   // the spurts are the picture; the words come after
@@ -1427,6 +1446,7 @@ export function createEmptying(G) {
   // the next time he sits down at the table: Il Primo, from the dark end, the corner of the mouth
   function smirkTick() {
     if (RITE.smirk !== 'due' || G.zoneName() !== 'home' || !soc()?.seated || !G.canAct()) return;
+    if (G.flags().has('primo-gone')) { RITE.smirk = 'done'; RITE.smirkAt = -1e9; return; }   // v60: his chair is empty by now
     const f = G.first?.(); if (!f?.rig || !f.object.visible) return;
     RITE.smirk = 'done'; RITE.smirkAt = now();
     later(2, () => { f.rig.smile = .38; G.attend?.(() => headOf(f), { dur: 3.2, fov: 24, strength: 1, pri: 3, force: true, tag: 'primo-smirk' }); later(3.4, () => { f.rig.smile = 0; }); });
@@ -1456,14 +1476,15 @@ export function createEmptying(G) {
         if (X().alive(a)) { X().affect(a, { g: 1.6, f: .5 }, 'You told the table what you saw at the canal.'); soc()?.clickExt?.(a, 'He told the whole table about the canal.'); }
         for (const k of present()) X().affect(k, X().circle(k) === X().circle(a) ? { g: .4 } : { t: .3, f: .3 });
         G.line(`(Nobody stops eating. ${A} puts ${pa.his} spoon down, and picks it up again.)`);
-        later(4, () => G.line('Il Primo: The water is not deep there. It never was.'));
+        later(4, () => G.line(G.flags().has('primo-gone') ? '(Dario looks at the empty chair, as if it had spoken.) Dario: The water is not deep there. It never was.' : 'Il Primo: The water is not deep there. It never was.'));
         raise(.06);
       }],
-      ['Tell Il Primo, later, when nobody is listening.', () => {
+      [G.flags().has('primo-gone') ? 'Tell Dario, later, when nobody is listening.' : 'Tell Il Primo, later, when nobody is listening.', () => {
+        const gone = G.flags().has('primo-gone'), who = gone ? 'Dario' : 'Il Primo';
         RITE.canalTold = 'primo'; BODY.implicated += .5;
-        X().truths().push(`You told Il Primo what you saw at the canal, and nobody else.`);
-        G.line('(Later, by the stove, you tell Il Primo. He listens with his head on one side.) Il Primo: Then you were there too.');
-        later(40, () => { if (!X().alive(a)) return; X().affect(a, { g: .8, f: .2 }, 'Il Primo told him that you saw.'); if (G.zoneName() === 'home') G.line(`(${A} stops behind your chair for a moment, and goes on.)`); });
+        X().truths().push(`You told ${who} what you saw at the canal, and nobody else.`);
+        G.line(gone ? '(Later, by the stove, you tell Dario. He nods as if you had read him a time.) Dario: He would have written that down.' : '(Later, by the stove, you tell Il Primo. He listens with his head on one side.) Il Primo: Then you were there too.');
+        later(40, () => { if (!X().alive(a)) return; X().affect(a, { g: .8, f: .2 }, `${who} told him that you saw.`); if (G.zoneName() === 'home') G.line(`(${A} stops behind your chair for a moment, and goes on.)`); });
       }],
       ['Say nothing.', () => silent()]
     ] : [
@@ -1570,7 +1591,7 @@ export function createEmptying(G) {
   function leaveThem(silent) {
     const H = RITE.hospital; if (!H || H.phase !== 'down') return; H.phase = 'left';
     const k = H.k, N = X().nm(k), p = pr3(k);
-    G.line(`(Walter and Franco carry ${N} up the stairs. Walter says it passes. Il Primo does not get up.)`);
+    G.line(`(Walter and Franco carry ${N} up the stairs. Walter says it passes. ${G.flags().has('primo-gone') ? 'Nobody looks at the empty chair.' : 'Il Primo does not get up.'})`);
     later(5, () => { hideMember(k); soc()?.memberGone?.(k); });
     X().truths().push(silent ? `You stood there while ${N} lay on the floor, and said nothing.` : `You let them carry ${N} upstairs to sleep.`);
     later(40, () => {
@@ -1816,153 +1837,9 @@ export function createEmptying(G) {
     ], { timeout: 20, onTimeout: () => { X().truths().push(`You did not tell them where ${N} was.`); }, leave: () => { X().truths().push(`You walked away from the table rather than say where ${N} was.`); present.forEach(q => X().affect(q, { f: .2 })); } }));
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // THE EARPLUGS. Everybody at the table has them in; only Tobia does not. He finds them one ear at
-  // a time. Il Bianco gets louder and the silences get longer. The front door does not open. The
-  // cellar hatch does. The fall is first person and slow, into the white, and he wakes in the cellar.
-  // ---------------------------------------------------------------------------------------------
-  const HATCH = { x: 8.7, z: -6.2 };
-  const earOf = (n) => n?.rig?.head ? n.rig.head.localToWorld(V(.1, .11, 0)) : headOf(n);
-  function plugsTick(dt) {
-    const Pl = RITE.plugs;
-    if (!Pl) {
-      if (RITE.plugsDone || !RITE.hospitalDone || now() - (RITE.hospitalAt || 0) < 60) return;
-      if (G.zoneName() !== 'home' || !G.canAct() || X()?.busy() || RITE.hospital?.phase === 'report-due' || soc()?.S?.ui) return;
-      if (G.people().length >= 4) startPlugs();
-      return;
-    }
-    Pl.t += dt;
-    if (Pl.phase === 'notice' || Pl.phase === 'stand') {
-      // the silences lengthen
-      Pl.nextDrop -= dt; if (Pl.nextDrop <= 0) { Pl.drops++; Pl.nextDrop = 9 - Math.min(4, Pl.drops * .6); dropOut(Math.min(4.5, 1.1 + Pl.drops * .45)); }
-      BI.level = Math.min(1, BI.level + dt * .004);
-    }
-    if (Pl.phase === 'notice') {
-      if (Pl.t > Pl.next && Pl.shot < Pl.order.length) {
-        const n = Pl.order[Pl.shot++], e = earOf(n); Pl.next = Pl.t + 6;
-        TP.witness = { at: e, y: e.y, fov: 16, until: now() + 2.6, close: true };
-        G.attend?.(() => earOf(n), { dur: 2.4, strength: 1, fov: 18, pri: 3, force: true, tag: 'plug' });
-        G.audio()?.mechanicalNoise(.08, 3200, 3, .015, 0);
-      }
-      if (Pl.shot >= Pl.order.length && Pl.t > Pl.next) standUp(Pl);
-      return;
-    }
-    if (Pl.phase === 'stand') {
-      // the hatch swings open on its own
-      const d = G.cellarDoor?.(), pv = d?.doorPivot; if (pv) { if (Pl.pivot0 === undefined) Pl.pivot0 = pv.rotation.y; pv.rotation.y += ((d.openAngle ?? -1.08) - pv.rotation.y) * Math.min(1, dt * 1.2); }
-      const p = anchor.position, away = V(p.x - HATCH.x, 0, p.z - HATCH.z); if (away.lengthSq() < 1e-4) away.set(-1, 0, 0); away.normalize();
-      const side = V(-away.z, 0, away.x), B = G.home().bounds, mem = Pl.order.filter(n => n !== Pl.primo);
-      mem.forEach((n, i) => {
-        if (!n.object.visible) return;
-        const o = n.object.position, off = (i - (mem.length - 1) / 2) * .62;
-        const tx = Math.max(B.minX + .5, Math.min(B.maxX - .5, p.x + away.x * 1.35 + side.x * off)), tz = Math.max(B.minZ + .5, Math.min(B.maxZ - .5, p.z + away.z * 1.35 + side.z * off));
-        const dx = tx - o.x, dz = tz - o.z, dd = Math.hypot(dx, dz), st = Math.min(dd, .42 * dt);
-        n.walking = dd > .2; if (dd > .2) { o.x += dx / dd * st; o.z += dz / dd * st; }
-        n.object.rotation.y = Math.atan2(p.x - o.x, p.z - o.z); n.lookAt = tobiaHead(); n.stareUntil = now() + 2;
-      });
-      if (Math.hypot(p.x - HATCH.x, p.z - HATCH.z) < 1.5 && G.canAct()) fall('went');
-      else if (Pl.t > 120) fall('blank');
-      return;
-    }
-    if (Pl.phase === 'fall') {
-      const k = ease(Pl.t / 2.4); cam.position.y = 1.63 - 2.6 * k; cam.rotation.x = -.25 - .9 * k;
-      if (Pl.t > 2.7 && !Pl.landed) { Pl.landed = true; enterVoid(); }
-      return;
-    }
-    if (Pl.phase === 'void') {
-      const T = RITE.voidTable, p = anchor.position;
-      if (T) { T.position.z = Math.min(T.position.z - dt * .25, p.z - 14); }   // it is always a little further away: walk toward it and it does not come
-      if (Pl.t > 5 && !Pl.f1) { Pl.f1 = true; fragment(); }
-      if (Pl.t > 13 && !Pl.f2) { Pl.f2 = true; G.audio()?.mechanicalNoise(2.2, 640, .6, .05, 0); }
-      if (Pl.t > 26 && !Pl.out) { Pl.out = true; veilTo('#fff', 1, 2.2); later(2.4, wake); }
-      return;
-    }
-    if (Pl.phase === 'wake') {
-      const k = ease(Pl.t / 3.6); cam.position.y = .35 + (1.63 - .35) * k;
-      if (Pl.t > 3.8 && !Pl.up) { Pl.up = true; G.block(false); RITE.plugs = null; RITE.plugsDone = true; }
-    }
-  }
-  function startPlugs() {
-    const ps = G.people().map(q => q.npc).filter(n => n.object?.visible), primo = G.first?.();
-    const p = anchor.position, d = (n) => n.object.position.distanceTo(p);
-    const order = ps.filter(n => n !== primo).sort((a, b) => d(a) - d(b)).slice(0, 3); if (primo && ps.includes(primo)) order.push(primo);
-    for (const n of ps) G.setEarplugs?.(n, true);   // silently: it has already happened when he looks
-    RITE.plugs = { phase: 'notice', t: 0, all: ps, order, primo, shot: 0, next: 3, drops: 0, nextDrop: 5 };
-    raise(.1);
-  }
-  function standUp(Pl) {
-    Pl.phase = 'stand'; Pl.t = 0;
-    for (const n of Pl.order) { if (n === Pl.primo) continue; n.seated = false; n.posed = true; n.object.position.y = 0; }
-    // the rest of the house stands too
-    for (const n of Pl.all) { if (n === Pl.primo || Pl.order.includes(n)) continue; n.seated = false; n.posed = true; n.object.position.y = 0; Pl.order.push(n); }
-    Pl.order = Pl.order.filter(n => n === Pl.primo || n.posed); if (Pl.primo) { Pl.order = Pl.order.filter(n => n !== Pl.primo); Pl.order.push(Pl.primo); }
-    G.audio()?.doorCreak?.(); later(.2, () => G.audio()?.mechanicalNoise(.6, 220, .8, .08, .6));
-  }
-  // during the earplugs: nobody hears him, and the only door that opens is the hatch
-  function intercept(item) {
-    const Pl = RITE.plugs; if (!Pl || (Pl.phase !== 'notice' && Pl.phase !== 'stand')) return false;
-    if (item?.type === 'npc') {
-      const k = npcKey(item), N = k === 'primo' ? 'Il Primo' : X()?.nm(k) || item.name, p = pr3(k);
-      G.line(k === 'primo' ? '(Il Primo looks at your mouth, as you might look at a radio with the sound turned down.)' : `(${N} watches your mouth move. ${p.He} does not hear you. There is orange foam in ${p.his} ear.)`);
-      dropOut(.6); return true;
-    }
-    if (item?.type === 'door') {
-      if (item.destination === 'cellar' && Pl.phase === 'stand') { fall('went'); return true; }
-      if (item.destination === 'cellar') { G.line('(The hatch does not lift. Not yet.)'); return true; }
-      G.line('(The door gives a centimetre and stops. Somebody is leaning on it from the other side.)'); G.audio()?.mechanicalNoise(.2, 300, 1, .1, 0); return true;
-    }
-    return false;
-  }
-  function fall(how) {
-    const Pl = RITE.plugs; if (!Pl || Pl.phase === 'fall') return;
-    Pl.phase = 'fall'; Pl.t = 0; Pl.how = how; G.block(true); TP.witness = null;
-    if (how === 'blank') veilTo('#000', 1, .2); else veilTo('#000', 1, 2.2);
-    anchor.position.set(HATCH.x - .6, 0, HATCH.z); cam.rotation.y = -Math.PI / 2; dropOut(4.5);
-  }
-  function buildVoid() {
-    const Z = G.zones(); if (Z.void) return Z.void;
-    const z = G.newZone('void', 0xefeee9, .05, { minX: -30, maxX: 30, minZ: -80, maxZ: 30 }, [0, 0, 18]);
-    z.ambient.color.set(0xffffff); z.ambient.groundColor.set(0xdedcd5); z.ambient.intensity = 2.4; z.moon.intensity = .5;
-    z.group.traverse(o => { if (o.isMesh && o.geometry?.type === 'PlaneGeometry') o.material = new THREE.MeshBasicMaterial({ color: 0xe9e7e0 }); });   // no shading on the ground: no horizon to stand on
-    const T = new THREE.Group(), wht = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 1 }), grey = new THREE.MeshStandardMaterial({ color: 0xcfccc4, roughness: 1 });
-    const top = new THREE.Mesh(new THREE.BoxGeometry(1.1, .05, 7.2), wht); top.position.y = .76; T.add(top);
-    for (const [x, zz] of [[-.48, -3.5], [.48, -3.5], [-.48, 3.5], [.48, 3.5]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.06, .74, .06), grey); l.position.set(x, .37, zz); T.add(l); }
-    const chair = (x, zz, ry) => { const c = new THREE.Group(); const s = new THREE.Mesh(new THREE.BoxGeometry(.44, .04, .42), grey); s.position.y = .46; c.add(s); const b = new THREE.Mesh(new THREE.BoxGeometry(.44, .5, .04), grey); b.position.set(0, .72, -.2); c.add(b); for (const [a, bb] of [[-.19, -.18], [.19, -.18], [-.19, .18], [.19, .18]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.035, .46, .035), grey); l.position.set(a, .23, bb); c.add(l); } c.position.set(x, 0, zz); c.rotation.y = ry; T.add(c); return c; };
-    for (let i = 0; i < 6; i++) { chair(-.85, -3 + i * 1.2, Math.PI / 2); chair(.85, -3 + i * 1.2, -Math.PI / 2); }
-    chair(0, -4.1, 0);
-    // at the near end, his place: pulled out, a plate, two orange earplugs on it
-    const mine = chair(0, 4.4, Math.PI); mine.position.z = 4.75;
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(.13, .1, .015, 24), wht); plate.position.set(0, .79, 3.2); T.add(plate);
-    const orange = new THREE.MeshStandardMaterial({ color: 0xd9661c, roughness: .8 });
-    for (const dx of [-.025, .025]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .022, 8), orange); pl.position.set(dx, .805, 3.2); pl.rotation.z = Math.PI / 2; T.add(pl); }
-    T.position.set(0, 0, 2); z.group.add(T); RITE.voidTable = T;
-    return z;
-  }
-  function enterVoid() {
-    const Pl = RITE.plugs; buildVoid();
-    G.enterZone('void', [0, 0, 18]); RITE.voidTable.position.z = 2;
-    cam.position.set(0, 1.63, 0); cam.rotation.set(0, 0, 0); G.resetLook?.();
-    Pl.phase = 'void'; Pl.t = 0; G.block(false);
-    veilTo('#fff', 1, .01); later(.1, () => veilTo('#fff', 0, 2.6));
-    G.audio()?.mechanicalTone(5200, 5150, 24, 'sine', .006, 0);
-    BI.level = 1;
-  }
-  function wake() {
-    const Pl = RITE.plugs; if (!Pl) return;
-    G.enterZone('cellar', [0, 0, 5.5]); Pl.phase = 'wake'; Pl.t = 0; G.block(true);
-    cam.position.set(0, .35, 0); cam.rotation.set(.3, 0, .2); G.resetLook?.();
-    veilTo('#fff', 0, 3.2);
-    G.bleed?.(); G.audio()?.mechanicalTone(4100, 4000, 9, 'sine', .01, 0);
-    BI.level = Math.max(.4, BI.level - .4);
-    for (const n of Pl.all) { G.setEarplugs?.(n, false); n.walking = false; if (n.posed && n !== Pl.primo) { n.posed = false; n.lookAt = null; X()?.returnHome?.(n); } }
-    const d = G.cellarDoor?.(); if (d?.doorPivot && Pl.pivot0 !== undefined) d.doorPivot.rotation.y = Pl.pivot0;
-    BODY.implicated += .5; X()?.set?.('earplugs-vigil');
-    X()?.truths()?.push(Pl.how === 'went' ? 'Everyone at the table had earplugs in. You did not. You went down the hatch.' : 'Everyone at the table had earplugs in. You did not. You do not remember the hatch.');
-    const mem = Pl.how === 'went'
-      ? ['I went down the hatch on my own. I remember choosing it.', 'I also remember a hand, flat, between my shoulder blades.', 'There is no ladder under the hatch. There are eleven steps. I counted them coming up, not going down.']
-      : ['I do not remember going to the hatch.', 'They were standing round me, close, all of them, with the orange in their ears.', 'Somebody says I walked. My knees say I did not.'];
-    G.journal({ id: 'earplugs', title: 'The earplugs', description: mem.join(' ') + ' The table was white and very long, and there was nobody at it, and my place was laid.', kind: 'witness account', zone: 'cellar' });
-  }
+  // v60: the earplugs set-piece (the fall into the white room) is gone. Nothing teleports Tobia.
+  function plugsTick() {}
+  function intercept() { return false; }
 
   // ---------------------------------------------------------------------------------------------
   // v50 — SATRAGNOSIUM. The house takes it the way it takes bread: at the table, without comment, from
@@ -2107,8 +1984,7 @@ export function createEmptying(G) {
   const MISSIONS = [
     ['game', () => !!RITE.gameDone, 'THE KNIFE AND THE TAPE — SIT AT THE TABLE IN THE HOUSE. WAIT FOR THE RECORDER.'],
     ['canal', () => !!RITE.canalDone, 'THE DITCH — BEHIND THE FARMHOUSE, ACROSS THE FIELD TO THE SOUTH-WEST: THE DITCH UNDER THE BIG POPLAR. LOOK DOWN INTO THE WATER BY THE WHITE STAKE (E).'],
-    ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.'],
-    ['plugs', () => RITE.plugsDone, 'THE EARPLUGS — GO BACK TO THE TABLE. LISTEN TO THE ROOM.']
+    ['hospital', () => RITE.hospitalDone && RITE.hospital?.driven && RITE.hospital?.phase !== 'report-due', 'THE HOSPITAL — GO BACK TO THE HOUSE. SOMEBODY IS NOT WELL. TAKE THEM IN THE CAR.']
   ];
   function pending() { return MISSIONS.filter(([, done]) => !done()).map(([id, , hint]) => ({ id, hint })); }
   // v51: what the house needs from Tobia this minute, if anything is under way (for the objective panel)
@@ -2127,7 +2003,6 @@ export function createEmptying(G) {
       return 'STAY BY THE DITCH. READ WHAT WAS TIED TO THE ROPE.';
     }
     if (RITE.canalTold === 'asking') return 'THEY ARE ASKING WHAT YOU SAW AT THE CANAL. ANSWER THEM.';
-    if (RITE.plugs) return 'AT THE TABLE. LISTEN TO THE ROOM.';
     const O = RITE.pills?.offer; if (O?.phase === 'wait') return `${N(O.k)} IS WAITING FOR YOU BY THE WALL IN THE YARD.`;
     return null;
   }
@@ -2136,33 +2011,117 @@ export function createEmptying(G) {
     if (nx.id === 'game' && armedAt !== null) armedAt = Math.min(armedAt, now() + 8);
     
     if (nx.id === 'hospital' && RITE.canalAt != null) RITE.canalAt = Math.min(RITE.canalAt, now() - 40);
-    if (nx.id === 'plugs' && RITE.hospitalAt != null) RITE.hospitalAt = Math.min(RITE.hospitalAt, now() - 50);
   }
   function fewTick(dt) {   // nobody left to play with: the mission is passed rather than waited for forever
     const few = G.zoneName() === 'home' && (X()?.present()?.length || 0) < 4;
     fewT = few ? fewT + dt : 0; if (fewT < 90) return;
     if (!RITE.gameDone && !RITE.game) { RITE.gameDone = 'none'; RITE.gameDoneAt = now() - 200; }
-    else if (RITE.hospitalDone && !RITE.plugsDone && !RITE.plugs) RITE.plugsDone = true;
     fewT = 0;
   }
   function autoTick() {
     if (RITE.game || RITE.gameDone) return;
     if (!G.introDone() || G.zoneName() !== 'home' || !G.canAct() || X()?.busy()) return;
-    if (armedAt === null) { armedAt = now() + 150; return; }
+    if (G.gameReady && !G.gameReady()) return;   // v60: the knife comes out once the first three clues are found
+    if (armedAt === null) { armedAt = now() + 40; return; }
     const p = anchor.position, T = G.seats(); if (!T) return;
     if (now() > armedAt && Math.hypot(p.x - T.top[0], p.z - T.top[1]) < 4.2 && (X()?.present()?.length || 0) >= 4) startGame();
   }
   function onEnterZone(name) { if (name === 'home') { buildAurelio(); buildTapes(); if (RITE.hospital?.phase === 'report-due') RITE.hospital.reportAt = now() + 1.5; } TP.snap = true; }
 
+  // ---------------------------------------------------------------------------------------------
+  // v60: the find. Every clue is picked up by hand. He steps to it, goes down to it (bent over a table, on one
+  // knee on the floor), takes it, and comes up holding it in both hands in front of his chest, his head bowed
+  // over it, one warm light under it. The camera is square on him for the hold: the thing in the middle of the
+  // frame, his face above it. Only then is it read. In first person it comes up to the eye instead.
+  // ---------------------------------------------------------------------------------------------
+  const FIND = { on: null };
+  function find(item, done) {
+    const obj = item?.object;
+    if (!obj?.parent || FIND.on) { done(); return; }
+    const Z = zoneObj(), at = obj.getWorldPosition(V()), base = anchor.position.clone();
+    const dir = at.clone().sub(base).setY(0); if (dir.lengthSq() < 1e-4) { cam.getWorldDirection(dir); dir.setY(0); } dir.normalize();
+    // walk up to it, but not into the furniture it sits on
+    const far = Math.hypot(at.x - base.x, at.z - base.z), want = Math.max(0, far - (at.y < .45 ? .5 : .78)), r = .32;
+    const hit = (x, z) => (Z?.solids || []).some(o => x + r > o.minX && x - r < o.maxX && z + r > o.minZ && z - r < o.maxZ);
+    const seated = !!soc()?.seated;
+    let step = 0; if (!seated) for (let d = .05; d <= want; d += .05) { if (hit(base.x + dir.x * d, base.z + dir.z * d)) break; step = d; }
+    const light = new THREE.PointLight(0xffd2a0, 0, 2.4, 1.6); G.scene.add(light);
+    const sz = new THREE.Box3().setFromObject(obj).getSize(V()), big = Math.max(sz.x, sz.z) > .55;   // a beam is not picked up: he goes down to it and puts his hand on it
+    G.scene.attach(obj);
+    FIND.on = { item, obj, at, dir, base, step, from: obj.position.clone(), q0: obj.quaternion.clone(), light, t: 0, dur: 3.9, done, low: at.y < .45, seated, big, third: TP.on, hand: V(), yaw: Math.atan2(dir.x, dir.z) };
+    G.block?.(true); G.hud?.(false); TP.snap = true;
+    const A = G.audio(); if (A?.ctx) later(1.25, () => { A.mechanicalTone(220, 218, 2.6, 'sine', .012, 0); A.mechanicalTone(329.6, 327, 2.2, 'sine', .007, 0); });
+  }
+  function findTick(dt, Pb) {
+    const f = FIND.on; if (!f) return false;
+    f.t += dt; const t = f.t;
+    // the step: the anchor (the eye, the body) goes up to the thing
+    if (!f.seated) { const w = sm(t / .75); anchor.position.x = f.base.x + f.dir.x * f.step * w; anchor.position.z = f.base.z + f.dir.z * f.step * w; }
+    if (f.seated) { Pb.noGesture = true; Pb.bend = 0; Pb.cradle = sm((t - 1.0) / .7) * (1 - sm((t - f.dur + .35) / .35)); }   // at the table: he only takes it up off the cloth
+    else if (f.third) {
+      Pb.root.position.set(anchor.position.x, 0, anchor.position.z);
+      let dy = f.yaw - Pb.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); Pb.root.rotation.y += dy * Math.min(1, dt * 7); Pb.root.rotation.z = 0;
+      Pb.pose = 'stand'; Pb.kneel = f.low; Pb.noGesture = true; Pb.look = null;
+      Pb.bend = sm((t - .55) / .6) * (1 - (f.big ? sm((t - f.dur + .45) / .45) : sm((t - 1.4) / .75)));
+      Pb.cradle = f.big ? 0 : sm((t - 1.45) / .7) * (1 - sm((t - f.dur + .35) / .35));
+      Pb.look = t > 1.2 ? (f.big ? f.at : f.obj.position) : null; Pb.lookW = 1;
+      Pb.extWalk = { on: t < .75 && f.step > .1, dist: t < .75 ? f.step * (sm(t / .75) - sm((t - dt) / .75)) : 0 };
+    }
+    // the thing: still until his hand reaches it, then up into his hands (or up to the eye)
+    let hold;
+    if (f.third) {
+      Pb.root.updateMatrixWorld(true);
+      const a = Pb.arms[0].wr.getWorldPosition(V()), b = Pb.arms[1].wr.getWorldPosition(V());
+      hold = a.add(b).multiplyScalar(.5).addScaledVector(f.dir, .07).add(V(0, -.02, 0));
+    } else {
+      cam.getWorldPosition(E); cam.getWorldDirection(F);
+      hold = E.clone().addScaledVector(F, .42).add(V(0, -.1, 0));
+    }
+    const lift = f.big ? 0 : f.seated ? sm((t - .9) / .8) : sm((t - 1.2) / .8);
+    f.obj.position.copy(f.from).lerp(hold, lift);
+    // tilted toward his face, and turning a little in the hands while he looks
+    const tilt = new THREE.Quaternion().setFromAxisAngle(V(-f.dir.z, 0, f.dir.x), (f.third ? .75 : 1.05) * lift);
+    const turn = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.max(0, t - 1.6) * .16);
+    f.obj.quaternion.copy(f.q0).premultiply(turn).premultiply(tilt);
+    // one light, low and warm, under the thing: it lights his hands and the underside of his face
+    if (f.big) f.light.position.copy(f.at).lerp(V(anchor.position.x, 0, anchor.position.z), .45).setY(f.at.y + .42);
+    else f.light.position.copy(f.obj.position).addScaledVector(f.dir, f.third ? .34 : -.05).add(V(0, f.third ? -.06 : -.12, 0));
+    f.light.intensity = (f.big ? 3.2 : 2.2) * sm((t - (f.big ? .5 : 1.3)) / .6) * (1 - sm((t - f.dur + .4) / .4));
+    if (t >= f.dur) endFind();
+    return true;
+  }
+  function endFind() {
+    const f = FIND.on; if (!f) return; FIND.on = null;
+    G.scene.remove(f.light); f.light.dispose?.();
+    const Pb = body(); Pb.bend = 0; Pb.cradle = 0; Pb.kneel = false; Pb.noGesture = false; Pb.look = null; Pb.lookW = 0; Pb.extWalk = { on: false, dist: 0 };
+    G.block?.(false); G.hud?.(true); TP.snap = true;
+    f.done();
+  }
+  function findCam() {
+    const f = FIND.on, R0 = body().root.position, H = V(R0.x, f.seated ? 1.2 : 1.62, R0.z);
+    if (f.big || f.t < (f.seated ? .9 : 1.45)) {   // across the thing, square to him: he comes down into the frame toward it
+      const O = f.at.clone(), pos = clear(V(O.x, Math.max(1.2, O.y + .6), O.z), O.clone().addScaledVector(f.dir, f.low ? 1.7 : 1.35).setY(f.low ? .95 : O.y + .78));
+      return { pos, look: O.clone().lerp(H, f.low ? .5 : .38).setY(f.low ? .78 : O.y + .28), fov: (f.low ? 46 : 40) - (f.big ? 8 * sm(f.t / f.dur) : 0), rate: 4, key: 'find-a' };
+    }
+    // the hold: straight on, a little below his hands, his face at the top of the frame
+    const k = sm((f.t - 1.45) / (f.dur - 1.45)), C = V(R0.x, 0, R0.z), fwd = V(Math.sin(body().root.rotation.y), 0, Math.cos(body().root.rotation.y));
+    if (f.seated) {   // across the table, long lens, just over the cloth: his hands and his face, one above the other
+      const pos = clear(V(C.x, 1.2, C.z), C.clone().addScaledVector(fwd, 1.8 - .2 * k).setY(1.2));
+      return { pos, look: C.clone().addScaledVector(fwd, .2).setY(1.02), fov: 27 - 4 * k, rate: 2.2, key: 'find-b' };
+    }
+    const pos = clear(V(C.x, 1.18, C.z), C.clone().addScaledVector(fwd, 1.55 - .3 * k).setY(1.18));
+    return { pos, look: C.clone().addScaledVector(fwd, .12).setY(1.36), fov: 33 - 4 * k, rate: 2.2, key: 'find-b' };
+  }
+
   return {
     update: (dt) => { update(dt); spurtTick(dt); pillTick(dt); autoTick(); carryTick(); fewTick(dt); if (RITE.aurelio && !RITE.aurelio.whole && X()?.has('skull-given')) completeAurelio(); },
-    renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept,
+    renderPre, renderPost, onKey, cutaway, setThird, onEnterZone, intercept, find, get finding() { return !!FIND.on; },
     get third() { return TP.on; }, get busy() { return !!(RITE.game && RITE.game.phase !== 'offer' && RITE.game.phase !== 'gabri'); }, get mode() { return TP.mode; },
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
     urgent: () => urgent(),
     _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
     _start: startGame, _canal: (live = true) => startCanal(live), _ditch: () => RITE.ditch, _ditchStart: () => ditchStart(), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
-    _now: () => now(), _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
+    _now: () => now(), _find: () => FIND.on && { t: FIND.on.t, obj: FIND.on.obj.position.toArray(), body: body().root.position.toArray(), cam: TP.pos.toArray(), look: TP.look.toArray(), seated: !!soc()?.seated }, _faceCam: FACE_CAM, _handsCam: HANDS_CAM
   };
 }

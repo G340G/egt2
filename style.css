@@ -235,3 +235,6 @@ img[data-logo]{opacity:0;transition:opacity .4s}img[data-logo].ready{opacity:1}
 
 .settings-grid .settings-check small{grid-column:1/-1;font-size:9px;letter-spacing:.04em;line-height:1.5;color:rgba(207,198,178,.6);text-transform:none}.settings-grid .settings-check input{justify-self:start;accent-color:#bd9b69}
 .objective #objective-text{white-space:pre-line}
+
+/* v60 — francescan: no watermark, no tape stamp, no phone readout; a plain frame */
+.topbar{background:none;border-bottom:0}.brand,.recording,.bottom-right{display:none!important}#vignette{z-index:4}

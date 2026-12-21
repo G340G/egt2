@@ -14,16 +14,14 @@
 </head>
 <body>
   <canvas id="world"></canvas>
-  <div id="post-noise" aria-hidden="true"></div>
-  <div id="scanlines" aria-hidden="true"></div>
   <div id="vignette" aria-hidden="true"></div>
 
   <div id="hud">
     <header class="topbar">
-      <div class="brand"><img class="brand-logo" data-logo src="./assets/epi%20logo.png" alt="EPISTASSI"> <span>///</span> THE LISTENING</div>
+      <div class="brand"></div>
       <div class="top-right">
         <div class="readout" id="location">FOG ROAD</div>
-        <div class="readout recording"><i></i> REC <span id="tape-counter">00:00:00</span></div>
+        <span id="tape-counter" hidden></span>
         <button class="icon-button" id="journal-button" title="Journal (Tab)">JOURNAL <b>[TAB]</b></button>
         <button class="icon-button" id="sound-button" title="Toggle sound">SOUND <b>[M]</b></button>
         <button class="icon-button" id="settings-button" title="Settings (P)">SETTINGS <b>[P]</b></button>

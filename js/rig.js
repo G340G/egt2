@@ -441,6 +441,19 @@ export function updatePerson(P, dt, t, camPos) {
   if (P.pose === 'reach') { shX = [0.04, -1.15]; shZ = [0.1, -0.1]; elX = [-0.18, -0.25]; }
   if (P.pose === 'wall') { shX = [0.04, -1.5]; shZ = [0.1, 0.25]; elX = [-0.18, -0.2]; }
   if (P.pose === 'palm') { shX = [-0.6, -0.9]; shZ = [0.15, -0.1]; elX = [-1.0, -0.6]; }
+  // v60: the find. A body going down to something (bent at the waist for a table, on one knee for the floor),
+  // and then coming up with it held in both hands in front of the chest, the head bowed to it. Both are weights
+  // the caller eases, so nothing snaps.
+  if ((P.bend || 0) > 0.001 || (P.cradle || 0) > 0.001) {
+    const b = P.bend || 0, c = P.cradle || 0, mx = (a, t, w) => a + (t - a) * w, kn = !!P.kneel;
+    hipsY -= b * (kn ? 0.42 : 0.07) * k;
+    legT[0] = [mx(legT[0][0], kn ? -0.08 : -0.32, b), mx(legT[0][1], kn ? 1.62 : 0.6, b), 0];
+    legT[1] = [mx(legT[1][0], kn ? -1.45 : -0.32, b), mx(legT[1][1], kn ? 1.45 : 0.6, b), 0];
+    spineX += b * (kn ? 0.5 : 0.62); neckX += b * 0.3;
+    shX = [mx(shX[0], -0.35, b), mx(shX[1], kn ? -0.95 : -0.8, b)]; shZ = [mx(shZ[0], 0.06, b), mx(shZ[1], -0.04, b)]; elX = [mx(elX[0], -0.35, b), mx(elX[1], -0.18, b)];
+    shX = [mx(shX[0], -0.48, c), mx(shX[1], -0.48, c)]; shZ = [mx(shZ[0], 0.2, c), mx(shZ[1], -0.2, c)]; elX = [mx(elX[0], -1.28, c), mx(elX[1], -1.28, c)];
+    neckX += c * 0.4; chestX += c * 0.05;
+  }
   // walking: distance-driven gait (see gaitPose). Internal walks move the root here;
   // external walks (the game moving the object) report the distance covered in P.extWalk.
   let dist = 0, moving = false;
