@@ -37,11 +37,11 @@ export function createDiscman(G) {
     if (on) {
       a.volume = 0; const p = a.play(); if (p?.catch) p.catch(() => {});
       fade(a, Math.min(1, .9 * (G.musicVolume?.() ?? 1)), 1.2);
-      A?.setMuffle?.(true, .6); A?.setDuck?.(.06, .8);
+      A?.setMuffle?.(true, .6); A?.setPhones?.(true);
       if (!D.firstNote) { D.firstNote = true; setTimeout(() => G.notebook?.()?.thought('Drums. Only drums. Somebody counts in under the hiss — uno, due — and then there is nobody counting.'), 9000); }
     } else {
       fade(a, 0, .5, () => a.pause());
-      A?.setMuffle?.(false, .9); A?.setDuck?.(1, 1.2);
+      A?.setMuffle?.(false, .9); A?.setPhones?.(false);
       if (why) G.line(why);
     }
     hud();

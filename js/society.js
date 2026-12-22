@@ -1100,6 +1100,24 @@ export function createSociety(G) {
       R.cd = Math.max(R.cd, 25);
     }
   }
+  // v68: a conversation whose question never reached the screen (a door, a scene or another question took its
+  // place) used to stay open for good: nobody answered E any more, and every mission that waits for a quiet
+  // house waited for ever. If somebody is 'talking' and nothing is on screen or on its way to it, it is over.
+  // The same for a scene that another one was cut into (an attack at the ditch, and then the water): it never
+  // reached its own end, and the house was 'in the middle of something' until morning.
+  const MODAL = new Set(['strike', 'pit', 'envy', 'veglia']);   // these hold the camera: if Tobia can walk, they are over
+  function looseTick(dt) {
+    const I = R.intruder; if (I && G.zone() !== 'darkroom' && (I.away = (I.away || 0) + dt) > 3) { G.darkness?.(0); endIntruder(false); }
+    const talk = R.priv ? R.priv.phase === 'talk' : !!R.active && !R.kissing, scene = !!R.scene && R.scene !== 'dead';
+    if (!(talk || scene) || S.ui || !G.canAct()) { R.looseT = 0; return; }
+    if (G.linesBusy()) return;
+    R.looseT = (R.looseT || 0) + dt; if (R.looseT < (R.scene === 'tea' || R.scene === 'purge' ? 60 : 5)) return;
+    R.looseT = 0; if (talk) { cancelInteraction(); if (!R.priv) R.active = null; }
+    if (!scene) return;
+    if (R.scene === 'veglia') { vegliaAfter(); return; }
+    if (MODAL.has(R.scene)) { const V = vio().V, n = V.scene && npcOf(V.scene.k); if (n) { n.armPose = null; n.lookAt = null; } V.scene = null; G.peril?.PERIL?.off?.set(0, 0, 0); }
+    R.scene = null; Object.values(R.motives).forEach(m => { if (m.alive) m.born = now(); });
+  }
   const inTalk = () => !!(R.active && REQ[R.active]) || R.priv?.phase === 'talk';
   // ---- v37: a private word is somewhere. Franco does not talk at the table: he goes to the larder
   // and waits there for Tobia to come. Whoever is near enough to hear, hears.
@@ -3056,7 +3074,7 @@ export function createSociety(G) {
     if (R.van && !R.vanGone && !R.van.visible && G.flags.has('visited-home')) yardVanOn();
     dedusOnce(dt);
     graveHeadEntry(); skullSeen();
-    plotTick(dt); noteTick(dt); meetTick(dt); boardTick(); dripTick(dt); privTick(dt); bowlTick(dt); feudTick(dt); aftermathTick(); errandsTick(dt); flushMarks(); coolTick(dt); attention(); huddleTick(dt); chairsTick(); warningTick(); intruderTick(dt); rushTick(dt); unsocialTick(dt);
+    plotTick(dt); noteTick(dt); meetTick(dt); boardTick(); dripTick(dt); privTick(dt); bowlTick(dt); feudTick(dt); aftermathTick(); errandsTick(dt); flushMarks(); coolTick(dt); attention(); huddleTick(dt); chairsTick(); warningTick(); intruderTick(dt); rushTick(dt); looseTick(dt); unsocialTick(dt);
     if (vegliaReady()) veglia();
     updateMotives(dt); updatePressure(dt); updateStalkers(dt); updateErrands(dt); vio().update(dt);
     if (has('dario-no') && S.rel.dario?.marked && !R.darioClick) { R.darioClick = true; later(60, () => click('dario', 'You bleed, and you would not watch him. He has decided Il Bianco must finish in you instead.')); }
@@ -3239,7 +3257,7 @@ export function createSociety(G) {
     offerExt: (title, line, opts, o) => offer(title, line, opts, o), affectExt: (k, fx, cause) => affect(k, fx, cause), clickExt: (k, why) => { if (alive(k)) click(k, why); },
     get seated() { return S.seated; }, standExt: () => stand(), get busy() { return B.wipe > 0; }, tenseExt: (v) => tense(v), violence: () => vio(), get distort() { return B.distort; },
     // v41: what the rites of emptying (emptying.js) need from the house
-    ext: { feud: (a, b, why) => stageFeud(a, b, why), hunt: (k) => { const m = R.motives[k]; if (!m || !m.alive || m.hunt) return false; release(m); return true; }, motive: (k) => R.motives[k] || null, click: (k, why) => { if (alive(k)) click(k, why); }, belong: (id) => S.belong[id], putBelong: (id, v, where) => { const B = S.belong[id]; if (B) putAt(B, v, where); }, npcOf: (k) => npcOf(k), alive: (k) => alive(k), present: () => present(), nm: (k) => nm(k), note: (k, t) => note(k, t), set: (f) => set(f), has: (f) => has(f), affect: (k, fx, cause) => affect(k, fx, cause), sendTo: (k, z, x, zz, yaw) => sendTo(k, z, x, zz, yaw), walkTo: (k, path, then) => walkTo(k, path, then), crowdStep: (n, x, z, sp, dt, crowd, opt) => crowdStep(n, x, z, sp, dt, crowd, opt), crowdReset: (n) => crowdReset(n), returnHome: (n) => returnHome(n), keepHome: (n) => keepHome(n), killed: (F) => feudDone(F, npcOf(F.a), npcOf(F.b)), tense: (v) => tense(v), truths: () => S.truths, circle: (k) => CIRCLE[k], dead: () => R.dead, busy: () => !!(S.ui || R.scene || R.active || R.kissing || S.gather.active || R.feud || R.intruder) },
+    ext: { feud: (a, b, why) => stageFeud(a, b, why), hunt: (k) => { const m = R.motives[k]; if (!m || !m.alive || m.hunt) return false; release(m); return true; }, motive: (k) => R.motives[k] || null, click: (k, why) => { if (alive(k)) click(k, why); }, belong: (id) => S.belong[id], putBelong: (id, v, where) => { const B = S.belong[id]; if (B) putAt(B, v, where); }, npcOf: (k) => npcOf(k), alive: (k) => alive(k), present: () => present(), nm: (k) => nm(k), note: (k, t) => note(k, t), set: (f) => set(f), has: (f) => has(f), affect: (k, fx, cause) => affect(k, fx, cause), sendTo: (k, z, x, zz, yaw) => sendTo(k, z, x, zz, yaw), walkTo: (k, path, then) => walkTo(k, path, then), crowdStep: (n, x, z, sp, dt, crowd, opt) => crowdStep(n, x, z, sp, dt, crowd, opt), crowdReset: (n) => crowdReset(n), returnHome: (n) => returnHome(n), keepHome: (n) => keepHome(n), killed: (F) => feudDone(F, npcOf(F.a), npcOf(F.b)), tense: (v) => tense(v), truths: () => S.truths, circle: (k) => CIRCLE[k], dead: () => R.dead, busy: () => !!(S.ui || R.scene || R.active || R.kissing || S.gather.active || R.feud || R.intruder), grave: () => !!(R.kissing || R.intruder || R.scene === 'veglia' || R.scene === 'dead' || R.scene === 'strike') },
     // test hooks
     introScene, _leave: (k, then) => leaveHouse(k, then), _plot: () => plotScene(), _click: (k, w) => click(k, w || 'test'), _errand: () => { R.errandT = 0; }, _req: R, _gatherEnded: () => gatherEnded(), _beckon: (id) => beckon(id), _motive: (k, kind, why, hidden) => motive(k, kind, why, hidden), _set: set, _canAct: () => G.canAct(), _gesture: gesture, _ask: ask, _startBleed: startBleed, _gather: gatherStart, _affect: affect, _giveSkull: () => giveSkull(), _drip: () => R.drip, _unsoc: () => { R.unsocT = 0; unsocialTick(0); }, _intruderNow: () => R.intruder, _plotQ: () => R.plotQ, _note: () => R.notePending, _meet: () => R.meet, _deliver: (w, k, kind) => deliverNote(w, { k, kind: 'stalk', at: now(), noted: true }, kind), _knife: (k) => fetchKnife(k, S.belong.knife), _dripNow: () => { R.dripAt = 0; S.beatAt = -1e9; }, _feud: (a, b, why) => stageFeud(a, b, why || 'a test'), _feudState: () => R.feud, _aftermath: () => R.aftermath, _priv: () => R.priv, _hunt: (k) => { const m = R.motives[k], n = npcOf(k); if (!m || !n) return false; keepHome(n); m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 2 }; placeH(m, G.zone(), n.object.position.x, n.object.position.z, n.object.rotation.y); m.hunt.state = 'stalk'; return true; }, _bold: (k) => bold(R.motives[k]), _wipe: (k) => wipe(k), onInspect, _errand: errand, _snap: snapErrand, _spring: springTrap, _assign: assignErrands, _directAsk: () => { R.askedAt = -1e9; directAsk(); }, attention: () => attention(), _circle: CIRCLE, _veglia: () => veglia(), _vegliaWhy: () => Object.entries({ done: !S.veglia, stage: attention().stage >= 4, home: G.zone() === 'home', act: G.canAct(), welcomed: G.welcomed(), intro: S.introDone, ui: !S.ui, scene: !R.scene, active: !R.active, beckon: !R.beckon, huddle: !R.huddle, gather: !S.gather.active, lines: !G.linesBusy(), kiss: !R.kissing, people: present().filter(p => p.key !== 'primo').length >= 5, primo: !!who('primo') }).filter(([k, v]) => !v).map(([k]) => k), _vegliaVoices: () => vegliaVoices(), _huddle: (r) => huddleFor(r), _intruder: () => R.intruder, _reqGate: (n) => requestGate(n), _startTalk: (id) => startTalk(id)
   };

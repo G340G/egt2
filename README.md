@@ -42,6 +42,16 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 68 — nobody goes silent for good
+
+**Fixed: stuck after the ditch and the dark room.** When somebody's question never reached the screen (a door, a scene or another question took its place), that conversation stayed open for ever: **E** did nothing on anybody, and the missions that wait for a quiet house (the hospital, the earplugs) never began. The same happened when an attack was cut short by another scene, as when Tobia is attacked at the ditch and then pushed under. Both now let go after five seconds, and those missions no longer wait for a quiet house for more than twelve. A question lost at the hospital or by the yard wall is asked again or settled. If too few people are left alive, the missions still go on. The chain comes off the slaughterhouse door as soon as the dark room is finished.
+
+**The dark room counts.** The corner shows *n / 6 records in this room*, each one found says how many are left, and the last says that the room is finished.
+
+**What is next.** The corner of the screen names the next thing in Tobia's own words instead of only counting new lines in the notebook.
+
+**Music.** It holds one level through the knife game, scenes, silences and muffled ears: those act on the sound of the world only. Coming back into a room, its music goes on from where it was. It still stops while somebody is searching the dark room for him.
+
 ## Version 67 — the road in
 
 **The left verge.** The walk from the car now ends further back, and everything there is to do is in front of Tobia. On the left verge, where such things stand along a road of the Bassa, the mailbox comes first, with a little light on the newspaper, and then the santella, between two mulberries, with the arches of the barn behind her. The farmhouse and the clock at 03:17 close the road. The mailbox and the santella used to be behind him.

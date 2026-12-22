@@ -128,7 +128,6 @@ export function createPrimoNight(G, H) {
       H.override?.(n, (Pr) => { const k = S.lean || 0; if (Pr.spine) Pr.spine.rotation.x += .55 * k; if (Pr.head) Pr.head.rotation.x += .25 * k; });
     }
     G.story({ type: 'v8', t: 0, i: 0, lines: [], quiet: true, skip: (st) => { finish(); }, update: (st, dt) => tick(dt) });
-    G.audio()?.setDuck?.(.6, 1.2);
   }
   const shot = (pos, look, fov, roll = 0) => { TP.shot = { pos, look, fov, roll, hide: true }; };
   const say = (S, key, at, text) => { if (S.pt >= at && !S.said.has(key)) { S.said.add(key); G.line(text); } };
@@ -216,7 +215,7 @@ export function createPrimoNight(G, H) {
     if (!S.off) { hangJacket(true); }
     if (!S.put) { const B = X()?.belong?.('earplugs'); if (B) { const T = S.T; X().putBelong('earplugs', V(T.top[0] + .31, T.topY + .012, T.top[1] + 2.06), 'mine'); } }
     if (P.window) P.window.boots.material.opacity = 0;
-    G.endStory(); G.resetLook?.(); G.block(false); TP.snap = true; G.audio()?.setDuck?.(1, 1.5);
+    G.endStory(); G.resetLook?.(); G.block(false); TP.snap = true;
     set('primo-gone'); set('first-tea'); set('first-dead'); set('institution-survives'); P.goneAt = now();
     X()?.truths?.()?.push('After the knife and the tape Il Primo set his orange earplugs beside Tobia’s plate, whispered something to him that nobody heard, said he was going out for a smoke, and went out in his shirt. He left his jacket on his chair. He did not come back.');
     G.journal({ id: 'primo-smoke', title: 'He went out for a smoke', description: 'Il Primo went out for a smoke.', kind: 'witness account', zone: 'home' });
