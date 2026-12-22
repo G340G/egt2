@@ -2628,7 +2628,7 @@ export function createSociety(G) {
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
     const si = s[1] * W + s[0], ti = t[1] * W + t[0]; gS[si] = 0; push(0, si);
     let it = 0;
-    while (heap.length && it++ < 9000) {
+    while (heap.length && it++ < 40000) {
       const [, cur] = pop(); if (closed[cur]) continue; closed[cur] = 1; if (cur === ti) break;
       const ci = cur % W, cj = (cur / W) | 0;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
@@ -2764,9 +2764,60 @@ export function createSociety(G) {
   function release(m) { m.hunt = { state: 'away', where: null, t: 0, seenT: 0, cd: 0 }; const n = npcOf(m.k); if (n) { keepHome(n); n.hunting = true; if (G.zone() === 'home' && sameZone(n)) leaveHouse(m.k, () => { n.object.visible = false; }); else n.object.visible = false; } }
   function placeH(m, zone, x, z, yaw) { sendTo(m.k, zone, x, z, yaw); const n = npcOf(m.k); n.hunting = true; n.borrowed = true; m.hunt.where = zone; m.hunt.t = 0; m.hunt.seenT = 0; const Z = zoneOf(zone); if (m.hunt.entry) { const L = m.hunt.entryZone.interactables, i = L.indexOf(m.hunt.entry); if (i >= 0) L.splice(i, 1); } m.hunt.entry = { id: 'stalk-' + m.k, type: 'social', object: n.object, point: n.object.position, radius: 2.6, prompt: '[ E ] SPEAK — ' + UP(m.k), run: () => faceH(m, true) }; m.hunt.entryZone = Z; Z.interactables.push(m.hunt.entry); }
   function offH(m) { const h = m.hunt; h.where = null; h.state = 'away'; const n = npcOf(m.k); if (n) { n.object.visible = false; n.walking = false; } if (h.entry) { const L = h.entryZone.interactables, i = L.indexOf(h.entry); if (i >= 0) L.splice(i, 1); h.entry = null; } }
+  // v69: outside the farmhouse nobody waits for a door. Franco's board, Ines's kettle, Walter's pit and Pino's
+  // van are plans for one place; when Tobia stays out, they put the plan down and come after him on foot.
+  const OUTSIDE = new Set(['road', 'church', 'ruin', 'cellar', 'abattoir']), PLANNED = new Set(['knife', 'wrench', 'cup', 'pit']);
+  const inView = (x, z) => { const p = playerPos(), d = Math.hypot(x - p.x, z - p.z) || 1; G.camera.getWorldDirection(tmp2); return (tmp2.x * (x - p.x) + tmp2.z * (z - p.z)) / d > .55; };
+  // where somebody who has followed him comes from: the way in, if it is near and he is not looking at it;
+  // otherwise out of the fog, a few steps past what he can see
+  function comeIn(m) {
+    const name = G.zone(), Z = zoneOf(name), p = playerPos(), sp = Z.spawn, others = stalkers().filter(o => o !== m && o.hunt.where === name).map(o => npcOf(o.k)?.object.position).filter(Boolean);
+    const ok = (x, z, r = 0) => !solidAt(Z, x, z, .4) && Math.hypot(x - p.x, z - p.z) > 4 && !(r && inView(x, z)) && others.every(o => Math.hypot(o.x - x, o.z - z) > 1.6);
+    if (Math.hypot(sp.x - p.x, sp.z - p.z) < 22) for (let t = 0; t < 24; t++) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.5, x = sp.x + Math.cos(a) * r, z = sp.z + Math.sin(a) * r; if (ok(x, z, 1)) return { x, z }; }
+    let far = null; for (let t = 0; t < 14; t++) { const h = hidingSpot(Z, p, [9, 15]); if (!h) break; if (ok(h.x, h.z, 1)) return h; far = far || h; }
+    return far || { x: sp.x, z: sp.z };
+  }
+  // the ditch, the earplugs and the night he went out belong to other people: nobody hunts through them
+  const heldBack = () => !!(G.rite?.() || G.ditch?.());
+  function outsideTick(dt) {
+    const name = G.zone();
+    if (heldBack()) { for (const m of stalkers()) if (m.hunt.where) { m.hunt.held ? 0 : (m.hunt.held = true, offH(m)); } return true; }
+    if (!OUTSIDE.has(name) || !G.canAct() || R.scene || S.ui) return false;
+    for (const m of Object.values(R.motives)) {
+      if (!m.alive || R.dead.has(m.k) || !alive(m.k)) continue;
+      const v29 = vio().V, driving = v29.van?.m === m || R.van2?.m === m, trap = R.armed?.k === m.k;
+      if (driving) { // parked and waiting for him to walk into the headlights: not for ever
+        if (v29.van?.phase === 'parked' && (m.parkT = (m.parkT || 0) + dt) > DIFF([60, 35, 25, 18])) { m.parkT = 0; vio().getOut(); if (m.hunt) m.hunt.vanAt = 0; } else continue; }
+      if (trap) continue;
+      if (!m.hunt) {
+        if (!PLANNED.has(m.kind) || now() - m.born < 20 || now() < (m.cool || 0) || ['going', 'approach', 'smash', 'corner'].includes(m.v?.stage)) continue;
+        if ((m.outT = (m.outT || 0) + dt) < DIFF([45, 28, 18, 12])) continue;
+        const n = npcOf(m.k); if (!n) continue; m.outT = 0; keepHome(n); R.moves = R.moves.filter(mv => mv.k !== m.k);
+        const here = sameZone(n), o = n.object.position, at = here ? { x: o.x, z: o.z } : comeIn(m);
+        m.hunt = { state: 'stalk', where: null, t: 0, seenT: 0, cd: 1, out: true }; placeH(m, name, at.x, at.z, here ? n.object.rotation.y : 0); m.hunt.state = 'stalk'; cameIn(here); continue;
+      }
+      const h = m.hunt; h.held = false;
+      if (h.where === name || h.vanAt || (h.state === 'follow' && h.followZone === name) || (R.trap && R.trap.zone === name && R.trap.k === m.k)) { h.awayT = 0; continue; }
+      if ((h.awayT = (h.awayT || 0) + dt) < 3) continue;
+      h.awayT = 0; h.where = null; h.state = 'follow'; h.followZone = name; h.followAt = now() + (m.kind === 'envy' ? envyDelay() : DIFF([16, 8, 5, 3]) + Math.random() * 10);
+    }
+    return false;
+  }
+  function cameIn(here) { if (here) return; if (G.zone() !== 'road') G.audio()?.doorCreak?.(); else G.audio()?.footstep?.('gravel', false, Math.random() < .5 ? -1 : 1); G.line(pick(G.zone() === 'road' ? ['(Somewhere behind you, gravel. Footsteps that stop when yours stop.)', '(A door, back at the house. Then somebody walking, without a torch.)', '(Somebody else is out here. Nobody says anything.)'] : ['(Behind you, the door. Somebody else has come in.)', '(A latch. Footsteps that stop when yours stop.)', '(The door again. Nobody says anything.)'])); }
+  // too far behind, or caught on something: they know the ground better than he does
+  function keepUp(m, n, o, d, dt) {
+    const h = m.hunt; if (!h.at || Math.hypot(o.x - h.at.x, o.z - h.at.z) > .5) { h.at = { x: o.x, z: o.z }; h.still = 0; } else h.still = (h.still || 0) + dt;
+    h.farT = d > 24 ? (h.farT || 0) + dt : 0;
+    if (G.zone() === 'home' || inView(o.x, o.z) && d < 16 || !(h.farT > 5 || (h.still > 5 && d > 2.8 && h.cd <= 1.5))) return;
+    const at = comeIn(m); o.set(at.x, 0, at.z); h.farT = h.still = 0; h.at = null; if (n._nav) n._nav.path = null; h.state = 'stalk';
+  }
   function stalkersOnEnter(name) {
     for (const m of stalkers()) {
       const h = m.hunt; if (h.where && h.where !== name) offH(m);
+      if (name === 'home' && PLANNED.has(m.kind)) {   // back under a roof, back to the plan
+        const n = npcOf(m.k); m.hunt = null; m.outT = 0; if (m.v && m.v.stage !== 'after' && m.kind !== 'pit') m.v.stage = m.kind === 'cup' ? 'wait' : 'brew';
+        if (n) { n.hunting = false; n.armPose = null; n.stareUntil = 0; G.peril.unwield(n); returnHome(n); } continue;
+      }
       if (m.kind === 'envy') {
         const n = npcOf(m.k);
         if (name === 'home') { if (n) { n.hunting = false; n.borrowed = false; returnHome(n); n.object.visible = true; n.stareUntil = G.elapsed() + 25; n.forceEmo = { anger: .7, contempt: .45 }; } h.state = 'home'; h.where = null; continue; }
@@ -2850,17 +2901,19 @@ export function createSociety(G) {
       const wait = m.kind === 'stalk' ? (m.hidden ? 50 : 18) : 150;
       if (now() - m.born > wait && !(G.zone() === 'home' && near(m.k, 4))) { if (m.placed) { const n = npcOf(m.k); if (n) returnHome(n); } release(m); }
     }
+    if (outsideTick(dt)) return;
     const act = G.canAct() || B.wipe > 0;
     for (const m of stalkers()) {
       const h = m.hunt; h.t += dt; h.cd = Math.max(0, h.cd - dt);
-      if (h.state === 'follow' && now() >= h.followAt) { if (G.zone() === h.followZone && act) { const sp = zoneOf(G.zone()).spawn, Z = zoneOf(G.zone()), others = stalkers().filter(o => o !== m && o.hunt.where === G.zone()).map(o => npcOf(o.k)?.object.position).filter(Boolean); let px = sp.x, pz = sp.z; for (let t = 0; t < 20; t++) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.5, x = sp.x + Math.cos(a) * r, z = sp.z + Math.sin(a) * r; if (!solidAt(Z, x, z, .4) && others.every(o => Math.hypot(o.x - x, o.z - z) > 1.6)) { px = x; pz = z; break; } } placeH(m, G.zone(), px, pz, 0); h.state = 'stalk'; G.audio()?.doorCreak?.(); G.line(pick(['(Behind you, the door. Somebody else has come in.)', '(A latch. Footsteps that stop when yours stop.)', '(The door again. Nobody says anything.)'])); } else h.state = 'away'; }
+      if (h.state === 'follow' && now() >= h.followAt) { if (G.zone() !== h.followZone) h.state = 'away'; else if (act) { const at = comeIn(m); placeH(m, G.zone(), at.x, at.z, 0); h.state = 'stalk'; cameIn(false); } }
       if (h.vanAt && now() >= h.vanAt && G.zone() === 'road' && act) { h.vanAt = 0; vio().launchVan(m); }
       if (h.where !== G.zone() || !act || R.scene) { const n = npcOf(m.k); if (n?.walking && !R.moves.some(mv => mv.k === m.k)) n.walking = false; continue; }
       const n = npcOf(m.k), o = n.object.position, p = playerPos(), d = Math.hypot(o.x - p.x, o.z - p.z), seen = sees(n);
+      keepUp(m, n, o, d, dt);
       // v32: they do not pile up: anyone else hunting in the same room pushes them apart
       for (const q of stalkers()) { if (q === m || q.hunt.where !== h.where) continue; const qo = npcOf(q.k)?.object.position; if (!qo) continue; const sx = o.x - qo.x, sz = o.z - qo.z, sd = Math.hypot(sx, sz); if (sd < 1.3) { const push = (1.3 - sd) * Math.min(1, dt * 4) / (sd || .01), Z = zoneOf(h.where); const nx = o.x + (sd ? sx : (Math.random() - .5)) * push, nz = o.z + (sd ? sz : (Math.random() - .5)) * push; if (!solidAt(Z, nx, nz, .25)) { o.x = nx; o.z = nz; } } }
       const others = G.zone() === 'home' ? present().filter(x => x.key !== m.k && !live(x.key) && dist2(x) < 6.5).length : 0;
-      if (h.state === 'withdraw') { const away = { x: o.x + (o.x - p.x), z: o.z + (o.z - p.z) }; stepH(m, away.x, away.z, .9, dt); if (d > 9 || (!seen && d > 6)) reHideH(m); continue; }
+      if (h.state === 'withdraw') { const away = { x: o.x + (o.x - p.x), z: o.z + (o.z - p.z) }; stepH(m, away.x, away.z, .9, dt); if (d > 9 || (!seen && d > 6) || (h.backT = (h.backT || 0) + dt) > 14) { h.backT = 0; reHideH(m); if (h.state === 'withdraw') h.state = 'stalk'; } continue; }
       if (seen && h.state === 'hide' && (bold(m) ? d < 14 : d < 7 || h.t > DIFF([14, 9, 6, 4]))) h.state = 'stalk';
       if (seen && bold(m) && (h.state === 'stalk' || h.state === 'faced') && !(others > 2 && !m.trap && m.kind !== 'envy' && !(h.facedAt && now() - h.facedAt > 8))) { if (frontal(m, n, d, p, dt)) return; continue; }
       if (seen && m.kind === 'envy' && G.difficulty() >= 2 && (h.state === 'stalk' || h.state === 'faced') && d > 1.2) { stepH(m, p.x, p.z, DIFF([0, 0, .35, .55]), dt); G.turn(n, p.x, p.z, dt, 3); if (d < 1.15 && h.cd <= 0 && !S.ui) { strikeH(m); return; } continue; }
@@ -2903,7 +2956,8 @@ export function createSociety(G) {
     later(25, () => { h.faced = 0; });
   }
   // v29: a stalker who reaches Tobia attacks; Tobia can answer it (see violence.js)
-  function strikeH(m) { const n = npcOf(m.k); if (n) arm(m, n); if (m.kind === 'envy') { vio().strike(m, 'thrust'); return; } vio().strike(m); }
+  function strikeH(m) { const n = npcOf(m.k); if (n) arm(m, n); if (m.hunt) m.hunt.cd = Math.max(m.hunt.cd || 0, 12);   // one attempt at a time: a miss is not followed by another before they have stepped back
+    if (m.kind === 'envy') { vio().strike(m, 'thrust'); return; } if (m.kind === 'wrench') { vio().strike(m, 'wrench'); return; } vio().strike(m, G.zone() !== 'home' && vio().strikeOf(m.k) === 'knife' ? 'thrust' : undefined); }
   // ---- the van, driven by a person with a reason ---------------------------------------
   function launchVan(m) {
     const Z = zoneOf('road'), p = playerPos(); G.camera.getWorldDirection(tmp2); const back = new THREE.Vector3(-tmp2.x, 0, -tmp2.z).normalize();

@@ -1,12 +1,13 @@
 {
   "name": "epistassi-the-listening",
-  "version": "68.0.0",
+  "version": "69.0.0",
   "private": true,
   "description": "EPISTASSI \u2014 The Thirteen Cut 3.1, a branching Po Valley psychological horror game.",
   "scripts": {
     "build": "node scripts/prepare-site.mjs",
     "prepare": "node scripts/prepare-site.mjs",
-    "test:path": "node tests/mandatory-path.mjs"
+    "test:path": "node tests/mandatory-path.mjs",
+    "test:killers": "node tests/killers-outside.mjs"
   },
   "devDependencies": {
     "playwright": "^1.63.0",

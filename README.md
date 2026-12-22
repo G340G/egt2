@@ -42,6 +42,14 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 69 — they come outside
+
+**Fixed: killers who stalled away from the farmhouse.** Somebody who decided while Tobia was already out, or who had only a plan for one place (Franco's board, Ines's tea, Walter's pit, Pino's van), never came at all until he went through a door. Now, if he stays out, they come after him on foot, on the road, in the church, the empty house, the cellar and the slaughterhouse, and go back to their own plan when he is home again. A van parked for him does not wait for ever, whoever is left far behind or caught on something finds another way round, and nobody hunts during the ditch, the earplugs or the night Il Primo goes out.
+
+**One attempt at a time.** After a miss they step back before trying again, instead of striking twice in three seconds.
+
+**Test.** `npm run test:killers` leaves Tobia standing outside with one killer at a time, and passes when each attacks, misses and comes back.
+
 ## Version 68 — nobody goes silent for good
 
 **Fixed: stuck after the ditch and the dark room.** When somebody's question never reached the screen (a door, a scene or another question took its place), that conversation stayed open for ever: **E** did nothing on anybody, and the missions that wait for a quiet house (the hospital, the earplugs) never began. The same happened when an attack was cut short by another scene, as when Tobia is attacked at the ditch and then pushed under. Both now let go after five seconds, and those missions no longer wait for a quiet house for more than twelve. A question lost at the hospital or by the yard wall is asked again or settled. If too few people are left alive, the missions still go on. The chain comes off the slaughterhouse door as soon as the dark room is finished.
