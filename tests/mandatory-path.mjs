@@ -158,7 +158,7 @@ await page.evaluate((busy) => {
   };
   // --busy: the rest of the house never stops (a session at the table, a gathering, somebody's plot),
   // as in real play; v57 waited for it to stop before the two came down to the ditch
-  if (busy) { const X = E.society().ext, was = X.busy; X.busy = () => { const R = E.emptying().RITE; return (!!R.ditch && !R.canalDone) || was(); }; }
+  if (busy) { const X = E.society().ext, was = X.busy; X.busy = () => { const R = E.emptying().RITE; return (!!R.ditch && !R.canalDone) || (R.canalDone && !R.hospital) || (R.hospitalDone && !R.plugs && !R.plugsDone) || was(); }; }
   E.startGame();
 }, BUSY);
 
@@ -260,6 +260,7 @@ async function run() {
   await door('cellar', 'darkroom');
   for (const r of ['dark-heater', 'dark-earplugs', 'dark-book', 'dark-reel', 'dark-report', 'dark-script'])
     await task(`record: ${r.replace('dark-', 'the ')}`, 'darkroom', r, flag(r), { max: 300 });
+  if (!/^6 \/ 6/.test(await page.evaluate(() => document.getElementById('evidence-count').textContent))) throw new Stuck('the dark room does not count its records');
   await until('the dark room is searched', flag('darkroom-cleared'), { max: 300, chunk: 1000 });
   await task('walk: darkroom → cellar', 'darkroom', 'door_cellar', inZone('cellar'), { max: 400 });
   await door('cellar', 'home');
@@ -275,6 +276,14 @@ async function run() {
 
   section('THE HOSPITAL (THE CAR)');
   await door('road', 'home');
+  // v68: Walter starts to say something, and the question is lost behind another one. He must answer again
+  if (await page.evaluate(() => window.__epi.society().ext.alive('walter') && !window.__epi.society()._req.active && !window.__epi.society()._req.reqs.walter)) {
+    await page.evaluate(() => { const S = window.__epi.society(); S._req.reqs.walter = { state: 'beckon' }; S._startTalk('walter'); window.__epi.clearLines(); });
+    await until('a lost conversation lets go', () => !window.__epi.society()._req.active, { max: 40 });
+  }
+  // and an attack that another scene was cut into (at the ditch) must not hold the house for good
+  await page.evaluate(() => { const S = window.__epi.society(); if (!S._req.scene) { S._req.scene = 'strike'; S.violence().V.scene = { k: 'walter', kind: 'grip' }; } });
+  await until('an attack cut short lets go', () => !window.__epi.society()._req.scene, { max: 60 });
   await atTable();
   await until('somebody goes down at the table', rite('R.hospital'), { max: 300, chunk: 1000 });
   await until('carried out to the car; the drive begins', rite('R.hospital?.phase === "drive"'), { max: 200, chunk: 1000 });
@@ -313,6 +322,7 @@ try {
   const st = await state().catch(() => null);
   console.log(`\nFAIL — ${e.message}`);
   if (st) console.log(`  where:     ${st.zone}\n  objective: ${st.objective}\n  ditch: ${st.ditch} · hospital: ${st.hospital} · free to act: ${st.input}\n  flags:     ${st.flags.join(' ')}`);
+  console.log('  the house: ' + await page.evaluate(() => { const S = window.__epi.society(), R = S._req, E = window.__epi.emptying().RITE; return JSON.stringify({ busy: S.ext.busy(), grave: S.ext.grave?.(), active: R.active, scene: R.scene, priv: R.priv?.phase, kissing: R.kissing, intruder: R.intruder?.phase, feud: R.feud?.phase, gather: !!S.S.gather.active, ui: S.S.ui?.title, plugs: E.plugs?.phase, canalSeen: E.canalSeen, canalTold: E.canalTold, people: S.ext.present().map(q => q.key) }); }).catch(e => e.message));
   if (pageErrors.length) console.log('  page errors:\n    ' + [...new Set(pageErrors)].slice(0, 10).join('\n    '));
   fs.mkdirSync(OUT, { recursive: true });
   await page.evaluate(() => window.__draw(true)).catch(() => {}); await page.clock.runFor(200).catch(() => {});

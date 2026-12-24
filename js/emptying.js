@@ -443,13 +443,13 @@ export function createEmptying(G) {
     [196, 233, 220, 175].forEach((f, i) => later(i * .55, () => A.mechanicalTone(f * .944, f * .93, .62, 'triangle', v, pan)));
     later(4 * .55, () => A.mechanicalNoise(1.1, 700, .6, v * 1.6, pan));   // the fifth note is breath
   }
-  // every sound in the world stops for a second; then it comes back as if nothing happened
+  // every sound in the world stops for a second; then it comes back as if nothing happened. The music does not
+  // (v68): on the beats of the knife game it went off and on like a bad contact
   function dropOut(sec = 1.2) {
     const A = G.audio(); if (!A?.ctx || !A.master || BI.dropping) return; BI.dropping = true;
-    const t = A.ctx.currentTime, g = A.master.gain, keep = A.effectsLevel(), duck = A.duck;
+    const t = A.ctx.currentTime, g = A.master.gain, keep = A.effectsLevel();
     g.cancelScheduledValues(t); g.setValueAtTime(Math.max(.0001, g.value), t); g.exponentialRampToValueAtTime(.0001, t + .04);
-    A.setDuck(.0001, .05);
-    later(sec, () => { const t2 = A.ctx.currentTime; g.cancelScheduledValues(t2); g.setValueAtTime(.0001, t2); g.exponentialRampToValueAtTime(Math.max(.0002, keep), t2 + .25); A.setDuck(duck || 1, .3); BI.dropping = false; });
+    later(sec, () => { const t2 = A.ctx.currentTime; g.cancelScheduledValues(t2); g.setValueAtTime(.0001, t2); g.exponentialRampToValueAtTime(Math.max(.0002, keep), t2 + .25); BI.dropping = false; });
     BI.lastDrop = now();
   }
   function biancoTick(dt) {
@@ -1866,18 +1866,27 @@ export function createEmptying(G) {
     const any = (k) => k !== 'primo' && X()?.alive(k) && X().npcOf(k) && G.people().some(q => q.key === k);
     const k2 = ['ines', 'gabri', 'aurelio', C.a, C.b, ...G.people().map(q => q.key)].filter(Boolean).find(any); return k2 ? [k2, 'glass'] : null;
   }
+  // v68: the missions the road depends on prefer a quiet house, but do not wait for one for ever
+  const HOLD = { t: 0, none: 0 };
+  function myTurn(dt, grace = 12) {
+    if (!X()?.busy()) return true; if (X().grave?.()) return false;
+    HOLD.t += dt; return HOLD.t > grace;
+  }
+  function takeTurn() { HOLD.t = 0; HOLD.none = 0; soc()?.cancelInteraction?.(); }
   function hospitalTick(dt) {
     const H = RITE.hospital;
     if (!H) {
-      if (!RITE.canalDone || now() - (RITE.canalAt || 0) < 50 || G.zoneName() !== 'home' || !G.canAct() || X()?.busy() || RITE.plugs || soc()?.S?.ui) return;
+      if (!RITE.canalDone || now() - (RITE.canalAt || 0) < 50 || G.zoneName() !== 'home' || !G.canAct() || RITE.plugs || soc()?.S?.ui || !myTurn(dt)) return;
       if (RITE.canalTold === 'asking' || (RITE.canalSeen && RITE.canalSeen !== 'none' && !RITE.canalTold && now() - (RITE.canalAt || 0) < 150)) return;   // what he saw is asked first
-      const c = hospitalCandidate(); if (!c) return;   // v48: never passed; it waits until somebody is at the table
-      collapse(c[0], c[1]); return;
+      const c = hospitalCandidate();   // v48: never passed while there is anybody at the table
+      if (!c) { if ((HOLD.none += dt) > 45) { HOLD.none = 0; RITE.hospital = { phase: 'reported', driven: true }; RITE.hospitalDone = true; RITE.hospitalAt = now(); G.line('(The chairs. The bowls, full. There is nobody left in this house to be ill.)'); } return; }
+      takeTurn(); collapse(c[0], c[1]); return;
     }
     if (H.phase === 'down' && !X()?.alive(H.k)) { clearOd(); RITE.hospital = null; return; }   // gone before you took them: somebody else will fall
-    if (H.phase === 'down' && now() > (H.offerAt ?? Infinity) && G.zoneName() === 'home' && G.canAct() && !X()?.busy() && !soc()?.S?.ui) offerHospital();
+    if (H.phase === 'down' && H.offerAt === Infinity && !soc()?.S?.ui) H.offerAt = now() + 6;   // the question was lost behind something else: it is asked again
+    if (H.phase === 'down' && now() > (H.offerAt ?? Infinity) && G.zoneName() === 'home' && G.canAct() && !soc()?.S?.ui && myTurn(dt)) { takeTurn(); offerHospital(); }
     if (H.phase === 'down') { const n = X()?.npcOf(H.k); if (n) { n.object.rotation.x = -1.45; n.object.rotation.y = H.yaw; n.object.position.set(H.at.x, .06, H.at.z); n.posed = true; n.seated = false; n.walking = false; n.raiseK = 0; } }
-    if (H.phase === 'report-due' && G.zoneName() === 'home' && G.canAct() && !X()?.busy() && now() > (H.reportAt || 0)) report();
+    if (H.phase === 'report-due' && G.zoneName() === 'home' && G.canAct() && now() > (H.reportAt || 0) && !soc()?.S?.ui && myTurn(dt)) { takeTurn(); report(); }
   }
   function collapse(k, why) {
     const n = X().npcOf(k), T = G.seats(), o = n.object.position, c = V(T.top[0], 0, T.top[1]), out = o.clone().sub(c).setY(0); if (out.lengthSq() < 1e-4) out.set(1, 0, 0); out.normalize();
@@ -2186,8 +2195,10 @@ export function createEmptying(G) {
     const Pl = RITE.plugs;
     if (!Pl) {
       if (RITE.plugsDone || !RITE.hospitalDone || (G.gotLedger && !G.gotLedger()) || now() - (RITE.hospitalAt || 0) < 60) return;
-      if (G.zoneName() !== 'home' || !G.canAct() || X()?.busy() || RITE.hospital?.phase === 'report-due' || soc()?.S?.ui) return;
-      if (G.people().length >= 4) startPlugs();
+      if (G.zoneName() !== 'home' || !G.canAct() || RITE.hospital?.phase === 'report-due' || soc()?.S?.ui || !myTurn(dt)) return;
+      const few = G.people().length < 4; if (few && (HOLD.none += dt) < 30) return;   // v68: a house with three people left in it still has a table
+      if (!G.people().length) { HOLD.none = 0; RITE.plugsDone = true; G.line('(Nobody at the table. Below, under the boards, something has begun to turn.)'); return; }
+      takeTurn(); startPlugs();
       return;
     }
     Pl.t += dt;
@@ -2370,11 +2381,13 @@ export function createEmptying(G) {
       return;
     }
     O.t += dt;
+    if (O.phase === 'offer' && O.t > 45 && !soc()?.S?.ui) { refusePills(O, 'wall'); return; }   // v68: the question was lost: he does not stand there with his hand out for the rest of the night
+    if (O.phase === 'ask' && O.t > 160 && !soc()?.S?.ui) { Pl.offer = { done: true }; return; }
     if (O.phase === 'wait') {
       const n = X().npcOf(O.k); if (!n || !X().alive(O.k)) { Pl.offer = { done: true }; return; }
       if (now() > O.until) { O.phase = 'stood-up'; X().affect(O.k, { g: .6 }, `${X().nm(O.k)} waited for you by the wall with something in ${pr3(O.k).his} hand, and you did not come.`); later(4, () => { const m = X().npcOf(O.k); if (m) X().walkTo(O.k, [[0, -6.8]], () => X().returnHome(m)); }); return; }
       if (G.zoneName() !== 'road') return;
-      const a = anchor.position; if (Math.hypot(a.x - WALL.x, a.z - WALL.z) < 2.8 && G.canAct()) wallScene(O);
+      O.t = 0; const a = anchor.position; if (Math.hypot(a.x - WALL.x, a.z - WALL.z) < 2.8 && G.canAct()) wallScene(O);
     }
   }
   function notNow(O) {

@@ -334,8 +334,8 @@ export function createViolence(C) {
     // sight (to come back later), Pino to his van. Nobody is put back in their chair by magic.
     later(2.5 + Math.random() * 1.5, () => {
       if (!n || !C.alive(k)) return;
-      if (kind === 'knife' && k === 'franco') C.walkTo('franco', [BOARD], () => { const f = C.npcOf('franco'); if (f) f.object.rotation.y = Math.PI; });
-      else if ((kind === 'grip' || kind === 'thrust') && m?.hunt) {
+      if (kind === 'knife' && k === 'franco' && !m?.hunt) C.walkTo('franco', [BOARD], () => { const f = C.npcOf('franco'); if (f) f.object.rotation.y = Math.PI; });
+      else if (m?.hunt?.where) {
         if (m.kind === 'envy') { G.peril.unwield(n); } m.hunt.state = 'withdraw'; m.hunt.cd = Math.max(m.hunt.cd || 0, DIFFV([90, 45, 28, 18]) + Math.random() * 12); m.hunt.seenT = 0; }   // v63b: back for another try in under a minute, not three
     });
     V.react.push(inc);
@@ -361,6 +361,7 @@ export function createViolence(C) {
       pit: { clean: 'The cesspit in the yard had its lid off and a sheet of plastic over it. You climbed out. Walter said he had been meaning to fix that lid for years.', hurt: 'The cesspit in the yard had its lid off and a sheet of plastic over it. You climbed out with one leg that will not take your weight.' },
       van: { clean: 'The van came out of the dark with its lights on and did not brake. It missed.', hurt: 'The van came out of the dark and did not brake. It caught you and put you in the ditch.' }
     };
+    if (kind === 'wrench' && R.motives[k]?.hunt) return how === 'hurt' ? `${N} had walked all that way with the wrench down his sleeve. It caught your shoulder and put you on your knees.` : `${N} had walked all that way with the wrench down his sleeve. It went over your head.`;
     return (L[kind] || L.knife)[how === 'hurt' ? 'hurt' : 'clean'];
   }
   function firstAfter(k, kind, how, act, after) {
@@ -368,7 +369,7 @@ export function createViolence(C) {
       franco: { humiliated: '(Franco stands there with his empty hand open, breathing through his nose. Then he goes back to the board and starts cutting again, with the small knife, very fast.)', resentful: '(Franco pulls the knife out of the wood. He wipes it on his apron, both sides. “Look at that,” he says. “Look what you did to the door.”)', satisfied: '(Franco looks at the blood on the floor for a long time, as if he had dropped something. Then he goes to get the mop.)', afraid: '(Franco sits down on the floor of the kitchen. He doesn’t say anything.)', ashamed: '(Franco says your name, once, and doesn’t finish.)' },
       pino: { afraid: '(Pino drops the wrench in the gravel. His hands are shaking worse than yours. “I didn’t,” he says. “I wasn’t going to.”)', humiliated: '(Pino gets up off the gravel and doesn’t look at you. He picks up the wrench and goes to close the bonnet.)', satisfied: '(Pino stands over you breathing hard. Then he gets in the van and sits in the driver’s seat with the door open, not starting it.)', resentful: '(Pino spits in the gravel. “Next time hold still,” he says, and he almost laughs.)', ashamed: '(Pino looks at the wrench in his hand as if somebody had put it there.)' }
     };
-    return A[k]?.[after] || `(${nm(k)} stands there. Then ${he(k)} turns away and does something ordinary with ${his(k)} hands, as if nothing had happened, as if you were not there.)`;
+    return (!R.motives[k]?.hunt && A[k]?.[after]) || `(${nm(k)} stands there. Then ${he(k)} turns away and does something ordinary with ${his(k)} hands, as if nothing had happened, as if you were not there.)`;
   }
 
   // ---------------------------------------------------------------------------------
@@ -982,6 +983,7 @@ export function createViolence(C) {
         if (back) { m.v.stage = m.kind === 'cup' ? 'wait' : 'carry'; m.v.t = 0; note(m.k, `${nm(m.k)} has not let it go.`); }
         else m.cool = now() + 90;
       }
+      if (m.hunt) continue;   // v69: out after him on foot; the plan at home waits
       if (m.kind === 'knife') knifePlan(m, dt);
       else if (m.kind === 'wrench') wrenchPlan(m, dt);
       else if (m.kind === 'cup') cupPlan(m, dt);
@@ -1010,7 +1012,7 @@ export function createViolence(C) {
   }
   return {
     update, onEnter, strike: (m, kind) => strike(m, kind || STRIKE_OF[C.TOOL[m.k]?.[0]] || 'grip'), strikeOf: (k) => STRIKE_OF[C.TOOL[k]?.[0]] || 'grip',
-    purge, poisoned: () => !!(V.poison && !V.poison.purged), planFor, launchVan, openPit, buildPit, V,
+    purge, getOut: () => { if (V.van) parkVan(V.van); }, poisoned: () => !!(V.poison && !V.poison.purged), planFor, launchVan, openPit, buildPit, V,
     envyFace, noteTalk, graceOver, sinceSnap: () => now() - (V.lastSnap ?? -1e9), markSnap: () => { V.lastSnap = now(); }, busy: () => !!V.scene, blast: (m) => strike(m, 'blast', C.npcOf(m.k)), _cand: () => C.present().map(x => [x.key, C.live(x.key) ? 1 : 0, SOCIAL[x.key]?.violence])
   };
 }
