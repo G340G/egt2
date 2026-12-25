@@ -7,7 +7,8 @@
     "build": "node scripts/prepare-site.mjs",
     "prepare": "node scripts/prepare-site.mjs",
     "test:path": "node tests/mandatory-path.mjs",
-    "test:killers": "node tests/killers-outside.mjs"
+    "test:killers": "node tests/killers-outside.mjs",
+    "photos": "node tests/photograph.mjs"
   },
   "devDependencies": {
     "playwright": "^1.63.0",

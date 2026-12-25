@@ -47,7 +47,7 @@ export function createEmptying(G) {
     const box = new THREE.Box3().setFromObject(P.chestMesh), front = box.max.z + .004, top = box.max.y - .05, cx = (box.min.x + box.max.x) / 2;
     const bm = new THREE.MeshStandardMaterial({ map: paintDrop(0), color: 0x9a6a6a, roughness: .55, transparent: true, opacity: .88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     const spots = [[0, 0, .05], [.025, -.06, .035], [-.02, -.1, .03], [.01, -.16, .045], [-.035, -.2, .028], [.03, -.25, .022], [0, -.31, .038]];
-    spots.forEach(([dx, dy, r], i) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 10), bm); m.scale.set(1, 1.5 + (i % 3) * .4, 1); const w = V(cx + dx, top + dy, front); P.chestMesh.worldToLocal(w); m.position.copy(w); m.visible = false; P.chestMesh.add(m); stains.push(m); });
+    spots.forEach(([dx, dy, r], i) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 10), bm); m.scale.set(1, 1.5 + (i % 3) * .4, 1); const w = V(cx + dx, top + dy, front); P.chest.worldToLocal(w); m.position.copy(w); m.visible = false; P.chest.add(m); stains.push(m); });
     // a strip of kitchen cloth round the left hand, tied off, with the blood coming through
     const wr = P.arms[1].wr; bandage = new THREE.Group();
     const cloth = new THREE.Mesh(new THREE.CylinderGeometry(.046, .05, .075, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xcfc8b4, roughness: 1, side: THREE.DoubleSide })); cloth.position.y = -.055; bandage.add(cloth);
@@ -1966,7 +1966,7 @@ export function createEmptying(G) {
       const p0 = RD.world(RD.start, ROAD.lane), h0 = RD.at(RD.start).h;
       c.car.position.copy(p0); c.car.rotation.set(0, h0 + Math.PI, 0); c.car.updateMatrixWorld(true);
       c.car.traverse(o => { if (o.isMesh && o.material?.transparent && o.material.opacity > .3 && o.material.opacity < .6 && !o.userData.glass0) { o.userData.glass0 = o.material; o.material = o.material.clone(); o.material.opacity = .1; o.material.color.set(0x8a9aa0); } });   // v47: you can see out of it
-      const sw = steeringOf(c.car); if (sw) { sw.position.set(-.42, 1.0, .06); sw.rotation.x = .5; sw.material = sw.material.clone(); sw.material.color.set(0x4a4038); sw.material.roughness = .4; }
+      const sw = steeringOf(c.car); if (sw) { sw.position.set(-.42, 1.0, .06); sw.rotation.x = .5; sw.material = sw.material.clone(); sw.material.color.set(0x4a4038); sw.material.roughness = .4; } c.cabin?.show(true);
       if (!c.car.userData.dashLight) { const dl = new THREE.PointLight(0xd88a2a, 0, 1.8, 2); dl.position.set(-.3, .98, -.28); c.car.add(dl); c.car.userData.dashLight = dl; }   // the wheel where a driver's hands are, not at arm's length and more
       const fog = G.scene.fog, A = G.audio();
       Object.assign(H, { phase: 'drive', road: RD, pos: V(p0.x, 0, p0.z), h: h0, s: RD.start, lat: ROAD.lane, steer: 0, pitch: 0, roll: 0, crash: null, P: Pp, v: 0, x: 0, drift: 0, yaw: 0, dist: 0, nextBreath: 1.5, breaths: 0, dead: null, stillT: 0, shot: null, shots: [], fog0: fog?.density ?? .017, fov0: cam.fov, eng: null, verge: 0, wraps: 0 });
@@ -1975,7 +1975,7 @@ export function createEmptying(G) {
       later(.4, () => { A?.mechanicalNoise(.18, 900, 2, .2, -.3); });
       later(1.1, () => { if (dead) G.line('(Pino puts the rotor arm in your hand. He does not look at you.)'); A?.starter?.(); });
       later(5, () => { if (H.phase === 'drive') G.toast?.('W / S  SPEED  ·  A / D  STEER  ·  HOLD E  LOOK ACROSS AT ' + X().nm(k).toUpperCase()); });
-      later(2.4, () => { if (H.phase !== 'drive') return; H.eng = A?.engineStart?.() || null; c.heads.forEach(h => { h.intensity = 1100; h.distance = 90; h.angle = .5; h.penumbra = .55; h.decay = 1.15; h.target.position.z = -28; h.target.position.y = -1.2; h.visible = true; }); headBeams(c.car).forEach(b => b.visible = true); c.dashGlow.material.color.set(0xd88a2a); if (c.car.userData.dashLight) c.car.userData.dashLight.intensity = 2.2; G.toast?.('W / ↑ ACCELERATE · S / ↓ BRAKE · A D / ← → STEER · E LOOK ACROSS — STAY ON THE ROAD'); });
+      later(2.4, () => { if (H.phase !== 'drive') return; H.eng = A?.engineStart?.() || null; c.heads.forEach(h => { h.intensity = 1000; h.distance = 95; h.angle = .62; h.penumbra = .85; h.decay = 1.15; h.target.position.z = -28; h.target.position.y = -1.2; h.visible = true; }); headBeams(c.car).forEach(b => b.visible = true); c.dashGlow.material.color.set(0xd88a2a); if (c.car.userData.dashLight) c.car.userData.dashLight.intensity = 2.2; G.toast?.('W / ↑ ACCELERATE · S / ↓ BRAKE · A D / ← → STEER · E LOOK ACROSS — STAY ON THE ROAD'); });
       G.block(false);
     });
   }
@@ -2042,7 +2042,7 @@ export function createEmptying(G) {
     if (G.scene.fog) G.scene.fog.density += (RD.fogAt(H.s) * (1 + Math.max(0, t - 30) / 200) - G.scene.fog.density) * Math.min(1, dt * .8);
     RD.update(dt, t, { s: H.s });
     H.eng?.setRpm?.(800 + (H.v % 7.5) / 7.5 * 2600 * Math.min(1, H.v / 2) + thr * 300);
-    speedo(H.v);
+    if (c.cabin) c.cabin.update(dt, { on, v: H.v, rpm: 800 + (H.v % 7.5) / 7.5 * 2600 * Math.min(1, H.v / 2) + thr * 300, lean: yawRate * H.v * .06, acc, belt: true, radio: t > 26 && t < 40 ? 'RDS  PTY' : 'FM 98.5', clock: '3:17' });
     G.carEntry?.();
     // the passenger: breathing, the head on the glass
     const Pp = H.P; Pp.pose = 'sit';
@@ -2154,7 +2154,7 @@ export function createEmptying(G) {
     const H = RITE.hospital; if (!H || H.phase !== 'drive') return; H.phase = 'ending';
     veilTo('#000', 1, 1.4); mistTo(0);
     later(1.6, () => {
-      const c = G.car(), car = c.car; H.eng?.stop?.(); H.eng = null;
+      const c = G.car(), car = c.car; H.eng?.stop?.(); H.eng = null; c.cabin?.show(false);
       c.heads.forEach(h => { h.intensity = 0; h.visible = false; }); c.dashGlow.material.color.set(0x1a1408); if (car.userData.dashLight) car.userData.dashLight.intensity = 0;
       car.traverse(o => { if (o.userData.glass0) { o.material = o.userData.glass0; o.userData.glass0 = null; } });
       (H.carParent || G.zones().road.group).add(car); headBeams(car).forEach(b => b.visible = false); speedo(null);
@@ -2661,7 +2661,7 @@ export function createEmptying(G) {
   // The lens is square to him across the thing. If something stands there (the post under the mailbox, a wall) it
   // goes round him in even steps until both the thing and his face can be seen, from the start and to the end.
   function findLens(f) {
-    const Z = zoneObj(), me = body().root, R0 = f.seated ? me.position.clone() : f.away, ray = new THREE.Raycaster(); ray.camera = cam;
+    const Z = zoneObj(), me = body().root, R0 = f.seated ? me.position.clone() : f.away, ray = new THREE.Raycaster(); ray.layers.enable(5); ray.camera = cam;
     const opaque = (h) => { if (!h.object.isMesh || h.object.material?.transparent && h.object.material.opacity < .5 || h.object.material?.depthWrite === false) return false; for (let q = h.object; q; q = q.parent) if (!q.visible || q === me || q === f.obj) return false; return true; };
     const open = (a, b) => { const d = b.clone().sub(a), L = d.length(); ray.set(a, d.normalize()); ray.far = L; return !ray.intersectObject(Z.group, true).some(opaque); };
     let best = null, cost = 99;

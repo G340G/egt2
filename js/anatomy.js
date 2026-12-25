@@ -45,7 +45,10 @@ export function loft(rings, seg = 16, n = 2, caps = true) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  g.computeVertexNormals(); return g;
+  g.computeVertexNormals();
+  // the first and last columns are the same line of the body: one normal, no crease down the front
+  { const q = g.attributes.normal; for (let j = 0; j < rings.length; j++) { const a = j * N, b = a + seg, x = q.getX(a) + q.getX(b), y = q.getY(a) + q.getY(b), z = q.getZ(a) + q.getZ(b), l = Math.hypot(x, y, z) || 1; q.setXYZ(a, x / l, y / l, z / l); q.setXYZ(b, x / l, y / l, z / l); } }
+  return g;
 }
 // Winding check: the lofts are built top-to-bottom (y decreasing); flip index order if a
 // ring list runs the other way so normals always face out.

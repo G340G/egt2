@@ -51,6 +51,21 @@ const LEADS = {
   'house-plugs': { soon: 25, p: 'Come back to the table. Listen to the room.', c: 'Come and sit. Just listen. Nobody will say anything.', f: 'Back to the table. Listen.', d: 'They want you at the table. Listening. Don’t put anything in your ears.', n: 'back to the table — listen to the room' },
   'listen': { p: 'The platter is in the cellar. It has been waiting for you.', c: 'The record is in the cellar. You don’t have to.', f: 'The White. The cellar. Now you can.', d: 'The black record in the cellar. Go on, then.', o: 'the record. cellar. put your hand on it.', n: 'the black platter in the cellar' }
 };
+// v70: what he writes against a thing once it is over (the page called Tonight)
+const PAST = {
+  'clue-clipping': 'the newspaper in the mailbox, 1977', 'santella-road': 'lit her lamp on the road', 'house': 'the man on the porch let me in',
+  'talk-list': 'sat with Ines', 'clue-list': 'the seating list. My name was on it already', 'talk-fork': 'stood by Ottavio', 'clue-fork': 'Ottavio’s tuning fork', 'clue-beam': 'read the beam on the floor. Counted the names',
+  'house-game': 'the knife, the tape recorder, the table', 'empty-chair': 'he went out for a smoke. They all looked at his chair', 'porch': 'the watch, the step, the footprints. They stop',
+  'talk-mass': 'Don Remo talked', 'clue-mass': 'the Mass register', 'candles': 'three candles. Something opened under the house', 'talk-photo': 'the Widow talked', 'talk-voicemail': 'the Widow talked',
+  'clue-photo': 'the photograph she burned and kept', 'clue-voicemail': 'Aurelio’s CD player', 'darkroom': 'his archive, all six', 'house-canal': 'looked into the ditch', 'house-hospital': 'drove to the hospital and back',
+  'clue-butcher-ledger': 'Franco’s ledger. Everybody by weight', 'house-plugs': 'listened to the room', 'listen': 'the white'
+};
+const ACTS = [
+  { upTo: 2, t: 'The fourteenth place', over: 'They sat me down. The chair was already warm.' },
+  { upTo: 7, t: 'He went out for a smoke', over: 'I looked for him everywhere he had been. He had been everywhere.' },
+  { upTo: 99, t: 'What is left', over: '' }
+];
+const FOUND = { clipping: 'the newspaper, 1977', list: 'the seating list', fork: 'the tuning fork', beam: 'the carved beam', mass: 'the Mass register', photo: 'the burned photograph', voicemail: 'Aurelio’s CD player', 'butcher-ledger': 'the butcher’s ledger' };
 // Tobia's own words when nobody has told him anything about what comes next.
 const VAGUE = [
   'Nobody has told me what happens next. Someone here knows. Ask — alone, if they will only talk alone.',
@@ -365,5 +380,5 @@ export function createNotebook(G) {
     else { NB.out = null; NB.notes.forEach(e => { if (e.step === 'outing' && !e.struck) strike(e, 'done'); }); }
   }
   function seed(step, from, t) { addNote(step, from, t, false); NB.told.add(step + ':' + from); }
-  return { outing, seed, ask, tick: (dt, step, people) => { tick(dt, step, people); trapTick(dt); misreadTick(dt); }, text, notes: () => NB.notes, NB, LEADS, lying, plain, unread, markRead, cycleMark, thought, margin, alien, nm, SPOT };
+  return { outing, seed, ask, tick: (dt, step, people) => { tick(dt, step, people); trapTick(dt); misreadTick(dt); }, text, notes: () => NB.notes, NB, LEADS, PAST, ACTS, FOUND, lying, plain, unread, markRead, cycleMark, thought, margin, alien, nm, SPOT };
 }

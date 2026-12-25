@@ -1,3 +1,8 @@
+import { raiseNave } from './church.js';
+import { furnishCar } from './cabin.js';
+import { dressRooms } from './rooms.js';
+import { createBatcher } from './batch.js';
+import { createPacer } from './pace.js';
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -28,7 +33,7 @@ import { beefSide, bloodTexture, spaceFrame, shutterTexture, fleshMats, ghostTex
 // ---- v3.2 shared state: declared before any zone is built ----
 // ---- Player settings: volumes, mouse sensitivity and difficulty persist between visits. ----
 const SETTINGS_KEY = 'epistassi-settings-v2';
-const SETTINGS = Object.assign({ master: .9, music: .85, sfx: 1, sens: 1, difficulty: 1 }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch (_) { return {}; } })());
+const SETTINGS = Object.assign({ master: .9, music: .85, sfx: 1, sens: 1, difficulty: 1, fps: 1 }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch (_) { return {}; } })());
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); } catch (_) {} }
 // Difficulty 0 = no enemies and no lethal traps. 1 = standard: the pursuers frighten but rarely kill.
 // 2 = hard: contact is fatal. 3 = nightmare: faster pursuers, fear rises quicker.
@@ -159,7 +164,9 @@ try {
   fatal.classList.remove('hidden');
   throw error;
 }
-renderer.setPixelRatio(LOW_STRAIN ? .8 : Math.min(window.devicePixelRatio || 1, lowFx ? 1 : 1.35));
+// v70: one sample per pixel, and the edges smoothed by the card (4x), instead of 1.8 times the pixels unsmoothed
+const BASE_RATIO = LOW_STRAIN ? .8 : Math.min(window.devicePixelRatio || 1, 1);
+renderer.setPixelRatio(BASE_RATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !LOW_STRAIN;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -281,6 +288,7 @@ if (!lowFx && FX_CLASSIC) { bokeh = new BokehPass(scene, camera, { focus: 4.5, a
 else if (!lowFx) {
   // the main render writes its depth into a texture on both of the composer's buffers (they swap)
   for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height);
+  composer.renderTarget2.samples = 4;              // the scene is always drawn into this one (see the loop)
   bokeh = new LensPass(scene, camera); composer.addPass(bokeh);
 }
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.34, 0.62, 0.78);
@@ -354,8 +362,66 @@ const GradeShader = {
       gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
     }`
 };
+// v70 — the last pass, all in one: the grade, the ink and paper of v64, and the engraving. The tooth of the paper
+// and the points of the burin come from one small texture instead of being worked out for every pixel.
+const PAPER_TEX = (() => {
+  const n = 256, d = new Uint8Array(n * n * 4), A = new Float32Array(n * n), hsh = (x, y, k) => { const v = Math.sin(((x % n + n) % n) * 127.1 + ((y % n + n) % n) * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const val = (x, y, c, k) => { const w = n / c, i = Math.floor(x / c), j = Math.floor(y / c), f = (t) => t * t * (3 - 2 * t), u = f(x / c - i), v = f(y / c - j), q = (a, b) => hsh((a + w) % w, (b + w) % w, k); return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; d[i] = 255 * (val(x, y, 4, 1) * .6 + val(x, y, 16, 2) * .4); d[i + 1] = 255 * val(x, y, 32, 3); d[i + 2] = 255 * hsh(x, y, 4); d[i + 3] = 255 * hsh(x, y, 5); }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+})();
+const FinalShader = {
+  uniforms: { tDiffuse: { value: null }, tPaper: { value: PAPER_TEX }, res: { value: new THREE.Vector2(1280, 720) }, time: { value: 0 }, strength: { value: .9 }, grade: { value: .6 }, smear: { value: 0 }, earth: { value: 0 }, amount: { value: .1 }, scene: { value: 0 }, engrave: { value: 0 }, lift: { value: 1 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    varying vec2 vUv; uniform sampler2D tDiffuse; uniform sampler2D tPaper; uniform vec2 res; uniform float time; uniform float strength; uniform float grade; uniform float earth; uniform float amount; uniform float scene; uniform float engrave; uniform float lift;
+    float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+    float at(vec2 o){ return lum(texture2D(tDiffuse, vUv + o).rgb); }
+    void main(){
+      vec2 px = 1.0 / res, P = vUv * res; float r = length(vUv - 0.5);
+      vec4 pap = texture2D(tPaper, P / 256.0), big = texture2D(tPaper, P / 900.0);
+      vec3 raw = texture2D(tDiffuse, vUv).rgb, col = raw;
+      // a shoulder: what is brighter than the scale is pressed back into it and goes a little to cream
+      float m = max(col.r, max(col.g, col.b)), sh = m < 0.55 ? m : 0.55 + 0.40 * (1.0 - exp(-(m - 0.55) / 1.1));
+      col *= sh / max(m, 0.0001);
+      col = mix(col, sh * (col.r > col.b ? vec3(1.0, 0.80, 0.54) : vec3(0.93, 0.97, 1.0)), smoothstep(0.7, 3.2, m) * 0.6);
+      // the lower middle opened up: the dark stays dark, but a face at the edge of a lamp can be read
+      { float q = max(col.r, max(col.g, col.b)); col *= mix(1.0, pow(max(q, 0.0004), -0.24) * 0.95, lift * (1.0 - smoothstep(0.45, 0.95, q))); }
+      float l = lum(col), warm = smoothstep(0.02, 0.22, col.r - col.b);
+      vec3 lead = mix(vec3(l), col, mix(0.62, 0.68, earth)) * mix(vec3(0.95, 1.0, 1.03), vec3(1.04, 1.0, 0.88), earth);
+      col = mix(col, lead, grade * (1.0 - warm * 0.75));
+      col += mix(vec3(0.003, 0.007, 0.010), vec3(0.009, 0.008, 0.005), earth) * (1.0 - smoothstep(0.0, 0.25, l)) * grade;
+      // ink and wash: faint in play, strong in a scene
+      if (amount > 0.01) {
+        float s = 1.0 + 0.6 * big.g, tl = at(px * s * vec2(-1.0, 1.0)), tr = at(px * s * vec2(1.0, 1.0)), bl = at(px * s * vec2(-1.0, -1.0)), br = at(px * s * vec2(1.0, -1.0));
+        float edge = smoothstep(0.05, 0.24, length(vec2(tr + br - tl - bl, tl + tr - bl - br))) * (0.55 + 0.45 * step(0.3, big.r)), l2 = lum(col);
+        float wound = smoothstep(0.08, 0.2, col.r - max(col.g, col.b) * 1.35) * smoothstep(0.07, 0.16, col.r);
+        col = mix(col, mix(mix(vec3(l2), col, 0.45) * vec3(1.03, 0.98, 0.9), col * vec3(1.12, 0.92, 0.9), wound), amount);
+        col *= 1.0 - smoothstep(0.55, 0.0, l2) * (pap.r - 0.5) * 0.16 * amount; col = mix(col, col * (0.86 + 0.28 * pap.r), amount * 0.5);
+        col = mix(col, vec3(0.05, 0.04, 0.036), edge * amount * 0.7);
+        float smoke = smoothstep(0.34, 0.8, r + (big.g - 0.5) * 0.16); col = mix(col, vec3(0.03, 0.025, 0.022), smoke * amount * (0.42 + scene * 0.3));
+      }
+      // the engraving: white paper, black ink, no grey. Points where the light thins out, lines of the burin where it
+      // turns, solid black where there is none; of the colours only what is wet stays
+      if (engrave > 0.005) {
+        float g = pow(clamp(lum(raw) * 2.6, 0.0, 1.0), 0.5), gx = at(vec2(px.x * 2.0, 0.0)) - at(vec2(-px.x * 2.0, 0.0)), gy = at(vec2(0.0, px.y * 2.0)) - at(vec2(0.0, -px.y * 2.0));
+        g = clamp(g + (g - 0.45) * 0.7 - clamp(length(vec2(gx, gy)) * 5.0, 0.0, 0.5) * 0.7, 0.0, 1.0);
+        float cell = max(2.6, res.y / 300.0); vec2 q = P / cell, id = floor(q), jit = texture2D(tPaper, (id + 0.5) / 256.0).ba; float d = length(fract(q) - 0.5 - (jit - 0.5) * 0.55);
+        float dots = smoothstep(-0.09, 0.09, d - sqrt(max(0.0, 1.0 - g)) * 0.74);
+        vec2 dir = normalize(vec2(-gy, gx) + vec2(0.0006, 0.0004)); float w = abs(fract(dot(P, vec2(-dir.y, dir.x)) / (cell * 1.25) + big.r * 1.2) - 0.5) * 2.0, lines = smoothstep(-0.14, 0.14, w - (1.0 - g) * 1.18);
+        float k = mix(dots, lines, smoothstep(0.012, 0.07, length(vec2(gx, gy)))); k *= smoothstep(0.035, 0.1, g); 
+        vec3 ink = mix(vec3(0.028, 0.024, 0.024), vec3(0.90, 0.875, 0.82) * (0.93 + 0.1 * pap.r), k);
+        float wet = smoothstep(0.02, 0.09, raw.r - max(raw.g, raw.b) * 1.9); ink = mix(ink, vec3(0.42, 0.022, 0.018) * (0.35 + 0.95 * k), wet * 0.8);
+        col = mix(col, ink, engrave);
+      }
+      col *= mix(1.0, smoothstep(1.0, 0.25, r), grade * 0.42);
+      float n = texture2D(tPaper, P / 256.0 + vec2(fract(time * 7.13), fract(time * 3.77))).b - 0.5; l = lum(col);
+      col += n * 0.042 * strength * (1.0 - engrave) * (0.35 + 0.65 * smoothstep(0.0, 0.3, l) * (1.0 - smoothstep(0.6, 1.0, l)));
+      gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
+    }`
+};
 // both names point at the one pass when merged: the loop sets time/strength on one and time/grade/smear on the other
-const glitchPass = new ShaderPass(FX_CLASSIC ? GlitchShader : GradeShader);
+const glitchPass = new ShaderPass(FX_CLASSIC ? GlitchShader : FinalShader);
 composer.addPass(glitchPass);
 const baconPass = FX_CLASSIC ? new ShaderPass(BaconShader) : glitchPass;
 if (FX_CLASSIC) composer.addPass(baconPass);
@@ -406,9 +472,9 @@ const InkShader = {
       gl_FragColor = vec4(c, 1.0);
     }`
 };
-const inkPass = new ShaderPass(InkShader); composer.addPass(inkPass);
-if (new URLSearchParams(location.search).get('ink') === '0') inkPass.enabled = false;
-const INK = { v: .4 };
+const inkPass = FX_CLASSIC ? new ShaderPass(InkShader) : glitchPass; if (FX_CLASSIC) composer.addPass(inkPass);
+const INK = { v: .1, e: 0, want: 0 };   // e: how far the picture has turned to engraving, want: how far a scene asks for
+function engrave(k) { INK.want = k; }
 const fleshPass = new ShaderPass(FleshShader); fleshPass.enabled = false; composer.addPass(fleshPass);
 // v50 — P-FRAMES. What SATRAGNOSIUM does to the eye: the picture stops refreshing in blocks, as a damaged
 // video stream does when the keyframes are lost and only the motion (P-frame) data keeps coming: old pixels
@@ -732,7 +798,7 @@ function updateLamps(t) {
     if (!l.flicker) continue;
     const n = Math.sin(t * .0021 + l.phase) * .5 + Math.sin(t * .0137 + l.phase * 3) * .3 + (Math.random() < .004 ? -2.2 : 0);
     const k = Math.max(.15, 1 + n * l.flicker);
-    l.light.intensity = l.base * k; l.bulb.emissiveIntensity = 2.6 * k;
+    l.light.intensity = l.base * k; if (l.bulb) l.bulb.emissiveIntensity = 2.6 * k;
   }
 }
 function addFog(group, count, span, color = 0xd6d9d6, seed = 10) {
@@ -1694,8 +1760,8 @@ function buildHome() {
   buildKitchenCorner(z);
   // ---- The harpsichord, a Flemish single-manual instrument at true scale, with its stool and tuning tools.
   buildHarpsichord(z.group, 7.05, -2.45);
-  addLamp(z.group, 6.1, 2.65, -1.6, { style: 'pendant', color: 0xffcf96, intensity: 4.5, distance: 8, flicker: .02 });
-  addLamp(z.group, 2.2, 2.65, 5.6, { style: 'pendant', color: 0xffc888, intensity: 2.4, distance: 8, flicker: .05 });
+  addLamp(z.group, 6.1, 2.65, -1.6, { style: 'pendant', color: 0xffdcae, intensity: 10, distance: 8, flicker: .02 });
+  addLamp(z.group, 2.2, 2.65, 5.6, { style: 'pendant', color: 0xffdcae, intensity: 8, distance: 8, flicker: .05 });
   // Lamp behind a painted window; its gold is deliberately false.
   addBox(z.group, 7.9, 2.2, -8.78, 2.0, 1.6, .1, M.warmLight, { castShadow: false });
   addBox(z.group, 7.9, 2.2, -8.66, 2.2, 1.8, .08, M.darkWood, { castShadow: false });
@@ -1852,33 +1918,20 @@ function updateChurchBell(dt){
 }
 function buildChurch() {
   const z = newZone('church', 0x1b1e1c, .034, { minX: -9, maxX: 9, minZ: -17, maxZ: 12 }, [0, 0, 9.2]);
-  addBox(z.group, 0, -.14, -2, 18, .28, 30, M.cobble);
-  // Nave walls, broken upper windows and apse.
-  const exposedNaveBrick=new THREE.Mesh(new THREE.PlaneGeometry(17.2,2.0),M.brick);exposedNaveBrick.position.set(0,1.0,-16.78);z.group.add(exposedNaveBrick);
-  addBox(z.group, -9, 3.2, -2, .35, 6.4, 30, M.wall); addBox(z.group, 9, 3.2, -2, .35, 6.4, 30, M.wall);
-  addBox(z.group, 0, 3.0, -17, 18, 6, .35, M.darkWall); addBox(z.group, -5.0, 2.2, 12, 8, 4.4, .35, M.wall); addBox(z.group, 5.0, 2.2, 12, 8, 4.4, .35, M.wall);
-  addBox(z.group, 0, 6.3, -2, 18, .25, 30, M.darkWall);
+  // v70: the nave itself is in church.js
   addBox(z.group, 0, .55, -14.4, 3.6, 1.1, 1.1, M.marble);
   addCandle(z.group, -1.2, 1.13, -14.4, false, true);
   addCandle(z.group, 0, 1.13, -14.4, false, true);
   addCandle(z.group, 1.2, 1.13, -14.4, false, true);
   addLook(z.group,0,1.25,-14.85,'The altar','Under the cloth is a butcher’s key. On top of it sits a glass of pump water. Nobody has drunk from it.');
-  // A row of broken high windows admits cold vertical light.
-  for (let side of [-1, 1]) for (let i = 0; i < 4; i++) {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.2), new THREE.MeshBasicMaterial({ color: 0x99a5a4, transparent: true, opacity: .13, side: THREE.DoubleSide }));
-    win.position.set(side * 8.78, 4.55, -12 + i * 6); win.rotation.y = side * Math.PI / 2; z.group.add(win);
-  }
   // Pews, altar, rood beam and an organ that has not been maintained.
   for (let row = 0; row < 5; row++) for (let side of [-1, 1]) {
     const x = side * 3.5, zz = 5 - row * 3.7;
-    addBench(z.group, x, zz, 0);
-    z.solids.push({ minX: x - .9, maxX: x + .9, minZ: zz - .28, maxZ: zz + .28 });   // v49: the pews are solid
+    const px = side * 3.35; z.solids.push({ minX: px - 1.2, maxX: px + 1.2, minZ: zz - .32, maxZ: zz + .32 });   // v49: the pews are solid
   }
   addBox(z.group, 0, 1.12, -12.0, 4.7, 1.25, 1.6, M.darkWood);
   addBox(z.group, 0, 1.82, -12.0, 5.0, .14, 1.8, M.gold);
   buildChurchInterior(z);
-  addBox(z.group, -5.9, 1.5, -13, 3.0, 2.7, 1.4, M.darkWood);
-  for (let i = 0; i < 9; i++) addBox(z.group, -7.1 + i * .3, 1.65, -12.25, .055, 2.15, .06, M.gold);
   // Candles and red sanctuary light.
   for (let i = 0; i < 6; i++) addBox(z.group, -2.1 + i * .85, 2.12, -11.3, .055, .58, .055, M.wood);
   addLight(z.group, 0xffa35b, 2.2, 6, 0, 2.55, -11.3);
@@ -1889,7 +1942,7 @@ function buildChurch() {
   // v60: the bell rope is no longer a scene.
   addClueMesh(z.group,new THREE.Vector3(storyRef.lectern.x,storyRef.lectern.y,storyRef.lectern.z),'Mass Register','The page lists a sequence of stations. The numbering jumps from the eleventh to the fourteenth. On the reverse: “no funeral.”','mass','book',{requiresFlag:'talked-remo',blockedHint:'Speak with Don Remo before examining the Mass Register.'});
   addDoor(z.group,0,11.9,'the churchyard','road',[0,0,-29],false,{style:'roman'});
-  z.mist = addFog(z.group, 38, 36, 0xb7bcb8, 67);
+  z.mist = addFog(z.group, 12, 36, 0x8f999c, 67);
   // v49: the altar table and the marble altar are solid: Tobia walks round them, not through them
   z.solids.push({ minX: -2.5, maxX: 2.5, minZ: -12.9, maxZ: -11.1 }, { minX: -1.8, maxX: 1.8, minZ: -14.95, maxZ: -13.85 });
   z.solids.push({ minX: -9, maxX: -8.7, minZ: -17, maxZ: 12 }, { minX: 8.7, maxX: 9, minZ: -17, maxZ: 12 }, { minX: -9, maxX: 9, minZ: -17.3, maxZ: -17 }, { minX: -9, maxX: -5, minZ: 11.7, maxZ: 12 }, { minX: 5, maxX: 9, minZ: 11.7, maxZ: 12 });
@@ -3218,9 +3271,9 @@ function updateDayNight(dt,t) {
   const night=1-sun;dayNightBlend=night;
   const isOutside=currentZone==='road'||currentZone==='ruin';
   for(const z of Object.values(zones)){
-    z.ambient.intensity=z.name==='road' ? .4+sun*.36 : z.name==='ruin' ? .24+sun*.46 : z.name==='abattoir' ? .14+sun*.05 : z.name==='darkroom' ? 2.4*(1-DARK.k)+.01 : z.name==='pastorale' ? 1.1 : z.name==='provinciale' ? .62 : z.name==='home'||z.name==='church' ? .3+sun*.14 : .2+sun*.16;
-    if(z.name==='provinciale')z.ambient.color.setHex(0x978468);else if(isOutside)z.ambient.color.lerpColors(ambientNightColor,ambientDayColor,sun);else z.ambient.color.setHex(0x77736a);
-    z.moon.intensity=z.name==='road' ? .2+night*.66 : z.name==='ruin' ? .14+night*.48 : z.name==='provinciale' ? .3 : .22;
+    z.ambient.intensity=z.name==='road' ? .4+sun*.36 : z.name==='ruin' ? .5+sun*.4 : z.name==='abattoir' ? .14+sun*.05 : z.name==='darkroom' ? 2.4*(1-DARK.k)+.01 : z.name==='pastorale' ? 1.1 : z.name==='provinciale' ? .62 : z.name==='church' ? .62+sun*.2 : z.name==='home' ? .62+sun*.14 : z.name==='forest' ? 1.5 : z.name==='cellar' ? .55 : .3+sun*.16;
+    if(z.name==='provinciale'||z.name==='forest')z.ambient.color.setHex(0x7c94b4);else if(isOutside)z.ambient.color.lerpColors(ambientNightColor,ambientDayColor,sun);else z.ambient.color.setHex(0x77736a);
+    z.moon.intensity=z.name==='road' ? .2+night*.66 : z.name==='ruin' ? .14+night*.48 : z.name==='provinciale' ? .3 : z.name==='forest' ? .8 : .22;
     if(isOutside)z.moon.color.lerpColors(moonNightColor,moonDayColor,sun);else z.moon.color.setHex(0xc0b49c);
   }
   if(isOutside){
@@ -3234,7 +3287,7 @@ function updateDayNight(dt,t) {
   audio?.setDayNight(night);
   const wind=.5+Math.sin(t*.00013)*.5;
   for(const tree of windTrees){if(!tree.parent)continue;const a=Math.sin(t*.0007+tree.userData.windPhase)*(.008+wind*.018);tree.rotation.z=a;tree.rotation.x=Math.cos(t*.00053+tree.userData.windPhase)*.012;}
-  for(const plant of cropPlants){if(!plant.parent)continue;const sway=Math.sin(t*.0011+plant.userData.windPhase)*plant.userData.windBase;plant.rotation.z=sway;plant.userData.leaves.forEach((leaf,i)=>{leaf.rotation.z=(i%2?1:-1)*(.5+sway);});}
+  for(const plant of cropPlants){if(!plant.parent)continue;const sway=Math.sin(t*.0011+plant.userData.windPhase)*plant.userData.windBase;plant.rotation.z=sway;}   // v70: the plant moves as one piece (its leaves were 1,400 separate drawings)
   for(const leaf of leafSpecks){leaf.position.x+=Math.sin(t*.0003+leaf.position.z)*dt*.09;leaf.position.z+=Math.cos(t*.00025+leaf.position.x)*dt*.06;}
 }
 function updateWeather(dt,t){
@@ -3455,7 +3508,7 @@ function bindSlider(key, fmt) {
 }
 const pct = v => `${Math.round(v * 100)}%`;
 { const a = $('set-assist'), o = $('out-assist'); if (a) { a.checked = !!SETTINGS.assist; o.textContent = a.checked ? 'ON' : 'OFF'; a.addEventListener('change', () => { SETTINGS.assist = a.checked; o.textContent = a.checked ? 'ON' : 'OFF'; saveSettings(); applyHouseHand(); updateMissions(); }); } }
-bindSlider('master', pct); bindSlider('music', pct); bindSlider('sfx', pct); bindSlider('sens', v => `${v.toFixed(2)}×`);
+bindSlider('master', pct); bindSlider('music', pct); bindSlider('sfx', pct); bindSlider('sens', v => `${v.toFixed(2)}×`); bindSlider('fps', v => ['30', '60', 'AS THE SCREEN'][v]);
 renderDifficulty();
 function openSettings() { if (journalOpen || gameEnded && gameStarted) return; settingsOpen = true; keys.clear(); controls.unlock(); $('settings').classList.add('active'); }
 function closeSettings() { settingsOpen = false; $('settings').classList.remove('active'); if (gameStarted && !gameEnded && !dialogueOpen) requestMouseLock(); }
@@ -3500,7 +3553,7 @@ window.addEventListener('keydown', (e) => {
   if (gameStarted && !gameEnded && society && !e.repeat && !dialogueOpen && !journalOpen && !settingsOpen && !bench && society.onKey(e.code)) { e.preventDefault(); return; }
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && !dialogueOpen && !society?.S?.ui && performance.now() < LINES.until) { LINES.until = 0; clearTimeout(LINES.timer); pumpLines(); }
   if (e.code === 'KeyF' && !e.repeat && playerInputEnabled()) toggleFlashlight();
-  if (e.code === 'KeyQ' && !e.repeat && gameStarted && !gameEnded) { ERR.until = performance.now() + 6000; OBJ.until = performance.now() + 6000; renderErrands(); }
+  if (e.code === 'KeyQ' && !e.repeat && gameStarted && !gameEnded) { recallNotebook(); }
   if (e.code === 'KeyM' && !e.repeat) audio.toggle();
   if (e.code === 'KeyP' && !e.repeat) { settingsOpen ? closeSettings() : openSettings(); }
   if (e.code === 'Space' && !e.repeat && storyScene && storyScene.skippable !== false && storyScene.type !== 'hold') { e.preventDefault(); skipStoryScene(); }
@@ -3843,13 +3896,43 @@ function nextLine(st) {
   return n[0].toUpperCase() + n.slice(1) + '.';
 }
 let missionsPrimed = false, missionTick = 0; const seenSteps = new Set();
+// v70: everything about progress is in the notebook. The night keeps its own list (a step can leave missionSteps
+// once it is done, so what has been seen is remembered with the time it was over); the screen only gets the box
+// that says something new was written. What cannot wait for a book (hide, run, keep still) is a line of its own.
+const NIGHT = { known: new Map(), stepId: null, clues: 0, urgent: '' };
+function nightTick() {
+  for (const m of missionSteps()) { const k = NIGHT.known.get(m.id); if (!k) NIGHT.known.set(m.id, { id: m.id, phase: m.phase, done: m.done, over: false, clock: '' }); else { k.phase = m.phase; k.done = m.done; } }
+  for (const k of NIGHT.known.values()) if (!k.over && k.done()) { k.over = true; k.clock = missionsPrimed ? $('clock')?.textContent || '' : ''; }
+}
+function nightPage() {
+  const st = currentStep(), P = notebook.PAST, L = notebook.LEADS, live = new Set(st?.ids || [st?.id]), ids = new Set(), items = [];
+  for (const k of NIGHT.known.values()) { const t = k.over ? P[k.id] : (L[k.id]?.n || { 'empty-chair': 'the table. They are all looking at his chair', porch: 'the porch: the watch, the step, the wet footprints' }[k.id]); if (!t || ids.has(t) || !k.over && !live.has(k.id)) continue; ids.add(t); items.push({ id: k.id, phase: k.phase, t, done: k.over, now: k.id === st?.id, clock: k.clock }); }
+  items.sort((a, b) => a.phase - b.phase || b.done - a.done || (a.clock < b.clock ? -1 : 1));
+  const at = Math.min(...items.filter(i => !i.done).map(i => i.phase), 99), acts = []; let from = 0;
+  for (const A of notebook.ACTS) { const mine = items.filter(i => i.phase >= from && i.phase <= A.upTo); from = A.upTo + 1; if (!mine.length || (at < 99 && mine[0].phase > Math.max(at, 0) && !mine.some(i => i.done))) continue; acts.push({ t: A.t, over: at > A.upTo && at < 99 ? A.over : '', items: mine }); }
+  const rec = darkroomFindCount();
+  return { now: st ? notebook.plain(st.text) : '', told: st && !st.urgent ? (notebook.NB.notes.filter(n => n.kind === 'lead' && !n.struck && n.step === st.id && n.from !== 'tobia').map(n => `${notebook.nm(n.from)} told me.`)[0] || '') : '',
+    acts, done: items.filter(i => i.done), found: Object.entries(notebook.FOUND).map(([id, t]) => ({ t, got: collected.has(id) })), records: has('altar-lit') || rec ? [rec, DARK_RECORDS.length] : null,
+    asks: ERR.rows.map(r => ({ who: r.who.charAt(0) + r.who.slice(1).toLowerCase() + ':', t: r.text, over: ERR_CLOSED.test(r.tag || ''), bad: /TRAP|DECIDED/.test(r.tag || ''), tag: /WATCHED/.test(r.tag || '') ? 'somebody is watching this' : ERR_CLOSED.test(r.tag || '') ? r.tag.split(' ')[0].toLowerCase() : /TRAP|DECIDED/.test(r.tag || '') ? 'don’t' : '' })).sort((a, b) => a.over - b.over) };
+}
 function updateMissions() {
-  if (gameStarted) for (const m of missionSteps()) if (m.done() && !seenSteps.has(m.id)) { seenSteps.add(m.id); if (missionsPrimed && SETTINGS.assist) showToast('OBJECTIVE COMPLETE'); }
-  missionsPrimed = gameStarted;
+  if (gameStarted) { for (const m of missionSteps()) if (m.done()) seenSteps.add(m.id); nightTick(); }
   const el = $('objective-text'), st = currentStep(); const text = st ? (st.urgent || !notebook || SETTINGS.assist || !nbUI ? st.text : nextLine(st)) : null;
   const nb = $('notebook-button'); if (nb && notebook) { const n = notebook.unread(); nb.querySelector('em').textContent = n ? String(n) : ''; nb.classList.toggle('has-new', n > 0); }
   if (text && el.textContent !== text) el.textContent = text;
+  if (nbUI && gameStarted && st) {
+    if (collected.size > NIGHT.clues) { NIGHT.clues = collected.size; if (missionsPrimed) nbUI.notify(`Something found. ${collected.size} of ${clueCount}.`, 'found'); }
+    if (st.urgent) { if (st.text !== NIGHT.urgent) { NIGHT.urgent = st.text; urgentLine(st.text); } }
+    else { if (NIGHT.urgent) { NIGHT.urgent = ''; urgentLine(''); } if (st.id !== NIGHT.stepId) { if (NIGHT.stepId && missionsPrimed) nbUI.notify('Tobia wrote down what comes next.', 'next'); NIGHT.stepId = st.id; } }
+  }
+  missionsPrimed = gameStarted;
   applyHouseHand();
+}
+let urgentTimer = null;
+function urgentLine(t, ms) {
+  let el = $('urgent'); if (!el) { el = document.createElement('div'); el.id = 'urgent'; $('hud').appendChild(el); }
+  clearTimeout(urgentTimer); if (!t) { el.classList.remove('visible'); return; }
+  el.textContent = t; el.classList.add('visible'); urgentTimer = setTimeout(() => el.classList.remove('visible'), ms || Math.max(5200, 2200 + t.length * 60));
 }
 function triggerCemeteryAmbush(){
  if(gameEnded||storyFlags.has('cemetery-shot'))return;
@@ -4157,8 +4240,8 @@ function buildCar(color=0x46525a) {
   // the nose: short, sloping down to the bumper
   const hood=roundedHousing(1.62,.22,1.0,.2,paint,.07);hood.position.set(0,.95,-1.3);hood.rotation.x=-.13;g.add(hood);
   // a tall glasshouse that runs almost to the tail, the roof dropping into a near-vertical hatch
-  const cabin=roundedHousing(1.5,.66,2.3,.2,glass,.05);cabin.position.set(0,1.24,.36);g.add(cabin);
-  const roof=roundedHousing(1.46,.09,2.05,.12,paint,.04);roof.position.set(0,1.59,.4);g.add(roof);
+  const cabin=roundedHousing(1.5,.66,2.3,.2,glass,.05);cabin.position.set(0,1.24,.36);cabin.userData.oldDash=true;g.add(cabin);
+  const roof=roundedHousing(1.46,.09,2.05,.12,paint,.04);roof.position.set(0,1.59,.4);roof.userData.oldDash=true;g.add(roof);
   const hatch=roundedHousing(1.48,.6,.12,.08,paint,.03);hatch.position.set(0,1.02,1.79);hatch.rotation.x=.12;g.add(hatch);
   const rearGlass=new THREE.Mesh(new THREE.PlaneGeometry(1.22,.42),glass);rearGlass.position.set(0,1.3,1.62);rearGlass.rotation.x=.32;g.add(rearGlass);
   for(const side of [-1,1]){
@@ -4191,7 +4274,7 @@ function buildCar(color=0x46525a) {
     wheels.push(wheel);
     const arch=new THREE.Mesh(new THREE.TorusGeometry(.36,.035,5,16,Math.PI),plastic);arch.position.set(x*1.08,.34,zp);arch.rotation.y=Math.PI/2;g.add(arch);
   }
-  const dash=roundedHousing(1.38,.18,.26,.06,mat(0x171815,.88),.02);dash.position.set(0,1.03,-.62);g.add(dash);
+  const dash=roundedHousing(1.38,.18,.26,.06,mat(0x171815,.88),.02);dash.position.set(0,1.03,-.62);dash.userData.oldDash=true;g.add(dash);
   const steering=new THREE.Mesh(new THREE.TorusGeometry(.2,.016,6,24),mat(0x1a1714,.5));steering.position.set(-.32,1.20,-.35);steering.rotation.x=.35;g.add(steering);
   const seatMat=mat(0x302c27,.95,{map:TEX.wood});for(const side of [-1,1]){
     const seat=roundedHousing(.55,.62,.60,.13,seatMat,.035);seat.position.set(side*.42,.56,.58);g.add(seat);
@@ -5122,10 +5205,14 @@ function updateHud(dt) {
   $('coords').textContent = currentZone === 'road' ? '45° 02′ N — 10° 41′ E' : ({ home: '45° 02′ N — 10° 41′ E', church: '45° 02′ N — 10° 41′ E', ruin: '45° 02′ N — 10° 41′ E', cellar: '45° 02′ N — 10° 41′ E', abattoir: '45° 02′ N — 10° 41′ E' })[currentZone];
 }
 let previousTargetId = '';
+// v70 — see batch.js and pace.js
+const batcher = createBatcher({ scene, enabled: !new URLSearchParams(location.search).has('nobatch') });
+const pacer = createPacer({ renderer, settings: () => SETTINGS, low: LOW_STRAIN, maxScale: BASE_RATIO, fixed: TEST_MODE, setScale: (k) => { renderer.setPixelRatio(k); composer.setPixelRatio(k); } });
+scene.matrixAutoUpdate = false;   // otherwise it forces every hidden place to be worked out again, every frame
 let _lastFrame = 0;
 function loop() {
   requestAnimationFrame(loop);
-  if (LOW_STRAIN) { const n = performance.now(); if (n - _lastFrame < 31) return; _lastFrame = n; }   // v40: half the frames, half the heat
+  const calm = !gameStarted || gameEnded || journalOpen || settingsOpen || docOpen || !!nbUI?.open; if (!pacer.due(performance.now(), calm)) return;   // v70: 60 a second at the most, 24 under an open page
   const _cpu0 = PROF ? performance.now() : 0;
   const dt = Math.min(clock.getDelta(), .04); const t = performance.now();
   if (gameStarted && !gameEnded) {
@@ -5141,17 +5228,20 @@ function loop() {
   audio.setTension(Math.max(dread, presence * .9)); updateLens(dt); updateZoom(dt);
   glitchPulse = Math.max(0, glitchPulse - dt * 1.45);
   glitchPass.uniforms.time.value = t * .001;
-  baconPass.uniforms.time.value = t * .001; baconPass.uniforms.grade.value = .6 + dread * .15; if (baconPass.uniforms.earth) baconPass.uniforms.earth.value = ({ road: 1, forest: 1, provinciale: .8, ruin: .55 })[currentZone] ?? 0;
+  baconPass.uniforms.time.value = t * .001; baconPass.uniforms.grade.value = .6 + dread * .15; if (baconPass.uniforms.earth) baconPass.uniforms.earth.value = ({ road: 1, forest: 1, provinciale: .12, ruin: .55 })[currentZone] ?? 0;
   glitchPass.uniforms.strength.value = .9 + dread * .4;
   { const cut = !!storyScene && storyScene.type !== 'hold', viol = !!PERIL.reflex || (society?._req?.scene === 'strike' || society?._req?.scene === 'dead');
-    const want = viol ? .5 : cut ? .4 : .16; INK.v += (want - INK.v) * Math.min(1, (t - (INK.t ?? t)) * .0015); INK.t = t; INK.s = (INK.s ?? 0) + ((cut ? 1 : 0) - (INK.s ?? 0)) * .02;
-    const U = inkPass.uniforms; U.amount.value = INK.v; U.scene.value = INK.s; U.time.value = t * .001; renderer.getDrawingBufferSize(U.res.value); }
+    const want = viol ? .45 : cut ? .3 : .07; INK.v += (want - INK.v) * Math.min(1, (t - (INK.t ?? t)) * .0015); INK.t = t; INK.s = (INK.s ?? 0) + ((cut ? 1 : 0) - (INK.s ?? 0)) * .02;
+    const U = inkPass.uniforms; U.amount.value = INK.v; U.scene.value = INK.s; U.time.value = t * .001; renderer.getDrawingBufferSize(U.res.value);
+    if (U.engrave) { if (!storyScene && !viol) INK.want = 0; INK.e += (INK.want - INK.e) * Math.min(1, dt * (INK.want > INK.e ? 9 : 1.6)); if (INK.e < .004) INK.e = 0; U.engrave.value = INK.e; } }
   { const fa = society?.distort || 0; fleshPass.uniforms.amount.value = fa; fleshPass.uniforms.time.value = t * .001; fleshPass.enabled = fa > .004; }
   bloom.strength = .24 + dread * .15; bloom.threshold = .78 - dread * .12;
   storyTick(dt, t);
-  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateErrandsVis(); updateSession(); updateAttention(dt); updateFish(dt); updateMosh(dt);
-  padania?.tick(dt, elapsed, dread); lightBudget(dt); shadowTick();
-  perilCamPre(t); emptying?.renderPre(); composer.render(); emptying?.renderPost(); perilCamPost();
+  updateReflex(dt); updateLurch(dt); woundTick(dt); updateSplat(dt); updateSession(); updateAttention(dt); updateFish(dt); updateMosh(dt);
+  padania?.tick(dt, elapsed, dread); dressing?.tick(dt, elapsed, currentZone); lightBudget(dt); shadowTick();
+  if (zone && zone.group !== loop.zg) { loop.zg = zone.group; batcher.enter(zone.group); } for (const k in zones) zones[k].group.matrixWorldAutoUpdate = zones[k].group.visible; batcher.tick(dt);
+  if (!FX_CLASSIC) { composer.readBuffer = composer.renderTarget2; composer.writeBuffer = composer.renderTarget1; }
+  perilCamPre(t); emptying?.renderPre(); if (!PROF) pacer.begin(); composer.render(); if (!PROF) pacer.end(); emptying?.renderPost(); perilCamPost(); pacer.tick(t, dt, calm);
   PROF?.frame(performance.now() - _cpu0);
 }
 window.addEventListener('resize', () => {
@@ -5398,7 +5488,7 @@ function buildHarpsichord(group, x, zFront) {
 function buildChurchInterior(z) {
   const g = z.group;
   // A real rood beam across the nave, with its crucifix; Dario's Mass happens beneath it.
-  addBox(g, 0, 4.75, -10.6, 17.6, .34, .36, M.darkWood);
+  addBox(g, 0, 4.75, -10.6, 10.1, .34, .36, M.darkWood);
   const cross = new THREE.Group(); cross.position.set(0, 4.1, -10.6); g.add(cross); storyRef.roodCross = cross;
   addBox(cross, 0, 0, 0, .16, 1.5, .12, M.darkWood); addBox(cross, 0, .35, 0, .9, .14, .12, M.darkWood);
   tubeBetween(cross, [0, .75, 0], [0, .48, 0], .008, M.black, 4);
@@ -5418,7 +5508,7 @@ function buildChurchInterior(z) {
   for (let r = 0; r < 2; r++) for (let k = -2; k <= 2; k++) addPlasticChair(g, k * .78, -8.4 + r * 1.0, Math.PI);
   // Candle stands and sconces: warm pools of light along the walls.
   for (const sx of [-1, 1]) {
-    for (const zz of [-6, 2]) addLamp(g, sx * 8.6, 2.7, zz, { style: 'lantern', rotY: sx > 0 ? -Math.PI / 2 : Math.PI / 2, color: 0xffb066, intensity: 4.5, distance: 12, flicker: .08 });
+    for (const zz of [-6, 2]) addLamp(g, sx * 8.6, 2.7, zz, { style: 'lantern', rotY: sx > 0 ? -Math.PI / 2 : Math.PI / 2, color: 0xffc48a, intensity: 13, distance: 12, flicker: .08 });
   }
   addLamp(g, 0, 5.4, -13.2, { style: 'pendant', color: 0xff6a3a, intensity: 4, distance: 12, shadow: false, flicker: .04 });
   addLook(g, 0, 4.2, -10.4, 'The rood beam', 'The beam that crosses the nave, black with smoke. Fresh rope burns on the wood, and the crucifix has been turned to face the wall.', 3.2);
@@ -6540,12 +6630,15 @@ function buildTobiaCar(g) {
   const chrome = mat(0x9a9d96, .25, { metalness: .85 }), red = new THREE.MeshStandardMaterial({ color: 0x4a0a08, emissive: 0xff2010, emissiveIntensity: .2, roughness: .3 });
   for (const s of [-1, 1]) { const mir = new THREE.Mesh(new THREE.BoxGeometry(.06, .11, .17), mat(0x2a2c2c, .8)); mir.position.set(s * .93, 1.12, -.62); car.add(mir); }
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.52, .12), new THREE.MeshStandardMaterial({ map: plateTexture('BK 417 PT') })); plate.position.set(0, .62, 1.97); car.add(plate);
-  const dashGlow = new THREE.Mesh(new THREE.PlaneGeometry(.36, .1), new THREE.MeshBasicMaterial({ color: 0x1a1408 })); dashGlow.position.set(-.32, 1.1, -.48); dashGlow.rotation.x = -.6; car.add(dashGlow);
-  const heads = []; for (const s of [-1, 1]) { const sl = new THREE.SpotLight(0xfff0cc, 0, 34, .42, .5, 1.2); sl.position.set(s * .62, .72, -1.95); sl.target.position.set(s * .9, -.4, -16); sl.visible = false; car.add(sl, sl.target); heads.push(sl); }
+  const dashGlow = new THREE.Mesh(new THREE.PlaneGeometry(.36, .1), new THREE.MeshBasicMaterial({ color: 0x1a1408 })); dashGlow.position.set(-.32, 1.1, -.48); dashGlow.rotation.x = -.6; dashGlow.userData.oldDash = true; car.add(dashGlow);
+  const heads = []; for (const s of [-1, 1]) { const sl = new THREE.SpotLight(0xf3f3ff, 0, 34, .42, .5, 1.2); sl.position.set(s * .62, .72, -1.95); sl.target.position.set(s * .9, -.4, -16); sl.visible = false; car.add(sl, sl.target); heads.push(sl); }
   car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const solid = { minX: 2.65, maxX: 4.55, minZ: 48.0, maxZ: 52.0 }; zones.road.solids.push(solid);
   const marker = new THREE.Mesh(new THREE.SphereGeometry(.12, 6, 5), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); marker.position.set(-1.0, 1.0, .3); car.add(marker);
-  storyRef.tobiaCar = { car, heads, dashGlow, solid, at: 'lane', marker };
+  // v70: the inside of it (cabin.js), and a wheel with a hub and spokes
+  const cabin = furnishCar(car, { box: worldBox, mat }), wheel = car.children.find(o => o.geometry?.type === 'TorusGeometry' && Math.abs(o.geometry.parameters.radius - .2) < 1e-3);
+  if (wheel) { const pl = mat(0x222428, .7); const hub = new THREE.Mesh(new THREE.CylinderGeometry(.062, .07, .035, 20), pl); hub.rotation.x = Math.PI / 2; wheel.add(hub); for (const a of [0, Math.PI, -Math.PI / 2]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.15, .034, .014), pl); sp.position.set(Math.cos(a) * .125, Math.sin(a) * .125, 0); sp.rotation.z = a; wheel.add(sp); } }
+  storyRef.tobiaCar = { car, heads, dashGlow, solid, at: 'lane', marker, cabin, wheel };
   zones.road.interactables.push({ id: 'tobia-car', type: 'story', object: marker, point: new THREE.Vector3(2.6, 1.0, 50.3), radius: 2.6, prompt: '[ E ] GET INTO YOUR CAR', run: startDrive });
 }
 function updateCarEntry() {
@@ -6558,13 +6651,13 @@ function startDrive() {
   keys.clear(); activeTarget = null; $('prompt').classList.remove('visible');
   const mode = c.at === 'lane' ? 'lane' : 'porch';
   storyScene = { type: 'drive', t: 0, dur: mode === 'lane' ? 21 : 15, mode, lines: [], i: 0, from: playerAnchor.position.clone(), fromRot: camera.rotation.y, startZ: c.car.position.z, eng: null, flags: {} };
-  setCinema(true);
+  setCinema(true); c.cabin.show(true); if (c.wheel) { c.wheel.position.set(-.42, 1.0, .06); c.wheel.rotation.x = .5; }
 }
 function updateDrive(s, dt) {
   const c = storyRef.tobiaCar, car = c.car, F = s.flags;
   if (s.skip && !F.skipped) { F.skipped = true; s.t = Math.max(s.t, s.dur - .6); if (s.mode === 'lane') car.position.z = 9; }
   // Seat position in the car's frame: driver on the left.
-  const seatLocal = new THREE.Vector3(-.4, 1.12, .5), seat = seatLocal.clone().applyMatrix4(car.matrixWorld);
+  const seatLocal = new THREE.Vector3(-.4, 1.42, .66), seat = seatLocal.clone().applyMatrix4(car.matrixWorld);
   const enter = THREE.MathUtils.smoothstep(s.t, 0, 1.1);
   playerAnchor.position.set(0, 0, 0);
   const from = s.from.clone().setY(1.63);
@@ -6575,7 +6668,7 @@ function updateDrive(s, dt) {
   if (s.t >= 1.2 && !F.door) { F.door = true; audio?.knock(); audio?.mechanicalNoise(.18, 900, 2, .2, -.3); }
   if (s.t >= 1.7 && !F.key) { F.key = true; audio?.mechanicalNoise(.06, 4200, 6, .15, -.1); }
   if (s.t >= 2.0 && !F.crank) { F.crank = true; audio?.starter(); }
-  if (s.t >= 3.4 && !s.eng && s.mode === 'lane') { s.eng = audio?.engineStart(); F.rpm = 900; c.heads.forEach(h => { h.intensity = 60; h.visible = true; }); c.dashGlow.material.color.set(0xd88a2a); glitchPulse = .4; }
+  if (s.t >= 3.4 && !s.eng && s.mode === 'lane') { s.eng = audio?.engineStart(); F.rpm = 900; c.heads.forEach(h => { h.intensity = 420; h.distance = 70; h.angle = .5; h.visible = true; }); c.dashGlow.material.color.set(0xd88a2a); glitchPulse = .4; }
   if (s.mode === 'lane') {
     // Drive down the lane to the farmhouse. The fog closes behind you.
     const k = THREE.MathUtils.smoothstep(s.t, 5.2, 15.5);
@@ -6598,7 +6691,10 @@ function updateDrive(s, dt) {
     if (s.t >= 10.2 && !F.l2) { F.l2 = true; storyLine('Tobia: Walter’s van is on the verge, headlights on. Nobody is in it. I stay.'); storyFlags.add('car-dead'); }
     const look = THREE.MathUtils.smoothstep(s.t, 9.4, 10.6) - THREE.MathUtils.smoothstep(s.t, 12.5, 13.8); yaw += look * 2.15; pitch += look * .04;
   }
+  // the car has moved since the seat was measured: the eye goes with it, not a frame behind
+  if (enter >= 1) { car.updateMatrixWorld(true); camera.position.copy(seatLocal).applyMatrix4(car.matrixWorld); camera.position.x += (Math.random() - .5) * shake; camera.position.y += (Math.random() - .5) * shake * 1.4; }
   camera.rotation.set(pitch, yaw, car.rotation.z * 2);
+  c.cabin.update(dt, { on: s.eng || (s.t > 1.9 && s.t < s.dur - 3), dim: s.eng ? 0 : .6, v: Math.abs(car.position.z - (F.z0 ?? car.position.z)) / Math.max(dt, .001), rpm: s.eng ? F.rpm : 0, lean: car.rotation.z * 6, radio: F.radio && s.t < 11.5 ? 'FM 98.5' : '-- . -', clock: '21:04' }); F.z0 = car.position.z;
   updateCarEntry();
   if (s.t >= s.dur) endDrive(s);
 }
@@ -6612,7 +6708,7 @@ function parkedVan(car) {
   return v;
 }
 function endDrive(s) {
-  const c = storyRef.tobiaCar; s.eng?.stop();
+  const c = storyRef.tobiaCar; s.eng?.stop(); c.cabin.show(false);
   if (s.mode === 'lane') { c.at = 'porch'; c.car.position.z = 9; } else { c.car.position.z = s.startZ + 1.6; }
   c.car.rotation.set(0, 0, 0); updateCarEntry(); c.heads.forEach(h => { h.intensity = 0; h.visible = false; });
   storyScene = null; setCinema(false); playerAnchor.position.set(c.car.position.x - 1.9, 0, c.car.position.z + .4); camera.position.set(0, 1.63, 0); camera.rotation.set(-.05, 0, 0); resetLook();
@@ -7038,8 +7134,6 @@ function applyHouseHand() {
   const lean = houseLean(), houseHand = house.accordo >= 2 && lean >= 2, ownHand = house.rifiuto >= 2 && lean <= -2;
   document.body.classList.toggle('hand-house', houseHand);
   document.body.classList.toggle('hand-own', ownHand);
-  const label = document.querySelector('#objective .micro-label');
-  if (label) label.textContent = SETTINGS.assist ? 'OBJECTIVE' : houseHand ? 'WHAT WE DO NEXT' : ownHand ? 'WHAT I WILL DO' : 'NOTEBOOK';
 }
 
 // ---- Meeting people: the journal keeps a page for each ----------------------
@@ -7928,7 +8022,13 @@ function addLightShaft(group, from, to, radius, color = 0xffd9a0, opacity = .06)
   m.position.copy(from).add(to).multiplyScalar(.5); m.lookAt(to); m.rotateX(-Math.PI / 2); group.add(m);
   shafts.push({ m, base: opacity * 1.6, ph: Math.random() * 6, shader: true }); return m;
 }
-const shafts = [];
+const shafts = []; let dressing = null;
+// brick showing through the plaster at the foot of a wall: its upper edge is eaten away
+function dampBrick(brick, seed) {
+  const m = brick.clone(); m.transparent = true; m.map = brick.map.clone(); m.map.repeat?.set(13, .6); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; if (m.normalMap) { m.normalMap = m.normalMap.clone(); m.normalMap.repeat.set(13, .6); m.normalMap.wrapS = m.normalMap.wrapT = THREE.RepeatWrapping; }
+  m.alphaMap = canvasTex(1024, 128, (c, w, h) => { let st = seed * 811 + 5000; const r = () => ((st = (st * 9301 + 49297) % 233280) / 233280); c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.filter = 'blur(1.5px)'; c.beginPath(); c.moveTo(0, h); let y = 60; for (let x = 0; x <= w; x += 9) { y = Math.max(12, Math.min(118, y + (r() - .5) * 30)); c.lineTo(x, y); } c.lineTo(w, h); c.fill(); });
+  m.alphaMap.colorSpace = THREE.NoColorSpace; m.depthWrite = false; return m;
+}
 function buildLightingV8() {
   const R = zones.road.group;
   // The porch: the man under the lamp is the first frame of the game.
@@ -7945,7 +8045,7 @@ function buildLightingV8() {
     tubeBetween(ch, [0, .55, 0], [0, 1.2, 0], .01, iron, 4);
     const wax = v7mat(0xe4dcc6, .7), fl = new THREE.MeshStandardMaterial({ color: 0x221a10, emissive: 0xffa860, emissiveIntensity: 3 });
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const c = new THREE.Mesh(new THREE.CylinderGeometry(.018, .02, .14, 8), wax); c.position.set(Math.cos(a) * .62, .08, Math.sin(a) * .62); ch.add(c); const f = new THREE.Mesh(new THREE.SphereGeometry(.014, 6, 5), fl); f.scale.y = 2; f.position.set(Math.cos(a) * .62, .17, Math.sin(a) * .62); ch.add(f); }
-    const cl = new THREE.PointLight(0xffa860, 7, 9, 1.6); cl.position.set(0, -.1, 0); ch.add(cl); lampFlickers.push({ light: cl, base: 7, flicker: .1, bulb: fl, phase: 1 });
+    const cl = new THREE.PointLight(0xffc890, 15, 10, 1.6); cl.position.set(0, -.1, 0); ch.add(cl); lampFlickers.push({ light: cl, base: 15, flicker: .1, bulb: fl, phase: 1 });
     addLightShaft(H, new THREE.Vector3(T.top[0], 2.5, T.top[1]), new THREE.Vector3(T.top[0], .8, T.top[1]), 1.1, 0xffc890, .035);
   }
   // A single sconce beside the cracked plaster: the eye goes to the wall that talks.
@@ -7954,8 +8054,8 @@ function buildLightingV8() {
   // v49: the candelabra stand beside the altar, not in the gap behind the altar table, so Tobia can walk round to the candles
   const C = zones.church.group; addCandelabra(C, -2.3, -14.4); addCandelabra(C, 2.3, -14.4);
   zones.church.solids.push({ minX: -2.45, maxX: -2.15, minZ: -14.55, maxZ: -14.25 }, { minX: 2.15, maxX: 2.45, minZ: -14.55, maxZ: -14.25 });
-  addLightShaft(C, new THREE.Vector3(.4, 7.4, -14.5), new THREE.Vector3(0, 0, -11.6), 1.7, 0xdfe2e6, .05);
-  addLightShaft(C, new THREE.Vector3(0, 5.8, 11.5), new THREE.Vector3(0, 0, -2), 1.3, 0xe8e2d0, .028);
+  dressing = dressRooms(zones, { M, TEX, mat, canvasTex, box: worldBox, lamp: addLamp, shaft: addLightShaft, flicker: (o) => lampFlickers.push(o), chair: addWoodChair, shadows: !lowFx && !LOW_STRAIN });
+  raiseNave(zones.church, { box: worldBox, M, mat, TEX, canvasTex, look: addLook, shaft: addLightShaft, flicker: (o) => lampFlickers.push(o), rot: dampBrick });
   // The empty house: cold light through the broken window onto the newspapers.
   addLightShaft(zones.ruin.group, new THREE.Vector3(-7.6, 3.4, 4.2), new THREE.Vector3(-3.2, 0, 2.2), 1.2, 0xc8d0d4, .06);
 }
@@ -7978,7 +8078,7 @@ function attachRig(npc) {
   const leather = first || sub.leather; if (first) perfectoOpen(P, fabricTexture('cotton', 0xefebe3)); else if (leather) leatherJacket(P);
   personalize(P, X, { fabric: leather ? null : fabricTexture, print: printTexture, tattoo: tattooTexture });
   if (leather && !first) { const pm = P.leather.clone(); pm.map = printTexture(null, 0x0b0b0b, 'spike'); P.chestMesh.material = pm; }
-  if (leather && !first && P.legs[0].th.children[0]?.material) { const lm = P.legs[0].th.children[0].material; lm.map = fabricTexture('denim', 0x15161a); lm.color.setHex(0xffffff); lm.needsUpdate = true; }
+  if (leather && !first && (P.trousers || P.legs[0].th.children[0])?.material) { const lm = (P.trousers || P.legs[0].th.children[0]).material; lm.map = fabricTexture('denim', 0x15161a); lm.color.setHex(0xffffff); lm.needsUpdate = true; }
   applyCorruption(npc, P); faceShadows(P);
   root.children.forEach(c => { c.visible = false; });
   P.root.scale.set(1.06 / (root.scale.x || 1), 1.06 / (root.scale.y || 1), 1.06 / (root.scale.z || 1));
@@ -8607,21 +8707,21 @@ function applyCorruption(npc, P) {
   const head = P.head, skinMat = P.skinMat || head.children[0]?.material;
   if (C.kind === 'external') {
     const tm = P.chestMesh.material; if (tm.map) { tm.map = grimeTexture(tm.map, C.stain, personaKey(npc).length); tm.needsUpdate = true; }
-    const lm = P.legs[0].th.children[0]?.material; if (lm?.map) { lm.map = grimeTexture(lm.map, C.stain === 'blood' ? 'soot' : C.stain, 3); lm.needsUpdate = true; }
+    const lm = (P.trousers || P.legs[0].th.children[0])?.material; if (lm?.map) { lm.map = grimeTexture(lm.map, C.stain === 'blood' ? 'soot' : C.stain, 3); lm.needsUpdate = true; }
     // the hands carry it most: a separate material so the face stays clean
     const hm = (skinMat || new THREE.MeshStandardMaterial()).clone(); hm.color.lerp(new THREE.Color(C.hands), .55);
-    P.arms.forEach(a => a.wr.traverse(m => { if (m.isMesh) m.material = hm; }));
+    if (P.handMesh) P.handMesh.material = hm; else P.arms.forEach(a => a.wr.traverse(m => { if (m.isMesh) m.material = hm; }));
     if (C.stain === 'blood') { const am = P.hips.children.find(c => c.isMesh && c.geometry.type === 'CylinderGeometry' && c.material.map); if (am) { am.material = am.material.clone(); am.material.map = grimeTexture(am.material.map, 'blood', 9); } }
   } else {
-    if (C.skin) { skinMat?.color.lerp(new THREE.Color(C.skin), .45); P.headMat?.color.lerp(new THREE.Color(C.skin), .45); }
+    if (C.skin) { skinMat?.color.lerp(new THREE.Color(C.skin), .45); P.headMat?.color.lerp(new THREE.Color(C.skin), P.bigHead ? .22 : .45); P.neckMat?.color.lerp(new THREE.Color(C.skin), .3); }
     // rot is in the colour, not in stuck-on shapes: the skin above, darker lips, a mark at the throat
     if (C.lips && P.mouth) { const lm = new THREE.MeshStandardMaterial({ color: C.lips, roughness: .6 }); P.mouth.traverse(o => { if (o.isMesh && o !== P.cavity) o.material = lm; }); }
-    if (C.bruise) { const bm = new THREE.MeshStandardMaterial({ color: 0x5a4250, roughness: 1, transparent: true, opacity: .35, depthWrite: false }); const b1 = new THREE.Mesh(new THREE.SphereGeometry(.026, 10, 8), bm); b1.scale.set(1.3, .7, .4); b1.position.set(.035, .02, .045); P.neck.add(b1); }
-    if (C.cuts) (P.forearms || []).forEach(fa => { for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(.03, .003, .004), new THREE.MeshStandardMaterial({ color: 0x6a2018, roughness: .8 })); c.position.set(0, -.15 - i * .022, (.033 - i * .002) * P.spec.w); fa.add(c); } });
+    if (C.bruise && !P.neckMat) { const bm = new THREE.MeshStandardMaterial({ color: 0x5a4250, roughness: 1, transparent: true, opacity: .35, depthWrite: false }); const b1 = new THREE.Mesh(new THREE.SphereGeometry(.026, 10, 8), bm); b1.scale.set(1.3, .7, .4); b1.position.set(.035, .02, .045); P.neck.add(b1); }
+    if (C.cuts && !P.handMesh) (P.forearms || []).forEach(fa => { for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(.03, .003, .004), new THREE.MeshStandardMaterial({ color: 0x6a2018, roughness: .8 })); c.position.set(0, -.15 - i * .022, (.033 - i * .002) * P.spec.w); fa.add(c); } });
   }
   // every face can come apart; the internal ones start further gone
   const sm = new THREE.Mesh(new THREE.PlaneGeometry(.2, .25), new THREE.MeshBasicMaterial({ map: smearTexture(personaKey(npc).length * 13 + 5), transparent: true, opacity: 0, depthWrite: false }));
-  sm.position.set(0, .1, .108); head.add(sm); npc.smear = sm; npc.smearBase = C.smear || 0;
+  sm.position.set(0, .1, P.bigHead ? .125 : .108); head.add(sm); npc.smear = sm; npc.smearBase = C.smear || 0;
 }
 function updateSmears(t) {
   const stations = ['franco', 'anna', 'marta', 'gabri', 'sergio', 'livia', 'walter', 'dario', 'remo'].filter(id => storyFlags.has('station-' + id)).length;
@@ -9032,28 +9132,18 @@ function markConsequence(title, why = '', tone = 'cold') {
 }
 // v36: the errands are not on screen while Tobia plays. They come up for a few seconds when one of them
 // changes (the changed one marked), or when he presses Q; only the ones still open are listed.
-const ERR = { rows: [], prev: null, hi: new Set(), until: 0 };
+const ERR = { rows: [], prev: null };
 const ERR_CLOSED = /^(DONE|BROKEN|REFUSED|IGNORED|GONE|SILENT|INSULTED|LIED|REDIRECTED)/;
 function setErrands(rows) {
   const keyOf = (r) => r.who + '|' + r.text, now = performance.now();
-  if (ERR.prev) { const changed = rows.filter(r => ERR.prev[keyOf(r)] !== r.tag); if (changed.length) { ERR.hi = new Set(changed.map(keyOf)); ERR.until = now + 6500; } }
-  else if (rows.length) ERR.until = now + 9000;
-  ERR.prev = Object.fromEntries(rows.map(r => [keyOf(r), r.tag])); ERR.rows = rows; renderErrands();
+  if (ERR.prev) { const changed = rows.filter(r => ERR.prev[keyOf(r)] !== r.tag); if (changed.length) { const w = changed[0].who; nbUI?.notify(changed.length > 1 ? 'What they asked for has changed.' : `What ${w.charAt(0) + w.slice(1).toLowerCase()} asked for has changed.`, 'ask'); } }
+  else if (rows.length) nbUI?.notify('Tobia wrote down what each of them asked for.', 'ask');
+  ERR.prev = Object.fromEntries(rows.map(r => [keyOf(r), r.tag])); ERR.rows = rows;
 }
-function renderErrands() {
-  const el = $('errands'); if (!el) return;
-  const keyOf = (r) => r.who + '|' + r.text, open = ERR.rows.filter(r => !ERR_CLOSED.test(r.tag || '') || ERR.hi.has(keyOf(r)));
-  const tagOf = (r) => /TRAP|DECIDED/.test(r.tag) ? r.tag : /WATCHED/.test(r.tag) ? 'WATCHED' : /ASKING/.test(r.tag) ? 'ASKING' : /PROMISED/.test(r.tag) ? 'PROMISED' : ERR_CLOSED.test(r.tag || '') ? r.tag.split(' ')[0] : '';
-  el.innerHTML = open.length ? `<div class="head">ERRANDS <em>Q</em></div>` + open.map(r => `<div class="errand ${r.tone || ''} ${ERR.hi.has(keyOf(r)) ? 'new' : ''}"><span><b>${r.who}</b> ${r.text}</span><i>${tagOf(r)}</i></div>`).join('') : '';
-}
-const OBJ = { text: '', until: 0 };
-function updateErrandsVis() {
-  const el = $('errands'); if (!el) return;
-  const show = performance.now() < ERR.until && !storyScene && !dialogueOpen && !journalOpen && !gameEnded;
-  // v38: the objective is there when it changes (or on Q), and otherwise leaves the picture alone
-  const ot = $('objective-text')?.textContent || ''; if (ot !== OBJ.text) { OBJ.text = ot; OBJ.until = performance.now() + 9000; }
-  $('objective')?.classList.toggle('quiet', !(show || performance.now() < OBJ.until));
-  if (show !== el.classList.contains('show')) { el.classList.toggle('show', show); if (!show) ERR.hi.clear(); }
+// Q: the box again, and the thing that cannot wait if there is one
+function recallNotebook() {
+  const st = currentStep(); if (st?.urgent) urgentLine(st.text);
+  const n = notebook?.unread() || 0; nbUI?.notify(n ? `${n} new line${n === 1 ? '' : 's'}.` : 'Nothing new. It is all in there.', 'next', true);
 }
 // The van: a split second of the machine — the lamp coming on beside the turning wheel, then the grille
 // and both lamps filling everything — and back. The van keeps coming while it plays; the cut costs Tobia that moment, it does not give him one.
@@ -9324,7 +9414,7 @@ notebook = createNotebook({ elapsed: () => elapsed, society: () => society, zone
   clock: () => $('clock')?.textContent || '', bleed: nbBleed, hand: nbHand, hazard: nbHazard, has: (id) => journal.some(j => j.id === id) || storyFlags.has(id) || collected.has(id), onNote: (e) => nbUI?.onNote(e) });
 nbUI = createNotebookUI(notebook, { bleed: nbBleed, sound: nbSound, unlock: () => { keys.clear(); controls.unlock(); }, lock: () => { if (gameStarted && !gameEnded) requestMouseLock(); },
   canOpen: () => gameStarted && !gameEnded && !dialogueOpen && !journalOpen && !settingsOpen && !docOpen && !bench && !listeningPending && !cultFateActive && (!storyScene || storyScene.type === 'hold'),
-  quiet: () => !gameStarted, onOpen: () => updateMissions() });
+  quiet: () => !gameStarted || gameEnded, night: nightPage, onOpen: () => updateMissions() });
 notebook.seed('clue-clipping', 'tobia', 'A mailbox by the road, on the left. There is a newspaper in it');
 notebook.seed('santella-road', 'tobia', 'A santella on the side of the road, past the mailbox. Her lamp is going out');
 notebook.seed('house', 'tobia', 'A man is waiting under the porch lamp. The lane goes up to him');
@@ -9352,7 +9442,7 @@ outings = createOutings({ THREE, elapsed: () => elapsed, zone: () => currentZone
   affect: (k, fx, why) => society?.ext?.affect(k, fx, why), nm: (k) => society?.ext?.nm(k) || k, lying: (k) => notebook?.lying(k), note: (st, k, t, id) => notebook?.outing(k, t, id), springTrap: nbSpringTrap,
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); }, audio: () => audio,
   distTo: (v) => Math.hypot(v.x - playerAnchor.position.x, v.z - playerAnchor.position.z), ring: (v) => { if (v > .3) audio?.phoneBuzz?.(); } });
-if (TEST_MODE) window.__epi = { clearLines, vanishing: () => vanishing, padania: () => padania, loopV64: (c) => startLoopV64(c || 'preserve', () => { resolveEnding(c || 'preserve'); $('ending-screen').classList.add('active'); }), primoNight: () => emptying?.primo, wieldT: (n, k) => wield(n, k), poseT: (n, a, b, k) => setAttackPose(n, a, b, k), bloodTick: (dt) => updateBlood(dt), discman: () => discman, notebook: () => notebook, nbUI: () => nbUI, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { batcher, pacer, engrave, INK, clearLines, vanishing: () => vanishing, padania: () => padania, loopV64: (c) => startLoopV64(c || 'preserve', () => { resolveEnding(c || 'preserve'); $('ending-screen').classList.add('active'); }), primoNight: () => emptying?.primo, wieldT: (n, k) => wield(n, k), poseT: (n, a, b, k) => setAttackPose(n, a, b, k), bloodTick: (dt) => updateBlood(dt), discman: () => discman, notebook: () => notebook, nbUI: () => nbUI, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);
