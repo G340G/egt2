@@ -55,12 +55,12 @@ function ring(x, y, rx, ry, seed) {
 }
 
 export function createNotebookUI(nb, G) {
-  const U = { open: false, view: 'pages', spread: -1, pages: [], bleedT: 0, pingT: null, pingQ: [], lastPage: null };
+  const U = { open: false, view: 'night', spread: -1, pages: [], bleedT: 0, pingT: null, pingQ: [], lastPage: null };
   const $ = (id) => document.getElementById(id);
   // ---- the DOM, once --------------------------------------------------------------------------------
   const root = document.createElement('section'); root.id = 'nb'; root.className = 'nb-screen'; root.setAttribute('aria-label', 'Tobia’s notebook');
   root.innerHTML = `<div class="nb-book" id="nb-book">
-      <div class="nb-tabs"><button data-v="pages" class="sel">PAGES</button><button data-v="map">THE MAP</button></div>
+      <div class="nb-tabs"><button data-v="night" class="sel">TONIGHT</button><button data-v="pages">PAGES</button><button data-v="map">THE MAP</button></div>
       <div class="nb-spread" id="nb-spread">
         <div class="nb-page nb-left" id="nb-left"><div class="nb-body"></div><div class="nb-stains"></div><span class="nb-num"></span></div>
         <div class="nb-page nb-right" id="nb-right"><div class="nb-body"></div><div class="nb-stains"></div><span class="nb-num"></span></div>
@@ -70,9 +70,9 @@ export function createNotebookUI(nb, G) {
       </div>
       <div class="nb-band"></div>
     </div>
-    <div class="nb-foot">A / D TURN THE PAGE · CLICK A LINE: UNDERLINE, QUESTION, CROSS OUT · N CLOSE</div>`;
+    <div class="nb-foot">A / D TURN THE PAGE · 1 TONIGHT · 2 PAGES · 3 THE MAP · CLICK A LINE TO MARK IT · N CLOSE</div>`;
   document.body.appendChild(root);
-  const ping = document.createElement('div'); ping.id = 'nb-ping'; ping.innerHTML = '<i>✎</i><span></span><b>[N]</b>'; document.body.appendChild(ping);
+  const ping = document.createElement('div'); ping.id = 'nb-ping'; ping.innerHTML = '<i></i><div><small>NOTEBOOK</small><span></span></div><b>N</b>'; document.body.appendChild(ping);
   ping.addEventListener('click', () => toggle(true));
   root.addEventListener('click', (e) => {
     const t = e.target.closest('[data-v]'); if (t) { setView(t.dataset.v); return; }
@@ -147,15 +147,41 @@ export function createNotebookUI(nb, G) {
     const L = $('nb-left'), R = $('nb-right'), M = $('nb-map');
     root.querySelectorAll('.nb-tabs button').forEach(b => b.classList.toggle('sel', b.dataset.v === U.view));
     if (U.view === 'map') {
-      [L, R].forEach((el, i) => { el.classList.remove('cover', 'torn', 'blank'); el.classList.add('grid'); el.querySelector('.nb-body').innerHTML = ''; el.querySelector('.nb-num').textContent = ''; el.dataset.key = i ? 'mapR' : 'mapL'; el.querySelector('.nb-stains').innerHTML = nb.NB.stains.filter(s => s.page === el.dataset.key).map(stainSVG).join(''); });
+      [L, R].forEach((el, i) => { el.classList.remove('cover', 'torn', 'blank', 'night'); el.classList.add('grid'); el.querySelector('.nb-body').innerHTML = ''; el.querySelector('.nb-num').textContent = ''; el.dataset.key = i ? 'mapR' : 'mapL'; el.querySelector('.nb-stains').innerHTML = nb.NB.stains.filter(s => s.page === el.dataset.key).map(stainSVG).join(''); });
       M.style.display = 'block'; M.innerHTML = mapSVG();
       $('nb-prev').style.visibility = 'visible'; $('nb-next').style.visibility = 'hidden';
       return;
     }
-    M.style.display = 'none'; [L, R].forEach(el => el.classList.remove('grid'));
+    M.style.display = 'none'; [L, R].forEach(el => el.classList.remove('grid', 'night'));
+    if (U.view === 'night') {
+      [L, R].forEach((el, i) => { el.classList.remove('cover', 'torn', 'blank'); el.classList.add('night'); el.querySelector('.nb-num').textContent = ''; el.dataset.key = i ? 'nightR' : 'nightL'; el.querySelector('.nb-body').innerHTML = nightHTML(i); el.querySelector('.nb-stains').innerHTML = nb.NB.stains.filter(s => s.page === el.dataset.key).map(stainSVG).join(''); });
+      U.seenNight = new Set((G.night?.()?.done || []).map(d => d.id));
+      $('nb-prev').style.visibility = 'hidden'; $('nb-next').style.visibility = 'visible';
+      return;
+    }
     const s = U.spread, li = pageAt(s, 0), ri = pageAt(s, 1);
     fillPage(L, li, li === -1 ? 'cover' : 'p' + (li + 1)); fillPage(R, ri, 'p' + (ri + 1));
-    $('nb-prev').style.visibility = s > 0 ? 'visible' : 'hidden'; $('nb-next').style.visibility = 'visible';
+    $('nb-prev').style.visibility = 'visible'; $('nb-next').style.visibility = 'visible';
+  }
+  // ---- v70: Tonight. The first page he opens at: what is next, what he has found, what he has promised; and
+  // opposite, the night so far. An act that is over is one line. What has not happened is not on the page. -----------
+  const cap = (t) => t ? t.charAt(0).toUpperCase() + t.slice(1) : t, dot = (t) => /[.?!)]$/.test(t) ? t : t + '.';
+  function nightHTML(side) {
+    const N = G.night?.(); if (!N) return ''; const seen = U.seenNight || new Set(); let k = 0;
+    if (!side) {
+      const found = N.found.map(f => `<li class="${f.got ? '' : 'no'}">${f.got ? esc(f.t) : ''}</li>`).join('');
+      const asks = N.asks.slice(0, 4).map(a => `<p class="ask${a.over ? ' over' : ''}${a.bad ? ' bad' : ''}"><u>${esc(a.who)}</u> ${esc(a.t)}${a.tag ? ` <em>${esc(a.tag)}</em>` : ''}</p>`).join('');
+      return `<h4>Now</h4><p class="now">${hand(N.now ? dot(N.now) : 'Nothing. Listen.', nb.NB.notes.at(-1)?.hand || 0, 7)}</p>${N.told ? `<p class="told">${esc(N.told)}</p>` : ''}
+        <h4>Found <em>${N.found.filter(f => f.got).length} of ${N.found.length}</em></h4><ul class="found">${found}</ul>${N.records ? `<p class="rec">His archive: ${'<i class="on"></i>'.repeat(N.records[0])}${'<i></i>'.repeat(N.records[1] - N.records[0])} ${N.records[0]} of ${N.records[1]}</p>` : ''}
+        ${asks ? `<h4>They asked me</h4>${asks}` : ''}`;
+    }
+    let out = '';
+    N.acts.forEach((a, i) => {
+      out += `<h4>${['I', 'II', 'III'][i]}. ${esc(a.t)}</h4>`;
+      if (a.over) { out += `<p class="sum">${esc(a.over)}</p>`; return; }
+      for (const d of a.items) { const fresh = d.done && !seen.has(d.id) && U.seenNight; out += `<p class="st ${d.done ? 'done' : d.now ? 'cur' : 'open'}${fresh ? ' new' : ''}" style="--d:${fresh ? k++ : 0}"><b>${esc(d.clock || '')}</b><span>${esc(cap(d.t))}</span></p>`; }
+    });
+    return out;
   }
   // ---- the map at the back ----------------------------------------------------------------------------------
   function mapSVG() {
@@ -199,19 +225,20 @@ export function createNotebookUI(nb, G) {
     if (on) {
       G.unlock?.(); paginate();
       const unread = nb.unread();
-      if (U.view === 'map' && !Object.values(nb.NB.map.nodes).some(n => n.fresh)) U.view = 'pages';
+      U.view = 'night';
       U.spread = firstUnreadSpread(); render(); hidePing();
-      if (unread) { G.sound?.('write', Math.min(6, unread)); U.readAt = performance.now() + 900 + unread * 650; }
+      if (unread) { G.sound?.('write', Math.min(6, unread)); }
       G.onOpen?.(true);
     } else {
-      if (U.readAt) { nb.markRead(); U.readAt = 0; }
+      nb.markRead(); U.readAt = 0;
       G.onOpen?.(false); G.lock?.();
     }
   }
-  function setView(v) { if (U.view === v) return; bleedSmear(); U.view = v; G.sound?.('page'); render(); }
+  function setView(v) { if (U.view === v) return; bleedSmear(); U.view = v; const unread = nb.unread(); if (v !== 'night' && unread && !U.readAt) U.readAt = performance.now() + 900 + unread * 650; G.sound?.('page'); render(); }
   function turn(d) {
     if (U.view === 'map') { if (d < 0) setView('pages'); return; }
-    const s = U.spread + d; if (s < 0) return;
+    if (U.view === 'night') { if (d > 0) setView('pages'); return; }
+    const s = U.spread + d; if (s < 0) { setView('night'); return; }
     if (s >= spreads()) { setView('map'); return; }
     bleedSmear(); U.spread = s; G.sound?.('page'); render();
   }
@@ -220,6 +247,7 @@ export function createNotebookUI(nb, G) {
     if (code === 'KeyN' || code === 'Escape') { toggle(false); return true; }
     if (code === 'ArrowLeft' || code === 'KeyA') { turn(-1); return true; }
     if (code === 'ArrowRight' || code === 'KeyD') { turn(1); return true; }
+    if (code === 'Digit1' || code === 'Digit2' || code === 'Digit3') { setView(['night', 'pages', 'map'][+code[5] - 1]); return true; }
     if (code === 'Tab') { toggle(false); return true; }
     return true;   // nothing else gets through while he is reading
   }
@@ -258,13 +286,22 @@ export function createNotebookUI(nb, G) {
     if (G.quiet?.()) return;
     const who = e.from && e.from !== 'tobia' && e.from !== '?' ? nb.nm(e.from) : null;
     const t = e.kind === 'strike' ? 'Tobia crossed something out.' : e.kind === 'rewrite' ? 'Something in the notebook has changed.' : e.kind === 'alien' ? 'Something is written in the notebook.' : e.kind === 'lead' ? (who ? `Tobia wrote down what ${who} said.` : 'Tobia wrote something down.') : e.kind === 'margin' ? 'Tobia wrote in the margin.' : 'Tobia wrote something down.';
-    ping.querySelector('span').textContent = t; ping.classList.remove('visible'); void ping.offsetWidth; ping.classList.add('visible');
-    clearTimeout(U.pingT); U.pingT = setTimeout(() => ping.classList.remove('visible'), 5200);
-    G.sound?.('scratch');
+notify(t, e.kind === 'strike' ? 'strike' : e.kind === 'alien' || e.kind === 'rewrite' ? 'alien' : 'line');
+  }
+  // the one box on the screen. It never says what to do: only that there is something new to read, and where
+  function notify(t, kind = 'line', quietly) {
+    if (U.open || G.quiet?.()) return;
+    const tn = performance.now(), rank = { strike: 0, line: 1, ask: 2, found: 3, next: 4, alien: 5 };
+    if (tn < (U.pingUntil || 0) && rank[kind] < rank[U.pingKind]) return;
+    const fresh = tn > (U.pingUntil || 0) || kind !== U.pingKind; U.pingKind = kind; U.pingUntil = tn + 5600;
+    ping.querySelector('span').textContent = t; ping.dataset.kind = kind;
+    if (fresh) { ping.classList.remove('visible'); void ping.offsetWidth; } ping.classList.add('visible');
+    clearTimeout(U.pingT); U.pingT = setTimeout(() => ping.classList.remove('visible'), 5600);
+    if (!quietly && fresh) G.sound?.('scratch');
   }
   function hud() {
     const n = nb.unread();
     return n ? `${n} new line${n === 1 ? '' : 's'} in the notebook.` : 'Nothing new written down.';
   }
-  return { toggle, key, update, onNote, hud, render, paginate, U, get open() { return U.open; }, addStain, setView, turn };
+  return { toggle, key, update, onNote, notify, nightHTML, hud, render, paginate, U, get open() { return U.open; }, addStain, setView, turn };
 }
