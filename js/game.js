@@ -3230,7 +3230,7 @@ function showSocialEnding(E, abrupt = false) {
     $('ending-choices').classList.remove('visible'); $('ending-result').classList.add('visible');
     let el = $('ending-ledger'); if (!el) { el = document.createElement('div'); el.id = 'ending-ledger'; el.className = 'ending-ledger'; } $('ending-result').append(el); $('ending-screen').scrollTop = 0;
     el.innerHTML = '<p class="ledger-head">WHAT HAPPENED, AS FAR AS ANYONE CAN SAY</p>' + (E.ledger || []).map(l => `<p>${l}</p>`).join('') + epilogueHTML();
-    { const on = E.id === 'assassination' && canComeTo(); $('cometo-ending').style.display = on ? '' : 'none'; if (on) COMETO.title = E.title; }
+    { const on = E.id === 'assassination' && canComeTo(); $('cometo-ending').style.display = on ? '' : 'none'; if (on) COMETO.title = E.title; else if (['ditch', 'watcher', 'satragnosium', 'assassination'].includes(E.id)) $('ending-small').textContent += ' · NOBODY IS LAYING A BOWL FOR YOU HERE. THE NIGHT BEGINS AGAIN.'; }
     storyFlags.add('ending-' + E.id); speakVoice(E.voice, 'RECORDING 14-B');
     $('event-flash').classList.add('active'); setTimeout(() => $('event-flash').classList.remove('active'), 420); audio?.killSting();
   };
@@ -6026,11 +6026,11 @@ const tragedyIn = (zn) => Object.keys(TRAGEDY).filter(id => (tragedy.ripeSince[i
 const serviceDue = () => collected.has('butcher-ledger') && !!emptying?.RITE?.hospitalDone && !storyFlags.has('service-seen') && !storyFlags.has('church-collapsed');
 function hassocks() {
   if (storyRef.hassocks) return; const g = storyRef.hassocks = new THREE.Group(); g.userData.noBatch = true; zones.church.group.add(g);
-  const cloth = [0x8c8472, 0x7e7c6e, 0x877a70].map(c => new THREE.MeshStandardMaterial({ map: fabricTexture('wool', c), roughness: 1 })), wax = mat(0xd9cfb4, .7, { emissive: 0x3a2410 }), fl = new THREE.SpriteMaterial({ map: softTex(), color: 0xffb35c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  for (let i = 0; i < 14; i++) { const last = i === 13, x = -1.92 + i * .295, h = last ? .19 : .115 + (i * 7 % 3) * .008, b = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2, 12, 5, 12), cloth[i * 5 % 3]), p = b.geometry.attributes.position;
+  const cloth = [0x8c8472, 0x7e7c6e, 0x877a70].map(c => new THREE.MeshStandardMaterial({ map: fabricTexture('wool', c), roughness: 1, vertexColors: true })), wax = mat(0xd9cfb4, .7, { emissive: 0x3a2410 }), fl = new THREE.SpriteMaterial({ map: softTex(), color: 0xffb35c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  for (let i = 0; i < 14; i++) { const last = i === 13, x = -1.92 + i * .295, h = last ? .19 : .115 + (i * 7 % 3) * .008, b = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2, 12, 5, 12), cloth[i * 5 % 3]), p = b.geometry.attributes.position, tone = new Float32Array(p.count * 3);
     // sewn, not sawn: the corners are pulled in and the sides belly out. Two knees leave two hollows; the last has none
-    for (let k = 0; k < p.count; k++) { const u = p.getX(k), y = p.getY(k), v = p.getZ(k), r = (1 - u * u) * (1 - v * v), q = 1 - .1 * u * u * v * v, e = 1 - .13 * y * y, kn = Math.exp(-(((Math.abs(u) - .46) / .3) ** 2)) * (1 - v * v); p.setXYZ(k, u * .128 * q * e, h / 2 * y * (1 - .16 * Math.max(u * u, v * v)) + (y > 0 ? (last ? .035 * r : -.042 * kn) * y : 0), v * .125 * q * e); }
-    b.geometry.computeVertexNormals(); b.position.set(x, h / 2, -6.5); b.rotation.y = last ? 0 : Math.sin(i * 5.1) * .12; b.castShadow = b.receiveShadow = true; g.add(b);
+    for (let k = 0; k < p.count; k++) { const u = p.getX(k), y = p.getY(k), v = p.getZ(k), r = (1 - u * u) * (1 - v * v), q = 1 - .1 * u * u * v * v, e = 1 - .13 * y * y, kn = Math.exp(-(((Math.abs(u) - .46) / .3) ** 2)) * (1 - v * v), rim = Math.abs(y) > .99 && Math.max(Math.abs(u), Math.abs(v)) > .99, wear = y > .99 && !last ? kn : 0, a = rim ? 2.3 : .8 + 1.1 * wear; tone.set([a, a * (rim ? .86 : .96), a * (rim ? .6 : .86)], k * 3); p.setXYZ(k, u * .128 * q * e, h / 2 * y * (1 - .16 * Math.max(u * u, v * v)) + (y > 0 ? (last ? .035 * r : -.042 * kn) * y : 0), v * .125 * q * e); }
+    b.geometry.setAttribute('color', new THREE.BufferAttribute(tone, 3)); b.geometry.computeVertexNormals(); b.position.set(x, h / 2, -6.5); b.rotation.y = last ? 0 : Math.sin(i * 5.1) * .12; b.castShadow = b.receiveShadow = true; g.add(b);
     const c = new THREE.Mesh(new THREE.CylinderGeometry(.018, .021, .1 + (i * 5 % 4) * .02, 8), wax); c.position.set(x, .07, -6.98); g.add(c); const s = new THREE.Sprite(fl); s.position.set(x, .18, -6.98); s.scale.set(.09, .15, 1); g.add(s); const s2 = new THREE.Sprite(fl); s2.position.copy(s.position); s2.scale.setScalar(.5); s2.material = fl.clone(); s2.material.opacity = .22; g.add(s2); }
   addLight(g, 0xff9d4a, 6, 7, -1.7, .7, -5.7); addLight(g, 0xff9d4a, 6, 7, 1.7, .7, -5.7);
 }
@@ -6065,7 +6065,7 @@ function tragedyTick(dt) {
   }
   const busy = (storyScene && storyScene.type !== 'hold') || dialogueOpen || doorTransitioning || cultFateActive || !society?.idle?.() || linesPending() || !playerInputEnabled() || !!currentStep()?.urgent;
   if (busy) return;
-  if (A.force) { if (tragedy.transit && elapsed - tragedy.transit.t > 1.2) { tragedy.transit = null; resolveTragedy(A.id, currentZone); } return; }
+  if (A.force) { if (tragedy.transit && elapsed - tragedy.transit.t > 1.2) { tragedy.transit = null; if (currentZone === TRAGEDY[A.id].zone) resolveTragedy(A.id, currentZone); else tragedy.armed = null; } return; }   // he has gone out again: it waits for him to come back
   const here0 = tragedy.transit && elapsed - tragedy.transit.t > 1.2 ? (TRAGEDY[A.id].zone === tragedy.transit.name ? A.id : owed > 0 || elapsed - A.at > 60 ? tragedyIn(tragedy.transit.name) : null) : null;
   // The sign: only if Tobia is at the table to see it, and only once.
   if (!A.signed && !(owed > 0 && here0)) {
@@ -8047,7 +8047,9 @@ function prepareCollapse() {
     const rel = m.position.clone().sub(center), y = m.position.y, high = y > 4.2, tower = center.lengthSq() === 0 && Math.abs(m.position.x + 4.25) < 1.6 && m.position.z > 3;
     const delay = (tower ? .9 : 0) + Math.min(2.4, Math.max(0, (8 - y) * .2)) + Math.random() * .6;
     const to = new THREE.Vector3(center.x + rel.x * (high ? .55 : .92) + (tower ? 3 : 0), high ? -.5 + Math.random() * 1.0 : Math.max(.05, y * (.12 + Math.random() * .26)), center.z + rel.z * (high ? .6 : .95) + (tower ? -2.5 : 0));
-    crollo.pieces.push({ m, from: m.position.clone(), rot: m.rotation.clone(), sc: m.scale.clone(), delay, high, to, spin: new THREE.Vector3((Math.random() - .5) * 1.4, (Math.random() - .5) * .6, (Math.random() - .5) * 1.4), squash: high ? 1 : .18 + Math.random() * .3 });
+    // no wall is left standing over the door, and no roof lies there in one sheet: the big ones go to pieces in the dust
+    const box = new THREE.Box3().setFromObject(m), sz = box.getSize(new THREE.Vector3()), long = Math.max(sz.x, sz.y, sz.z);
+    crollo.pieces.push({ m, slab: high && long > 2.6, from: m.position.clone(), rot: m.rotation.clone(), sc: m.scale.clone(), delay, high, to, spin: new THREE.Vector3((Math.random() - .5) * 1.4, (Math.random() - .5) * .6, (Math.random() - .5) * 1.4).multiplyScalar(!high && long > 3.5 ? .1 : 1), squash: high ? 1 : Math.min(.18 + Math.random() * .3, (.7 + Math.random() * .6) / Math.max(.1, sz.y)) });
   };
   g.children.forEach(m => { if (m.isMesh || m.isGroup) add(m, new THREE.Vector3()); });
   // The portal, rose window and lanterns belong to the road group: they come down with the front.
@@ -8072,15 +8074,16 @@ function applyCollapse(t) {
     const k = THREE.MathUtils.clamp((t - p.delay) / (p.high ? 1.5 : 2.6), 0, 1), e = k * k * (3 - 2 * k), fall = p.high ? k * k : e;
     p.m.position.lerpVectors(p.from, p.to, fall);
     p.m.rotation.set(p.rot.x + p.spin.x * e, p.rot.y + p.spin.y * e, p.rot.z + p.spin.z * e);
-    if (!p.high) p.m.scale.set(p.sc.x, p.sc.y * (1 - (1 - p.squash) * e), p.sc.z); else p.m.scale.copy(p.sc).multiplyScalar(1 - .38 * fall);
+    if (!p.high) p.m.scale.set(p.sc.x, p.sc.y * (1 - (1 - p.squash) * e), p.sc.z); else p.m.scale.copy(p.sc).multiplyScalar(1 - (p.slab ? .97 * fall * fall : .38 * fall));
   });
 }
+const crolloWitness = () => ['Ines', 'Walter', 'Dario', 'Marta', 'Anna', 'Sergio', 'Ottavio'].find(aliveP);
 function startCrollo() {
   crollo.done = true; prepareCollapse(); keys.clear(); storyFlags.add('church-collapsing');
   const save = { pos: playerAnchor.position.clone(), rx: camera.rotation.x, ry: camera.rotation.y, fov: camera.fov };
   const g = zones.road.group, cg = storyRef.churchExt.position;
-  const W = ['Ines', 'Walter', 'Dario', 'Marta', 'Anna', 'Sergio'].find(aliveP), ines = W ? extraFigure(g, 40.3, -8.9, W, 0x52483d, 0) : null; if (ines) ines.object.rotation.y = Math.PI * 1.06;
-  const ott = aliveP('Ottavio') ? extraFigure(g, 41.4, -7.9, 'Ottavio', 0x373735, 1) : null; if (ott) ott.object.rotation.y = Math.PI * 1.1;
+  const W = crolloWitness(), ines = W ? extraFigure(g, 40.3, -8.9, W, 0x52483d, 0) : null; if (ines) ines.object.rotation.y = Math.PI * 1.06;
+  const ott = W !== 'Ottavio' && aliveP('Ottavio') ? extraFigure(g, 41.4, -7.9, 'Ottavio', 0x373735, 1) : null; if (ott) ott.object.rotation.y = Math.PI * 1.1;
   crollo.extras = [ines, ott].filter(Boolean); if (ines) setEarplugs(ines, true);
   for (let i = 0; i < 70; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: 0xb8b2a4, transparent: true, opacity: 0, depthWrite: false })); s.position.set(cg.x + (Math.random() - .5) * 14, .5 + Math.random() * 3, cg.z + (Math.random() - .5) * 16); s.userData.v = new THREE.Vector3((Math.random() - .5) * 2.2, .5 + Math.random() * 1.4, Math.random() * 2.4); g.add(s); crollo.dust.push(s); }
   const target = new THREE.Vector3(cg.x - .6, 4.6, cg.z);
@@ -8105,7 +8108,7 @@ function endCrollo(save) {
   crollo.extras.forEach(n => n.object.parent?.remove(n.object)); crollo.extras = []; (crollo.hidden || []).forEach(o => o.visible = true); crollo.hidden = [];
   storyScene = null; setCinema(false); setFov(save.fov); camera.rotation.z = 0; audio?.setMuffle(false, .5); $('subtitle-wrap').classList.remove('visible');
   playerAnchor.position.copy(save.pos); camera.position.set(0, 1.63, 0); camera.rotation.set(save.rx, save.ry, 0); resetLook();
-  storyFlags.add('church-collapsed'); const W = ['Ines', 'Walter', 'Dario', 'Marta', 'Anna', 'Sergio'].find(aliveP);
+  storyFlags.add('church-collapsed'); const W = crolloWitness();
   const d = zones.road.interactables.find(i => i.destination === 'church'); if (d) { d.locked = true; d.requiresFlag = 'the-church-stands'; d.blockedHint = 'The nave is full of its own roof.'; d.prompt = '[ E ] THE NAVE IS FULL OF ITS OWN ROOF'; }
   const g = zones.road.group, cg = storyRef.churchExt.position, silver = v7mat(0xbdbab2, .25, { metalness: .9 });
   for (let i = 0; i < 14; i++) { const ear = new THREE.Mesh(new THREE.TorusGeometry(.05, .016, 6, 12, Math.PI * 1.4), silver); ear.position.set(cg.x + (Math.random() - .5) * 5, .03, cg.z + 8.2 + Math.random() * 1.6); ear.rotation.set(-Math.PI / 2, 0, Math.random() * 6); g.add(ear); }
@@ -9094,7 +9097,7 @@ function lightBudget(dt) {
   if (_lb.zone !== zone) { _lb.list.forEach(l => { l.userData.shStale = true; }); _lb.zone = zone; _lb.list = []; _lb.seen = new WeakSet(); }
   // lights found in the zone the first time they are switched on are managed; ones that game code keeps
   // switched off by hiding them (car headlights) are left alone
-  zone.group.traverse(o => { if (o.isLight && (o.isPointLight || o.isSpotLight) && !_lb.seen.has(o)) { _lb.seen.add(o); if (o.visible) _lb.list.push(o); } });
+  zone.group.traverse(o => { if (o.isLight && (o.isPointLight || o.isSpotLight) && !_lb.seen.has(o)) { _lb.seen.add(o); if (o.visible) _lb.list.push(o); for (let q = o.parent; q; q = q.parent) if (q.name === 'death') { o.userData.staged = true; break; } } });
   camera.getWorldPosition(_lb.c);
   // v70: by how much light it gives where he stands, not by how near it is: a glint on a table does not put out the
   // fire across the room. Lamps with a shadow are their own kind (swapping one for a plain lamp recompiles everything),
@@ -9102,7 +9105,8 @@ function lightBudget(dt) {
   const kinds = { point: [], pointShadow: [], spot: [], spotShadow: [] }, fwd = _lb.f.set(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(_lb.q));
   for (const l of _lb.list) {
     const k = (l.isPointLight ? 'point' : 'spot') + (l.castShadow ? 'Shadow' : ''); l.getWorldPosition(_lb.v); _lb.v.sub(_lb.c); const d = _lb.v.length(), reach = l.distance || 30, ahead = _lb.v.dot(fwd) / (d + .01);
-    kinds[k].push({ l, score: (l.intensity > .01 ? Math.sqrt(l.intensity) * reach : .0001) / (1 + Math.max(0, d - reach * .5) ** 2 * .06 + d * .22) * (d > 5 && ahead < 0 ? .6 : 1) * (l.visible ? 1.3 : 1) });
+    // what a death scene is lit by is never traded for a lamp down the road, however small it is
+    kinds[k].push({ l, score: (l.userData.staged && l.intensity > .01 ? 1e6 : 0) + (l.intensity > .01 ? Math.sqrt(l.intensity) * reach : .0001) / (1 + Math.max(0, d - reach * .5) ** 2 * .06 + d * .22) * (d > 5 && ahead < 0 ? .6 : 1) * (l.visible ? 1.3 : 1) });
   }
   for (const [k, arr] of Object.entries(kinds)) { if (arr.length <= LIGHT_BUDGET[k]) { arr.forEach(x => x.l.visible = true); continue; } arr.sort((a, b) => b.score - a.score); arr.forEach((x, i) => { x.l.visible = i < LIGHT_BUDGET[k]; }); }
 }
