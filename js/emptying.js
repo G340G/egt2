@@ -1718,15 +1718,19 @@ export function createEmptying(G) {
       if ((code === 'KeyE' || code === 'Space') && R.found) { R.ph = 'strike'; R.t = 0; return true; }
       return !!side || code === 'KeyE' || code === 'Space';
     };
-    function drownEnd() {
-      TP.shot = null; drownHud(false); G.audio()?.setMuffle?.(false, .4);
-      Pb.root.rotation.set(0, Pb.root.rotation.y, 0); Pb.root.rotation.order = 'XYZ'; RITE.drown = null;
-      drops.forEach(d => { if (!d.dead) Z.remove(d.m); }); Z.remove(stake);
-      Z.remove(fill); later(30, () => { lantern.userData.light.intensity = 0; Z.remove(lantern); });
+    // v71.1: what has to be undone however it ends. Drowned and awake on the porch, none of it was: the keys never came back
+    R.clear = (lampFor) => {
+      TP.shot = null; drownHud(false); Pb.root.rotation.set(0, Pb.root.rotation.y, 0); Pb.root.rotation.order = 'XYZ'; RITE.drown = null;
+      drops.forEach(d => { if (!d.dead) Z.remove(d.m); }); Z.remove(stake); Z.remove(fill);
+      const out = () => { lantern.userData.light.intensity = 0; Z.remove(lantern); }; if (lampFor) later(lampFor, out); else out();
       for (const n of [na, nb]) { n.object.rotation.set(0, n.object.rotation.y, 0); n.object.rotation.order = 'XYZ'; G.peril?.pose?.(n, null); }
+      G.block(false);
+    };
+    function drownEnd() {
+      G.audio()?.setMuffle?.(false, .4); R.clear(30);
       nb.wounded = 'neck'; RITE.ditchVictim = b;
       anchor.position.set(ax, anchor.position.y, CZ + 1.35);
-      G.endStory(); G.resetLook?.(); G.block(false); TP.snap = true;
+      G.endStory(); G.resetLook?.(); TP.snap = true;
       G.flags?.()?.add('ditch-blood'); G.peril?.splat?.(.8); BODY.implicated += .5; raise(.18);
       X().affect(b, { f: 1.2, g: 1 }, 'At the ditch Tobia put the white stake into your neck.'); if (!single) X().affect(a, { f: .8, g: .6 }, `At the ditch Tobia put the stake into ${B}’s neck.`);
       X().truths().push(`At the ditch ${single ? B : A + ' and ' + B} tried to drown Tobia where Aurelio was found, so that Aurelio would have gone in by himself. Tobia put the surveyor’s stake into ${B}’s neck.`);
@@ -1737,7 +1741,7 @@ export function createEmptying(G) {
   function drownKey(code) { return RITE.drown?.key ? RITE.drown.key(code) : false; }
   // v70: killed at the ditch, and awake on the porch: whatever happened down there has happened
   function comeTo() {
-    if (RITE.drown) { RITE.drown = null; } const D = RITE.ditch; if (D && D.phase !== 'done' && !RITE.canalDone && D.phase !== 'wait') ditchEnd('fled');
+    RITE.drown?.clear?.(0); G.block(false); const D = RITE.ditch; if (D && D.phase !== 'done' && !RITE.canalDone && D.phase !== 'wait') ditchEnd('fled');
     TP.shot = null; TP.snap = true; const P = body(); if (P?.root) P.root.rotation.set(0, P.root.rotation.y, 0);
   }
   function ditchEnd(how) {
