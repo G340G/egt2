@@ -56,7 +56,11 @@ export function raiseNave(z, G) {
 
   // the arcade: pointed arches on clustered piers, and above them the wall with its small round lights
   for (const s of [-1, 1]) {
-    const S = rect(-12, -.6, 17, 11.3); for (let i = 0; i < 5; i++) { const c = -(B[i] + B[i + 1]) / 2, half = Math.abs(B[i] - B[i + 1]) / 2 - .42; S.holes.push(lancet(c, -.01, N.aSpring, half, 2.75)); S.holes.push(circle(c, 8.75, .72)); }
+    // the wall stands on the arches, and the arches on the piers: nothing of it comes down to the floor but the two ends
+    const S = new THREE.Shape(), bays = []; for (let i = 0; i < 5; i++) bays.push([-(B[i] + B[i + 1]) / 2, Math.abs(B[i] - B[i + 1]) / 2 - .42]); bays.sort((a, b) => a[0] - b[0]);
+    S.moveTo(-12, -.6); S.lineTo(bays[0][0] - bays[0][1], -.6);
+    for (const [c, half] of bays) { for (const v of lancet(c, N.aSpring - .01, N.aSpring, half, 2.75).getPoints(16).filter(v => v.y >= N.aSpring - .002).sort((a, b) => a.x - b.x)) S.lineTo(v.x, v.y); S.holes.push(circle(c, 8.75, .72)); }
+    S.lineTo(bays[4][0] + bays[4][1], -.6); S.lineTo(17, -.6); S.lineTo(17, 11.3); S.lineTo(-12, 11.3); S.closePath();
     const w = wall(S, .62, lime); w.rotation.y = Math.PI / 2; w.position.set(s * N.px - .31, 0, 0); g.add(w);
     for (let i = 0; i < 5; i++) { const c = (B[i] + B[i + 1]) / 2, half = Math.abs(B[i] - B[i + 1]) / 2 - .42;
       for (const off of [-.33, .33]) put(new THREE.TubeGeometry(new Rib(0, half + .06, N.aSpring, 2.83), 28, .1, 7), red, s * N.px + off, 0, c);
@@ -150,7 +154,9 @@ export function raiseNave(z, G) {
   const sixth = veiled(7.75, 9.1, 1.74, 6, false); sixth.rotation.y = -2.1; sixth.visible = false; sixth.userData.noBatch = true;
 
   // water on the floor under the break in the vault, with rubble; candles that somebody keeps
-  const wet = mat(0x14110e, .06, { metalness: .2 }); wet.transparent = true; wet.opacity = .82; for (const [x, zz, r, e] of [[1.9, -1.6, .85, 1.6], [2.8, -.7, .4, 1.2], [-6.6, 6.7, .7, 1.4]]) { const o = put(new THREE.CircleGeometry(r, 26), wet, x, .026, zz, false); o.rotation.x = -Math.PI / 2; o.scale.y = e; }
+  // rain that came through the vault: thin, uneven, and mostly the reflection of something else
+  const wet = mat(0x1b1a19, .05, { metalness: .35 }); wet.transparent = true; wet.opacity = .5; wet.depthWrite = false;
+  for (const [x, zz, r, e] of [[1.9, -1.6, .85, 1.5], [2.8, -.7, .4, 1.2], [-6.6, 6.7, .7, 1.4]]) { const sh = new THREE.Shape(); for (let k = 0; k <= 60; k++) { const a = k / 60 * Math.PI * 2, q = r * (.72 + .16 * Math.sin(a * 2 + x) + .11 * Math.sin(a * 5 + zz * 3) + .07 * Math.sin(a * 9 + x * 4)); sh[k ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q * e); } const o = put(new THREE.ShapeGeometry(sh), wet, x, .026, zz, false); o.rotation.x = -Math.PI / 2; }
   for (let i = 0; i < 16; i++) { const a = i * 2.4, d = .2 + (i * 37 % 17) / 17 * .9, o = put(new THREE.DodecahedronGeometry(.05 + (i * 13 % 7) * .018, 0), i % 3 ? brick : lime, 4.1 + Math.cos(a) * d * .6, .05, -2.5 + Math.sin(a) * d); o.rotation.set(i, i * 2, 0); }
   { const x = 7.7, zz = .55, iron = lead, fl = new THREE.MeshStandardMaterial({ color: 0x221a10, emissive: 0xffa24a, emissiveIntensity: 3.2 }), wax = mat(0xd9cfb4, .6); put(new THREE.BoxGeometry(.9, .04, .5), iron, x, .92, zz); for (const [a, b] of [[-.4, -.2], [.4, -.2], [-.4, .2], [.4, .2]]) put(new THREE.CylinderGeometry(.014, .014, .92, 6), iron, x + a, .46, zz + b); for (let k = 0; k < 13; k++) { const h = .05 + (k * 29 % 11) * .012, cx = x - .36 + (k % 5) * .18, cz = zz - .15 + (k / 5 | 0) * .15; put(new THREE.CylinderGeometry(.018, .02, h, 8), wax, cx, .94 + h / 2, cz, false); if (k % 3 !== 1) { const f = put(new THREE.SphereGeometry(.012, 6, 5), fl, cx, .965 + h, cz, false); f.scale.y = 2.2; } } z.solids.push({ minX: x - .5, maxX: x + .5, minZ: zz - .3, maxZ: zz + .3 });
     const l = new THREE.PointLight(0xffbf86, 15, 9, 1.7); l.position.set(x - .1, 1.25, zz); g.add(l); G.flicker({ light: l, base: 15, flicker: .13, bulb: fl, phase: 2.2 }); }
@@ -177,7 +183,11 @@ export function createSixth(z, G) {
   const mark = (x, zz) => { if (!S.item) S.item = G.look(z.group, x, 1.1, zz, 'A statue under a sheet', '', 2.1); S.item.point.set(x, 1.1, zz); };
   function put(k) { S.k = k; const [x, zz] = W[k], p = G.pos(); o.visible = true; o.position.set(x, 0, zz); o.rotation.y = Math.atan2(p.x - x, p.z - zz); mark(x, zz); S.item.text = k < 3 ? 'The others are on plinths. This one is standing on the floor. The hem of the sheet is wet.' : 'You stand in front of it and hold your breath. Under the sheet, so does somebody else.'; if (k) G.sound(k / W.length); }
   function heap() {   // nobody in it
-    const [x, zz] = W[Math.max(0, S.k)], geo = new THREE.PlaneGeometry(1.5, 1.35, 40, 36); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getZ(i), r = Math.hypot(a, b) / .75; p.setXYZ(i, a * (.62 + .2 * Math.sin(b * 9)), .02 + Math.max(0, 1 - r) * (.1 + .055 * Math.sin(a * 17 + b * 6) + .05 * Math.sin(b * 23 - a * 9)) + .012 * Math.abs(Math.sin(a * 21)), b * (.66 + .16 * Math.sin(a * 11))); } geo.computeVertexNormals();
+    const [x, zz] = W[Math.max(0, S.k)], geo = new THREE.PlaneGeometry(1.7, 1.5, 72, 64); geo.rotateX(-Math.PI / 2);
+    // cloth that fell straight down: rings of folds around where the head was, a long side trailing off
+    const p = geo.attributes.position, fold = (v) => 1 - Math.abs(Math.sin(v)); for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getZ(i), an = Math.atan2(b, a), r = Math.hypot(a, b), n = Math.sin(a * 5.1 + 1.7) * .5 + Math.sin(b * 4.3 - a * 2.2) * .5, k = Math.max(0, 1 - r / .85);
+      const sq = .5 + .16 * n + r * .12, h1 = fold(r * 17 + n * 2.4 + an * 1.0) * .075, h2 = fold(a * 7 - b * 11 + n * 3) * .06, h3 = fold(b * 19 + a * 6 + n * 2) * .022;
+      p.setXYZ(i, a * sq + .05 * Math.sin(b * 6) + Math.max(0, a - .45) * .5, .012 + (h1 + h2) * (.25 + k * 1.15) + h3 * (.35 + k) + k * k * .06, b * sq + .06 * Math.sin(a * 5 + 1)); } geo.computeVertexNormals();
     const h = new THREE.Mesh(geo, o.isMesh ? o.material : (() => { let m = null; o.traverse(q => { if (!m && q.isMesh) m = q.material; }); return m; })()); h.position.set(x, 0, zz); h.castShadow = h.receiveShadow = true; z.group.add(h); o.visible = false; S.over = true; mark(x, zz); S.item.title = 'A sheet on the floor'; S.item.point.y = .3; S.item.text = 'It is still warm where a face would have been. You count the statues along the walls. Five. You count them again.';
   }
   return { S, put, heap, tick(dt) {

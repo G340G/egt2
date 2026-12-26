@@ -66,7 +66,7 @@ export function dressRooms(zones, G) {
     // shelves of preserves on the west wall; demijohns in straw
     const glass = mat(0x3f4a34, .12, { metalness: .1 }), jar = [0x5a1a14, 0x7a5420, 0x33401f, 0x6b2f1a]; for (const y of [.55, 1.05, 1.55]) { put(box(.32, .035, 3.0), M.darkWood, -8.62, y, -1.3); for (let i = 0; i < 15; i++) if (rnd() < .82) { const zz = -2.65 + i * .195, h = R(.13, .2); put(new THREE.CylinderGeometry(.055, .055, h, 10), mat(jar[i % 4], .18), -8.6 + R(-.04, .05), y + .018 + h / 2, zz); put(new THREE.CylinderGeometry(.05, .05, .02, 10), iron, -8.6, y + .03 + h, zz, 0, 0, 0, false); } } for (const s of [-2.75, .15]) put(box(.34, 1.9, .05), M.darkWood, -8.62, .95, s); solid(-8.6, -1.3, .5, 3.1);
     const straw = mat(0x9a8452, 1, { map: TEX.wood }); for (const [x, zz] of [[6.6, 7.1], [7.4, 7.2], [8.2, 7.0], [7.9, 6.2], [-8.2, 7.1]]) { put(new THREE.LatheGeometry([[0, 0], [.25, 0], [.29, .1], [.29, .32], [.2, .44]].map(p => new THREE.Vector2(...p)), 16), straw, x, 0, zz); put(new THREE.LatheGeometry([[.21, .42], [.12, .54], [.045, .6], [.04, .72], [.05, .73]].map(p => new THREE.Vector2(...p)), 16), glass, x, 0, zz); solid(x, zz, .5, .5); }
-    lamp(z.group, -3.6, 2.45, 3.0, { style: 'pendant', color: 0xffe2bc, intensity: 17, distance: 14, flicker: .05 }); lamp(z.group, 4.6, 2.45, -3.4, { style: 'pendant', color: 0xffdcb0, intensity: 14, distance: 13, flicker: .1 }); }
+    lamp(z.group, -3.6, 2.45, 3.0, { style: 'pendant', color: 0xffe2bc, intensity: 34, distance: 16, flicker: .05 }); lamp(z.group, 4.6, 2.45, -3.4, { style: 'pendant', color: 0xffdcb0, intensity: 28, distance: 15, flicker: .1 }); }
 
   // ---- the slaughterhouse --------------------------------------------------------------------------
   { const z = zones.abattoir, { g, put, solid } = kit(z); air(z, 0x0e100e, .024, 6, .05);
@@ -88,9 +88,9 @@ export function dressRooms(zones, G) {
     const apron = mat(0xb9b4a4, .7, { side: THREE.DoubleSide }); put(box(2.4, .09, .04), M.darkWood, -11.7, 1.95, 6.4, 0, Math.PI / 2); for (let i = 0; i < 3; i++) { const o = put(plane(.56, 1.05, 2), apron, -11.62, 1.4, 5.6 + i * .75, 0, Math.PI / 2 + R(-.08, .08)); if (i === 1) { const s = put(new THREE.CircleGeometry(.19, 18), wet, -11.6, 1.36, 5.6 + i * .75, 0, Math.PI / 2, 0, false); s.scale.y = 1.6; } } }
 
   // ---- the empty house, the wood -------------------------------------------------------------------
-  { const z = zones.ruin, { g } = kit(z); air(z, 0x1a1f22, .02, 6, .06); const moon = new THREE.SpotLight(0xb4c8d8, 620, 26, .5, .6, 1.3); moon.position.set(-9.5, 6.4, 5.4); moon.target.position.set(0, 0, -.5); moon.castShadow = !!G.shadows; moon.shadow.mapSize.set(1024, 1024); moon.shadow.bias = -.0008; moon.shadow.normalBias = .03; g.add(moon, moon.target); const fill = new THREE.PointLight(0x8ea4b4, 34, 17, 1.4); fill.position.set(2.5, 3.2, -3.5); g.add(fill); }
-  { const z = zones.forest; z.density = .034; z.fogColor = 0x141a20; z.fog = new THREE.FogExp2(z.fogColor, z.density); z.ambientLift = .5; }
-  { const z = zones.darkroom; z.density = .06; z.fog = new THREE.FogExp2(z.fogColor, z.density); }
+  { const z = zones.ruin, { g } = kit(z); air(z, 0x1a1f22, .02, 6, .06); const moon = new THREE.SpotLight(0xb4c8d8, 620, 26, .5, .6, 1.3); moon.position.set(-9.5, 6.4, 5.4); moon.target.position.set(0, 0, -.5); moon.castShadow = !!G.shadows; moon.shadow.mapSize.set(1024, 1024); moon.shadow.bias = -.0008; moon.shadow.normalBias = .03; g.add(moon, moon.target); const fill = new THREE.PointLight(0x8ea4b4, 52, 22, 1.3); fill.position.set(2.0, 3.3, .5); g.add(fill); }
+  { const z = zones.forest; z.density = .03; z.fogColor = 0x1e2831; z.fog = new THREE.FogExp2(z.fogColor, z.density); z.ambientLift = .5; }
+  { const z = zones.darkroom; z.density = .05; z.fog = new THREE.FogExp2(z.fogColor, z.density); }
   return {
     tick(dt, t, name) {
       if (name === 'home') for (const o of zones.home.flames) { const p = o.userData.ph, k = .75 + .35 * Math.sin(t * 7.3 + p) * Math.sin(t * 3.1 + p * 2); o.scale.set(.8 + .3 * Math.sin(t * 5 + p), k, 1); o.position.y = .12 + .37 * k; }

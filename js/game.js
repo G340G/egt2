@@ -27,7 +27,7 @@ import { createNotebookUI } from './notebookui.js';
 import { createDread } from './dread.js';
 import { createDeaths } from './deaths.js';
 import { createDiscman } from './discman.js';
-import { buildProvinciale } from './drive.js';
+import { buildProvinciale, headBeams } from './drive.js';
 import * as TREES from './trees.js';
 let PROV = null;
 import { beefSide, bloodTexture, spaceFrame, shutterTexture, fleshMats, ghostTexture, boneTexture, paintMat, stainCloth, paintDrop, paintPool } from './flesh.js';
@@ -2101,7 +2101,7 @@ function buildDarkroom(){
     const h=3.3,seg=addBox(z.group,x,h/2,zp,w,h,d,wallMat);
     z.solids.push({minX:x-w/2,maxX:x+w/2,minZ:zp-d/2,maxZ:zp+d/2});
     // Small flaked plaster and water marks give the partitions a lived-in, damp surface.
-    for(let k=0;k<5;k++){const stain=new THREE.Mesh(new THREE.SphereGeometry(.18+Math.random()*.18,7,6),mat(k%2?0x30342d:0x403c32,1,{map:TEX.plaster}));stain.scale.set(1.4,.55,.10);stain.position.set(x+(Math.random()-.5)*w, .45+Math.random()*2.2, zp+(Math.random()-.5)*d);z.group.add(stain);}
+    for(let k=0;k<5;k++){const stain=new THREE.Mesh(new THREE.SphereGeometry(.18+Math.random()*.18,7,6),mat(k%2?0x30342d:0x403c32,1,{map:TEX.plaster}));{const side=k%2?1:-1,along=(Math.random()-.5)*.86;if(w<d){stain.scale.set(.05,.55,1.4);stain.position.set(x+side*w/2,.45+Math.random()*2.2,zp+along*d);}else{stain.scale.set(1.4,.55,.05);stain.position.set(x+along*w,.45+Math.random()*2.2,zp+side*d/2);}}z.group.add(stain);}
   }
   // The chair backs and table edges hide the next turn until the lamp reaches them.
   const chairSpots=[[-7,8.0,.1],[-3.2,6.3,1.1],[1.8,7.0,-.7],[6.5,7.2,2.3],[-7,1.7,-1.2],[-3.2,-1.1,2.7],[2.2,-.8,-1.5],[7,-3.6,2.2],[-6.2,-8.4,.3],[0,-8.5,2.1],[5.8,-8.4,-1.1],[2.6,3.5,1.1]];
@@ -3296,7 +3296,7 @@ function updateDayNight(dt,t) {
   }
   
   // v70: the eye opens a little in the dark places; every room has its own stop
-  const stop=({home:1.62,cellar:1.5,church:1.3,abattoir:1.2,ruin:1.35,forest:1.9,darkroom:1.25,road:1.3})[currentZone]||1.08; renderer.toneMappingExposure+=((storyScene?Math.min(stop,1.45):stop)-renderer.toneMappingExposure)*Math.min(1,dt*1.6);
+  const stop=({home:1.62,cellar:1.5,church:1.3,abattoir:1.2,ruin:1.75,forest:1.8,darkroom:1.25,road:1.3})[currentZone]||1.08; renderer.toneMappingExposure+=((storyScene?Math.min(stop,1.45):stop)-renderer.toneMappingExposure)*Math.min(1,dt*1.6);
   const wind=.5+Math.sin(t*.00013)*.5;
   for(const tree of windTrees){if(!tree.parent)continue;const a=Math.sin(t*.0007+tree.userData.windPhase)*(.008+wind*.018);tree.rotation.z=a;tree.rotation.x=Math.cos(t*.00053+tree.userData.windPhase)*.012;}
   for(const plant of cropPlants){if(!plant.parent)continue;const sway=Math.sin(t*.0011+plant.userData.windPhase)*plant.userData.windBase;plant.rotation.z=sway;}   // v70: the plant moves as one piece (its leaves were 1,400 separate drawings)
@@ -4249,7 +4249,7 @@ function buildCar(color=0x46525a) {
   // plastic wheel trims and a stub aerial. The interior (dash, wheel, seats) keeps its old positions.
   const g=new THREE.Group(),wheels=[];
   const paint=mat(color,.38,{metalness:.35,map:TEX.metal,bumpScale:.012}),plastic=mat(0x2a2c2c,.86),chrome=mat(0x8e928b,.34,{metalness:.78}),rubber=mat(0x111210,.94),glass=new THREE.MeshStandardMaterial({color:0x1f2a2e,roughness:.12,metalness:.2,transparent:true,opacity:.5,side:THREE.DoubleSide}),lens=new THREE.MeshStandardMaterial({color:0xcfd6d6,roughness:.08,metalness:.3,transparent:true,opacity:.75,emissive:0x3a3a30,emissiveIntensity:.25});
-  const body=roundedHousing(1.72,.6,3.7,.3,paint,.1);body.position.y=.64;g.add(body);
+  const body=roundedHousing(1.72,.6,3.7,.3,paint,.1);body.position.y=.64;body.userData.oldDash=true;g.add(body);
   // the nose: short, sloping down to the bumper
   const hood=roundedHousing(1.62,.22,1.0,.2,paint,.07);hood.position.set(0,.95,-1.3);hood.rotation.x=-.13;g.add(hood);
   // a tall glasshouse that runs almost to the tail, the roof dropping into a near-vertical hatch
@@ -4258,9 +4258,9 @@ function buildCar(color=0x46525a) {
   const hatch=roundedHousing(1.48,.6,.12,.08,paint,.03);hatch.position.set(0,1.02,1.79);hatch.rotation.x=.12;g.add(hatch);
   const rearGlass=new THREE.Mesh(new THREE.PlaneGeometry(1.22,.42),glass);rearGlass.position.set(0,1.3,1.62);rearGlass.rotation.x=.32;g.add(rearGlass);
   for(const side of [-1,1]){
-    const pillarA=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.66,4,6),paint);pillarA.position.set(side*.7,1.25,-.72);pillarA.rotation.x=-.62;pillarA.rotation.z=side*.1;g.add(pillarA);
-    const pillarC=roundedHousing(.08,.6,.34,.03,paint,.01);pillarC.position.set(side*.71,1.27,1.42);pillarC.rotation.x=.18;g.add(pillarC);
-    const pillarB=new THREE.Mesh(new THREE.BoxGeometry(.04,.58,.07),plastic);pillarB.position.set(side*.745,1.25,.25);g.add(pillarB);
+    const pillarA=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.66,4,6),paint);pillarA.position.set(side*.7,1.25,-.72);pillarA.rotation.x=-.62;pillarA.rotation.z=side*.1;pillarA.userData.oldDash=true;g.add(pillarA);
+    const pillarC=roundedHousing(.08,.6,.34,.03,paint,.01);pillarC.position.set(side*.71,1.27,1.42);pillarC.rotation.x=.18;pillarC.userData.oldDash=true;g.add(pillarC);
+    const pillarB=new THREE.Mesh(new THREE.BoxGeometry(.04,.58,.07),plastic);pillarB.position.set(side*.745,1.25,.25);pillarB.userData.oldDash=true;g.add(pillarB);
     // the plastic rubbing strip along the doors, and the door cuts
     const strip=new THREE.Mesh(new THREE.BoxGeometry(.03,.07,2.6),plastic);strip.position.set(side*.875,.7,.1);g.add(strip);
     [-.45,.92].forEach(zc=>{const cut=new THREE.Mesh(new THREE.BoxGeometry(.012,.58,.012),plastic);cut.position.set(side*.872,.9,zc);g.add(cut);});
@@ -4305,9 +4305,8 @@ function buildForest() {
     addTree(g, x, z, 6 + Math.random() * 5, i + 1);
   }
   addIndustry(g, -26, -68, .8); addIndustry(g, 26, -70, .8);
-  addLight(g, 0xffa050, 2.2, 9, 0, 2.6, 0);
-  addBox(g, 0, 1.5, 0, .1, 3, .1, mat(0x111111));
-  addBox(g, 0, 3.05, 0, .4, .2, .4, glow(0xffb060, 1.8));
+  // v70: the one lamp is a real lamp, and it reaches the first trunks
+  addLamp(g, 0, 3.4, 0, { style: 'post', color: 0xffc188, intensity: 34, distance: 24, flicker: .12 });
   const car = buildCar(); car.visible = false; g.add(car); storyRef.car = car;
   const ch=makeStalker();ch.visible=false;g.add(ch);storyRef.chaser=ch;
   const voidFigure=new THREE.Group();voidFigure.visible=false;voidFigure.position.set(0,0,-29);g.add(voidFigure);
@@ -6693,11 +6692,11 @@ function updateDrive(s, dt) {
   const shake = s.eng ? (.0025 + (F.rpm || 800) / 3000 * .004) : 0;
   camera.position.lerpVectors(from, seat, enter);
   camera.position.x += (Math.random() - .5) * shake; camera.position.y += (Math.random() - .5) * shake * 1.4;
-  let yaw = THREE.MathUtils.lerp(s.fromRot, 0, enter), pitch = -.08;
+  let yaw = THREE.MathUtils.lerp(s.fromRot, 0, enter), pitch = -.045;
   if (s.t >= 1.2 && !F.door) { F.door = true; audio?.knock(); audio?.mechanicalNoise(.18, 900, 2, .2, -.3); }
   if (s.t >= 1.7 && !F.key) { F.key = true; audio?.mechanicalNoise(.06, 4200, 6, .15, -.1); }
   if (s.t >= 2.0 && !F.crank) { F.crank = true; audio?.starter(); }
-  if (s.t >= 3.4 && !s.eng && s.mode === 'lane') { s.eng = audio?.engineStart(); F.rpm = 900; c.heads.forEach(h => { h.intensity = 420; h.distance = 70; h.angle = .5; h.visible = true; }); c.dashGlow.material.color.set(0xd88a2a); glitchPulse = .4; }
+  if (s.t >= 3.4 && !s.eng && s.mode === 'lane') { s.eng = audio?.engineStart(); F.rpm = 900; c.heads.forEach(h => { h.intensity = 900; h.distance = 90; h.angle = .62; h.penumbra = .85; h.decay = 1.15; h.target.position.z = -28; h.target.position.y = -1.2; h.visible = true; }); headBeams(car).forEach(b => b.visible = true); c.dashGlow.material.color.set(0xd88a2a); glitchPulse = .4; }
   if (s.mode === 'lane') {
     // Drive down the lane to the farmhouse. The fog closes behind you.
     const k = THREE.MathUtils.smoothstep(s.t, 5.2, 15.5);
@@ -6708,7 +6707,7 @@ function updateDrive(s, dt) {
     car.userData.wheels?.forEach(w => { w.rotation.x -= speed * dt * 9; });
     if (s.t >= 6 && !F.radio) { F.radio = true; audio?.radio(5.5); storyLine('Radio: …nebbia fitta su tutta la Bassa… strade chiuse tra… (static)'); }
     if (s.t >= 12 && !F.l2) { F.l2 = true; storyLine('Tobia: The road only goes one way in this fog. It goes here.'); }
-    if (s.t >= 16 && !F.off) { F.off = true; s.eng?.stop(); s.eng = null; c.heads.forEach(h => { h.intensity = 0; h.visible = false; }); c.dashGlow.material.color.set(0x1a1408); }
+    if (s.t >= 16 && !F.off) { F.off = true; s.eng?.stop(); s.eng = null; headBeams(car).forEach(b => b.visible = false); c.heads.forEach(h => { h.intensity = 0; h.visible = false; }); c.dashGlow.material.color.set(0x1a1408); }
     yaw += Math.sin(s.t * .5) * .05 * speed;
   } else {
     // Leaving: the car turns over and will not catch. Walter's van is parked on the verge, lights on,
@@ -8086,7 +8085,7 @@ function buildLightingV8() {
   raiseNave(zones.church, { box: worldBox, M, mat, TEX, canvasTex, look: addLook, shaft: addLightShaft, flicker: (o) => lampFlickers.push(o), rot: dampBrick });
   dressing = dressRooms(zones, { M, TEX, mat, canvasTex, box: worldBox, lamp: addLamp, shaft: addLightShaft, flicker: (o) => lampFlickers.push(o), chair: addWoodChair, shadows: !lowFx && !LOW_STRAIN });
   // The empty house: cold light through the broken window onto the newspapers.
-  addLightShaft(zones.ruin.group, new THREE.Vector3(-7.6, 3.4, 4.2), new THREE.Vector3(-3.2, 0, 2.2), 1.2, 0xc8d0d4, .06);
+  addLightShaft(zones.ruin.group, new THREE.Vector3(-7.6, 3.4, 4.2), new THREE.Vector3(-3.2, 0, 2.2), 1.2, 0xc8d0d4, .022);
 }
 function updateShafts(t) { shafts.forEach(s => { const v = s.base * (.82 + Math.sin(t * .0007 + s.ph) * .12 + (Math.random() < .01 ? -.2 : 0)); if (s.shader) s.m.material.uniforms.uOpacity.value = v; else s.m.material.opacity = v; }); }
 
