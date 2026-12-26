@@ -153,7 +153,6 @@ const storyFlags = new Set();
 const house = { accordo: 0, rifiuto: 0, moments: new Set(), words: new Set(), barkCd: 4, momentCd: 14, moment: null, journalTab: 'evidence', gazeT: new THREE.Vector3() };
 const windTrees = [];
 const cropPlants = [];
-const leafSpecks = [];
 let dayNightBlend = 0;
 
 let renderer;
@@ -1591,8 +1590,8 @@ function addRoadSurfaceDetails(group) {
   // Leaf litter and flattened weeds are instanced to keep the open landscape light.
   const leafShape=new THREE.Shape();leafShape.moveTo(0,.14);leafShape.quadraticCurveTo(.14,.06,.07,-.13);leafShape.quadraticCurveTo(0,-.19,-.07,-.13);leafShape.quadraticCurveTo(-.14,.06,0,.14);
   const leafGeo=new THREE.ShapeGeometry(leafShape);const leafMat=new THREE.MeshStandardMaterial({color:0x655139,roughness:1,side:THREE.DoubleSide});
-  const leaves=new THREE.InstancedMesh(leafGeo,leafMat,420);const dummy=new THREE.Object3D();
-  for(let i=0;i<420;i++){let x=(Math.random()-.5)*120,z=(Math.random()-.5)*115;if(Math.abs(x)<7&&z>-28&&z<40)x+=(x<0?-8:8);dummy.position.set(x,.022+Math.random()*.006,z);dummy.rotation.set(-Math.PI/2,0,Math.random()*Math.PI*2);const sc=.35+Math.random()*1.5;dummy.scale.set(sc,sc,.6);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new THREE.Color().setHSL(.08+Math.random()*.08,.22,.18+Math.random()*.15));}group.add(leaves);
+  const leaves=new THREE.InstancedMesh(leafGeo,leafMat,150);const dummy=new THREE.Object3D();
+  for(let i=0;i<150;i++){let x=(Math.random()-.5)*120,z=(Math.random()-.5)*115;if(Math.abs(x)<7&&z>-28&&z<40)x+=(x<0?-8:8);dummy.position.set(x,.022+Math.random()*.006,z);dummy.rotation.set(-Math.PI/2,0,Math.random()*Math.PI*2);const sc=.2+Math.random()*.2;dummy.scale.set(sc,sc,.6);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new THREE.Color().setHSL(.08+Math.random()*.04,.2,.12+Math.random()*.1));}group.add(leaves);
   const grassGeo=new THREE.PlaneGeometry(.06,.68,1,3);{const q=grassGeo.attributes.position;for(let k=0;k<q.count;k++){const u=q.getY(k)/.68+.5;q.setX(k,q.getX(k)*(1-u*.92)+u*u*.07);}grassGeo.computeVertexNormals();}const grassMat=new THREE.MeshStandardMaterial({color:0x66714a,roughness:1,side:THREE.DoubleSide});const grass=new THREE.InstancedMesh(grassGeo,grassMat,780);
   for(let i=0;i<780;i++){let x=(Math.random()-.5)*125,z=(Math.random()-.5)*120;if(Math.abs(x)<7&&z>-28&&z<40)x+=(x<0?-10:10);if(x>-32.5&&x<-23&&z>.5&&z<7)z-=9;/* the bank the last sight of Gabri is seen from */dummy.position.set(x,.30,z);dummy.rotation.set((Math.random()-.5)*.18,Math.random()*Math.PI,(Math.random()-.5)*.5);dummy.scale.set(.45+Math.random(),.45+Math.random()*1.5,1);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);grass.setColorAt(i,new THREE.Color().setHSL(.20+Math.random()*.08,.17,.18+Math.random()*.15));}group.add(grass);
   // Broken concrete flags and patched road shoulders.
@@ -1696,10 +1695,10 @@ function buildRoad() {
   addCropRows(z.group,-48,-42,3,18,.78,'wheat',57);
   const paddy=new THREE.Mesh(new THREE.PlaneGeometry(20,.01),new THREE.MeshStandardMaterial({color:0x574b38,roughness:.16,metalness:.23,transparent:true,opacity:.78}));paddy.rotation.x=-Math.PI/2;paddy.position.set(45,.025,-42);z.group.add(paddy);
   for(let x=35;x<=55;x+=2){addBox(z.group,x,.08,-52,.12,.16,20,M.wood,{castShadow:false});}
-  // the leaves that the wind still moves: real leaves, and one draw for all of them
+  // last year's leaves, wet, flat on the ground
   { const sh=new THREE.Shape();sh.moveTo(0,.13);sh.quadraticCurveTo(.09,.04,.045,-.09);sh.quadraticCurveTo(0,-.15,-.045,-.09);sh.quadraticCurveTo(-.09,.04,0,.13);
-    const im=new THREE.InstancedMesh(new THREE.ShapeGeometry(sh,5),new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:1}),110),c=new THREE.Color();im.frustumCulled=false;im.userData.noBatch=true;z.group.add(im);leafSpecks.mesh=im;
-    for(let i=0;i<110;i++){const leaf=new THREE.Object3D();leaf.position.set((Math.random()-.5)*110,.04+Math.random()*.05,(Math.random()-.5)*110);leaf.rotation.set(-Math.PI/2+(Math.random()-.5)*.7,(Math.random()-.5)*.7,Math.random()*Math.PI*2);leaf.scale.setScalar(.6+Math.random()*.8);leaf.updateMatrix();im.setMatrixAt(i,leaf.matrix);im.setColorAt(i,c.set([0x5a4026,0x68492c,0x3a2d1a][i%3]));leafSpecks.push(leaf);} }
+    const im=new THREE.InstancedMesh(new THREE.ShapeGeometry(sh,5),new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:1}),110),c=new THREE.Color();im.frustumCulled=false;im.userData.noBatch=true;z.group.add(im);
+    for(let i=0;i<110;i++){const leaf=new THREE.Object3D();leaf.position.set((Math.random()-.5)*110,.024+Math.random()*.006,(Math.random()-.5)*110);leaf.rotation.set(-Math.PI/2,0,Math.random()*Math.PI*2);leaf.scale.setScalar(.22+Math.random()*.2);leaf.updateMatrix();im.setMatrixAt(i,leaf.matrix);im.setColorAt(i,c.set([0x33271a,0x3a2c1c,0x261e13][i%3]));} }
   for (let i = 0; i < 26; i++) {
     const x = -16 + i * 1.3; addBox(z.group, x, .52, -41, .11, 1.0, .11, M.darkWood);
     if (i % 4 === 0) addBox(z.group, x, .76, -41, .11, .1, 1.0, M.darkWood, { rotation: [0, Math.PI / 2, 0] });
@@ -3269,12 +3268,11 @@ function resolveEnding(choice) {
 // Weather and an intrusive camera director: the camera sometimes behaves like
 // a hidden observer rather than a neutral first-person instrument.
 // -----------------------------------------------------------------------------
-const rainGeometry=new THREE.BufferGeometry();const rainCount=1150;const rainPositions=new Float32Array(rainCount*3);
-for(let i=0;i<rainCount;i++){rainPositions[i*3]=(Math.random()-.5)*32;rainPositions[i*3+1]=Math.random()*16;rainPositions[i*3+2]=(Math.random()-.5)*32;}
-rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
-const rainPoints=new THREE.Points(rainGeometry,new THREE.PointsMaterial({map:dropTex(),color:0x9ba7a5,size:.045,transparent:true,opacity:.23,depthWrite:false,sizeAttenuation:true}));scene.add(rainPoints);
-const rainStreakArray=new Float32Array(260*6);const rainStreakGeometry=new THREE.BufferGeometry();rainStreakGeometry.setAttribute('position',new THREE.BufferAttribute(rainStreakArray,3));
-const rainStreaks=new THREE.LineSegments(rainStreakGeometry,new THREE.LineBasicMaterial({color:0x9daaa8,transparent:true,opacity:.14}));scene.add(rainStreaks);
+// v70.1: a fine drizzle, nearly straight down: threads, never dots. Nothing else hangs in the air out here but the fog
+const RAIN_N=420,rainDrops=new Float32Array(RAIN_N*3),rainStreakArray=new Float32Array(RAIN_N*6);
+for(let i=0;i<RAIN_N;i++){rainDrops[i*3]=(Math.random()-.5)*30;rainDrops[i*3+1]=Math.random()*13;rainDrops[i*3+2]=(Math.random()-.5)*30;}
+const rainStreakGeometry=new THREE.BufferGeometry();rainStreakGeometry.setAttribute('position',new THREE.BufferAttribute(rainStreakArray,3));
+const rainStreaks=new THREE.LineSegments(rainStreakGeometry,new THREE.LineBasicMaterial({color:0x9daaa8,transparent:true,opacity:.13}));rainStreaks.frustumCulled=false;scene.add(rainStreaks);
 const weatherState={lightning:0,nextLightning:36+Math.random()*38,wind:0};
 const playerRig=new THREE.Group();playerRig.visible=false;controls.getObject().add(playerRig);
 const playerCoat=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.66,5,9),M.darkWood);playerCoat.position.y=.98;playerRig.add(playerCoat);
@@ -3323,14 +3321,16 @@ function updateDayNight(dt,t) {
   const wind=.5+Math.sin(t*.00013)*.5;
   for(const tree of windTrees){if(!tree.parent)continue;const a=Math.sin(t*.0007+tree.userData.windPhase)*(.008+wind*.018);tree.rotation.z=a;tree.rotation.x=Math.cos(t*.00053+tree.userData.windPhase)*.012;}
   for(const plant of cropPlants){if(!plant.parent)continue;const sway=Math.sin(t*.0011+plant.userData.windPhase)*plant.userData.windBase;plant.rotation.z=sway;}   // v70: the plant moves as one piece (its leaves were 1,400 separate drawings)
-  for(const leaf of leafSpecks){leaf.position.x+=Math.sin(t*.0003+leaf.position.z)*dt*.09;leaf.position.z+=Math.cos(t*.00025+leaf.position.x)*dt*.06;leaf.updateMatrix();leafSpecks.mesh.setMatrixAt(leafSpecks.indexOf(leaf),leaf.matrix);}if(leafSpecks.mesh)leafSpecks.mesh.instanceMatrix.needsUpdate=true;
 }
 function updateWeather(dt,t){
   if(currentZone==='road')CANAL.t.value=t*.001;
-  const p=currentPosition();const outdoors=currentZone==='road';rainPoints.visible=outdoors;rainStreaks.visible=outdoors;
-  if(outdoors){rainPoints.position.set(p.x,0,p.z);const a=rainGeometry.attributes.position.array;
-    for(let i=0;i<rainCount;i++){const ix=i*3;a[ix+1]-=dt*(9+Math.sin(i)*2);a[ix]-=dt*.6;if(a[ix+1]<.3){a[ix+1]=12+Math.random()*5;a[ix]=(Math.random()-.5)*32;a[ix+2]=(Math.random()-.5)*32;}}rainGeometry.attributes.position.needsUpdate=true;
-    for(let i=0;i<260;i++){const x=(Math.random()-.5)*30,z=(Math.random()-.5)*30,y=Math.random()*13;rainStreakArray[i*6]=x;rainStreakArray[i*6+1]=y;rainStreakArray[i*6+2]=z;rainStreakArray[i*6+3]=x-.08;rainStreakArray[i*6+4]=y-.42;rainStreakArray[i*6+5]=z;}rainStreakGeometry.attributes.position.needsUpdate=true;rainStreaks.position.set(p.x,0,p.z);
+  const p=currentPosition();const outdoors=currentZone==='road';rainStreaks.visible=outdoors;
+  if(outdoors){
+    // the drops stay where they are in the world when he walks: they are only wrapped round him
+    const wrap=(v,c)=>c+((v-c+15)%30+30)%30-15,a=rainStreakArray;
+    for(let i=0;i<RAIN_N;i++){const k=i*3,q=i*6,len=.26+(i%7)*.03;rainDrops[k+1]-=dt*(7.5+(i%5)*.6);rainDrops[k]-=dt*.35;if(rainDrops[k+1]<0)rainDrops[k+1]+=13;
+      const x=wrap(rainDrops[k],p.x),y=rainDrops[k+1],z=wrap(rainDrops[k+2],p.z);a[q]=x;a[q+1]=y;a[q+2]=z;a[q+3]=x-.014;a[q+4]=y-len;a[q+5]=z;}
+    rainStreakGeometry.attributes.position.needsUpdate=true;
   }
   weatherState.nextLightning-=dt;if(weatherState.nextLightning<=0&&outdoors){weatherState.lightning=.18;weatherState.nextLightning=38+Math.random()*55;glitchPulse=Math.max(glitchPulse,.7);}
   if(weatherState.lightning>0){weatherState.lightning-=dt;const flash=weatherState.lightning>0?Math.sin(Math.PI*(weatherState.lightning/.18))*1.4:0;const amb=zone?.ambient;if(amb)amb.intensity=.18+flash;}
@@ -4680,7 +4680,6 @@ function storyTick(dt, t) {
     updateEmitters(dt);
     updateIndustryNoise(dt);
     updateWindAudio();
-    updateWindParticles(dt, t);
     if (CUT.forestCar) pendingCar = false;
     if (pendingCar && !dialogueOpen && gameStarted && !gameEnded && currentZone === 'abattoir') { pendingCar = false; beginForestCar(); }
     if (storyScene) updateStoryScene(dt, t);
@@ -4758,25 +4757,6 @@ function ensureWindAudio() {
 function updateWindAudio() {
   ensureWindAudio(); if (!windAudio) return;
   easeParam(windAudio.gain.gain, .02 + windStrengthFor(currentZone) * .07, audio.ctx, .8);
-}
-// Dust and leaves carried past the camera; they follow the player and only show outdoors.
-const WIND_N = 260, windPos = new Float32Array(WIND_N * 3);
-const windGeo = new THREE.BufferGeometry(); windGeo.setAttribute('position', new THREE.BufferAttribute(windPos, 3));
-const windPts = new THREE.Points(windGeo, new THREE.PointsMaterial({ map: dropTex(), color: 0xcfc8b8, size: .06, transparent: true, opacity: .35, depthWrite: false }));
-windPts.frustumCulled = false; windPts.visible = false; scene.add(windPts);
-function respawnWind(i) { windPos[i*3] = (Math.random() - .5) * 24; windPos[i*3+1] = Math.random() * 4; windPos[i*3+2] = (Math.random() - .5) * 24; }
-for (let i = 0; i < WIND_N; i++) respawnWind(i);
-function updateWindParticles(dt, t) {
-  const strength = windStrengthFor(currentZone);
-  windPts.visible = gameStarted && (currentZone === 'road' || currentZone === 'forest') && strength > .2;
-  if (!windPts.visible) return;
-  windPts.position.copy(camera.position);
-  const gust = strength * (.7 + .3 * Math.sin(t * .0009) + .2 * Math.sin(t * .0023));
-  for (let i = 0; i < WIND_N; i++) {
-    windPos[i*3] += gust * 6 * dt; windPos[i*3+1] += (-.4 + Math.sin(t * .002 + i) * .2) * dt; windPos[i*3+2] += gust * 1.2 * dt;
-    if (Math.abs(windPos[i*3]) > 12 || Math.abs(windPos[i*3+2]) > 12 || windPos[i*3+1] < 0) respawnWind(i);
-  }
-  windGeo.attributes.position.needsUpdate = true;
 }
 // The walk out of the dark: the camera comes up the road from the fog behind, and the darkness thins as he walks.
 function startIntro() {
@@ -7419,12 +7399,13 @@ function addNewspapers(group, x, z, count = 5, seed = 1, rot = 0) {
 function addLeafLitter(group, cx, cz, w, d, count, seed = 3) {
   // poplar and plane leaves, a week on wet asphalt: a point, a stalk, one side curled up
   const sh = new THREE.Shape(); sh.moveTo(0, .085); sh.quadraticCurveTo(.03, .04, .058, .008); sh.quadraticCurveTo(.05, -.04, .006, -.045); sh.lineTo(.004, -.085); sh.lineTo(-.004, -.085); sh.lineTo(-.006, -.045); sh.quadraticCurveTo(-.05, -.04, -.058, .008); sh.quadraticCurveTo(-.03, .04, 0, .085);
-  const geo = new THREE.ShapeGeometry(sh, 3); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.abs(p.getX(i)) * .35 + Math.max(0, p.getY(i)) * .12); geo.computeVertexNormals(); }
-  const colors = [0x5c4028, 0x6b5030, 0x46321f, 0x77603a, 0x38281a];
+  const geo = new THREE.ShapeGeometry(sh, 3); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.abs(p.getX(i)) * .06); geo.computeVertexNormals(); }
+  const colors = [0x1f1912, 0x261d13, 0x1a1510, 0x2b2116, 0x17130e];   // v70.1: soaked and trodden: nearly the colour of the road
+  count = Math.round(count * .3);
   const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide }), count);
   let r = seed * 7919; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
   const o = new THREE.Object3D(), c = new THREE.Color();
-  for (let i = 0; i < count; i++) { o.position.set(cx + (rnd() - .5) * w, .012 + rnd() * .01, cz + (rnd() - .5) * d); o.rotation.set(-Math.PI / 2 + (rnd() - .5) * .5, 0, rnd() * Math.PI * 2); const s = .7 + rnd() * .9; o.scale.set(s, s, s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.setHex(colors[Math.floor(rnd() * colors.length)])); }
+  for (let i = 0; i < count; i++) { o.position.set(cx + (rnd() - .5) * w, .012 + rnd() * .01, cz + (rnd() - .5) * d); o.rotation.set(-Math.PI / 2, 0, rnd() * Math.PI * 2); const s = .5 + rnd() * .4; o.scale.set(s, s, s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.setHex(colors[Math.floor(rnd() * colors.length)])); }
   mesh.receiveShadow = true; group.add(mesh); return mesh;
 }
 function rustDripTexture() {

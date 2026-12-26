@@ -42,6 +42,10 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 70.1 — nothing in the air but fog
+
+The pale specks that blew past outside the farmhouse are gone, and so are the round drops in the rain. What falls now is a thin drizzle, nearly straight down. The dead leaves on the road are few, small, soaked flat and almost the colour of the asphalt.
+
 ## Version 70 — the bodies, the church, the notebook
 
 **The people.** Faces and bodies are rebuilt on the MakeHuman CC0 base meshes: fourteen different heads with their own age, bones, skin and hair, clothes cut and draped on the body, hands with real fingers. Everybody keeps the silhouette and habits they had.
