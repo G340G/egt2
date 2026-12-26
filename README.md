@@ -66,6 +66,8 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 
 **The heat.** The picture is capped at 60 frames a second (30, 60 or the screen’s own rate in the settings), the resolution follows what the graphics card can do, still objects are drawn in groups, and lights are counted by what they add to the picture. A quiet room asks for a small part of the work it did in version 69.
 
+**Questions that wait.** “Where is he?” holds up the whole night, and could be lost for good: by walking away from it, by a door, or by speaking to somebody while it was being asked. Now they ask again. Questioned at the ditch, a question that gets lost counts as saying nothing.
+
 ## Version 69 — they come outside
 
 **Fixed: killers who stalled away from the farmhouse.** Somebody who decided while Tobia was already out, or who had only a plan for one place (Franco's board, Ines's tea, Walter's pit, Pino's van), never came at all until he went through a door. Now, if he stays out, they come after him on foot, on the road, in the church, the empty house, the cellar and the slaughterhouse, and go back to their own plan when he is home again. A van parked for him does not wait for ever, whoever is left far behind or caught on something finds another way round, and nobody hunts during the ditch, the earplugs or the night Il Primo goes out.

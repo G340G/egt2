@@ -1455,6 +1455,8 @@ export function createEmptying(G) {
     }
     if (D.phase === 'ask') {
       ns.forEach(n => { if (n) { n.walking = false; faceTo(n, p.x, p.z, dt); n.lookAt = tobiaHead(); } });
+      // whatever took the question away (a door, a blow, somebody else talking), it has had its answer: he walked off, or he said nothing
+      if (D.t > 4) { if (soc()?.S?.ui?.title === 'THE DITCH') D.lost = 0; else if ((D.lost = (D.lost || 0) + dt) > 4 && !soc()?.S?.ui) { if (here) ditchCalm(D, 'silent'); else ditchWrong(D, 'walked'); } }
       return;
     }
     if (D.phase === 'after' && D.t > 3.5 && !soc()?._req?.scene) ditchEnd(D.how);

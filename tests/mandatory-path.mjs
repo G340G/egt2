@@ -253,6 +253,9 @@ async function run() {
   section('THE NIGHT HE WENT OUT FOR A SMOKE');
   await page.evaluate(() => { window.__bot.prefer = /^“Ask /; });   // name somebody: the house turns on them, not on the bot
   await until('Il Primo goes out for a smoke', flag('primo-gone'), { max: 400, chunk: 1000 });
+  // somebody else is spoken to while it is being asked, which empties the queue of lines: it must be asked again
+  await until('"where is he?" is asked', () => window.__epi.vanishing().V.phase !== 'before', { max: 150 });
+  await page.evaluate(() => { if (!window.__epi.storyFlags.has('doubt-answered')) window.__epi.clearLines(); });
   await until('"where is he?" is answered', flag('doubt-answered'), { max: 150, chunk: 1000 });
 
   section('ACT II — THE ROAD, THE CHURCH, THE WIDOW');

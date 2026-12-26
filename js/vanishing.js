@@ -26,6 +26,11 @@ export function createVanishing(G) {
       V.t += dt; if (V.t > 9 && G.zone() === 'home' && G.canAct() && !G.busy()) ask();
       return;
     }
+    // the night cannot go on until it is answered. If he walks off, if somebody talks over it, if a blow lands, they wait and ask again
+    if (V.phase === 'asking') {
+      const u = G.ui(); if (u && u.title === TITLE) V.t = 0;
+      else if (!V.answer && G.zone() === 'home' && G.canAct() && !G.busy() && (V.t += dt) > 7) { V.t = 0; ask(); }
+    }
     if (V.phase === 'asked' && V.after) V.after(dt);
     if (V.phase === 'asked') toldTick();
   }
@@ -36,15 +41,16 @@ export function createVanishing(G) {
     const here = presentKeys(); const pool = ['sergio', 'pino', 'gabri', 'anna', 'livia', 'ottavio'].filter(k => alive(k));
     return pool.find(k => here.includes(k)) || pool[0] || null;
   }
+  const TITLE = 'WHERE IS HE?';
   function ask() {
-    V.phase = 'asking'; const a = asker(), goat = scapegoat(); V.goat = goat;
-    G.line(a ? `${nm(a).toUpperCase()}: Nobody takes this long over a cigarette. It was you he spoke to, Tobia. Where is he?` : 'VOICE: Where is he?');
+    const again = V.phase === 'asking'; V.phase = 'asking'; V.t = 0; const a = asker(), goat = scapegoat(); V.goat = goat;
+    G.line(!a ? 'VOICE: Where is he?' : again ? `${nm(a).toUpperCase()}: You didn’t answer. Where is he?` : `${nm(a).toUpperCase()}: Nobody takes this long over a cigarette. It was you he spoke to, Tobia. Where is he?`);
     const opts = [
       ['“He isn’t coming back.”', () => answer('left')],
       ...(goat ? [[`“Ask ${nm(goat)}. ${goat === 'anna' || goat === 'livia' ? 'She' : 'He'} went to the door after him.”`, () => answer('named')]] : []),
       ['“I don’t know. I didn’t hear what he said.”', () => answer('unknown')]
     ];
-    G.queue(() => G.offer('WHERE IS HE?', '', opts, { timeout: 18, onTimeout: () => answer('unknown') }));
+    G.queue(() => V.answer || G.offer(TITLE, '', opts, { timeout: 18, onTimeout: () => answer('unknown') }));
   }
   function answer(how) {
     if (V.answer) return; V.answer = how; V.phase = 'asked'; G.flags().add('doubt-answered'); G.flags().add('doubt-' + how);

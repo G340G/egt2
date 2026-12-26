@@ -1593,8 +1593,8 @@ function addRoadSurfaceDetails(group) {
   const leafGeo=new THREE.ShapeGeometry(leafShape);const leafMat=new THREE.MeshStandardMaterial({color:0x655139,roughness:1,side:THREE.DoubleSide});
   const leaves=new THREE.InstancedMesh(leafGeo,leafMat,420);const dummy=new THREE.Object3D();
   for(let i=0;i<420;i++){let x=(Math.random()-.5)*120,z=(Math.random()-.5)*115;if(Math.abs(x)<7&&z>-28&&z<40)x+=(x<0?-8:8);dummy.position.set(x,.022+Math.random()*.006,z);dummy.rotation.set(-Math.PI/2,0,Math.random()*Math.PI*2);const sc=.35+Math.random()*1.5;dummy.scale.set(sc,sc,.6);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new THREE.Color().setHSL(.08+Math.random()*.08,.22,.18+Math.random()*.15));}group.add(leaves);
-  const grassGeo=new THREE.PlaneGeometry(.085,.68,1,2);const grassMat=new THREE.MeshStandardMaterial({color:0x66714a,roughness:1,side:THREE.DoubleSide});const grass=new THREE.InstancedMesh(grassGeo,grassMat,780);
-  for(let i=0;i<780;i++){let x=(Math.random()-.5)*125,z=(Math.random()-.5)*120;if(Math.abs(x)<7&&z>-28&&z<40)x+=(x<0?-10:10);dummy.position.set(x,.30,z);dummy.rotation.set((Math.random()-.5)*.18,Math.random()*Math.PI,(Math.random()-.5)*.5);dummy.scale.set(.45+Math.random(),.45+Math.random()*1.5,1);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);grass.setColorAt(i,new THREE.Color().setHSL(.20+Math.random()*.08,.17,.18+Math.random()*.15));}group.add(grass);
+  const grassGeo=new THREE.PlaneGeometry(.06,.68,1,3);{const q=grassGeo.attributes.position;for(let k=0;k<q.count;k++){const u=q.getY(k)/.68+.5;q.setX(k,q.getX(k)*(1-u*.92)+u*u*.07);}grassGeo.computeVertexNormals();}const grassMat=new THREE.MeshStandardMaterial({color:0x66714a,roughness:1,side:THREE.DoubleSide});const grass=new THREE.InstancedMesh(grassGeo,grassMat,780);
+  for(let i=0;i<780;i++){let x=(Math.random()-.5)*125,z=(Math.random()-.5)*120;if(Math.abs(x)<7&&z>-28&&z<40)x+=(x<0?-10:10);if(x>-32.5&&x<-23&&z>.5&&z<7)z-=9;/* the bank the last sight of Gabri is seen from */dummy.position.set(x,.30,z);dummy.rotation.set((Math.random()-.5)*.18,Math.random()*Math.PI,(Math.random()-.5)*.5);dummy.scale.set(.45+Math.random(),.45+Math.random()*1.5,1);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);grass.setColorAt(i,new THREE.Color().setHSL(.20+Math.random()*.08,.17,.18+Math.random()*.15));}group.add(grass);
   // Broken concrete flags and patched road shoulders.
   const paverMat=mat(0x65645d,1,{map:TEX.concrete});const pavers=new THREE.InstancedMesh(new THREE.BoxGeometry(1.15,.09,.72),paverMat,85);
   for(let i=0;i<85;i++){const side=i%2?-1:1,zz=-52+Math.random()*100;dummy.position.set(side*(7.5+Math.random()*1.6),.015,zz);dummy.rotation.set(0,(Math.random()-.5)*.16,0);dummy.scale.set(.65+Math.random()*.7,1,.7+Math.random()*.6);dummy.updateMatrix();pavers.setMatrixAt(i,dummy.matrix);}group.add(pavers);
@@ -4278,12 +4278,16 @@ function buildCar(color=0x46525a) {
   // the nose: short, sloping down to the bumper
   const hood=roundedHousing(1.62,.22,1.0,.2,paint,.07);hood.position.set(0,.95,-1.3);hood.rotation.x=-.13;g.add(hood);
   // a tall glasshouse that runs almost to the tail, the roof dropping into a near-vertical hatch
-  const cabin=roundedHousing(1.5,.66,2.3,.2,glass,.05);cabin.position.set(0,1.24,.36);cabin.userData.oldDash=true;g.add(cabin);
+  const cabin=roundedHousing(1.5,.66,1.95,.2,glass,.05);cabin.position.set(0,1.24,.535);cabin.userData.oldDash=true;g.add(cabin);
+  // the windscreen lies back between the pillars, from the foot of the bonnet to the edge of the roof, with a corner of glass at each side
+  const screen=new THREE.Mesh(new THREE.PlaneGeometry(1.36,.71),glass);screen.position.set(0,1.285,-.77);screen.rotation.x=.635;screen.userData.oldDash=true;g.add(screen);
+  const cowl=roundedHousing(1.5,.1,.42,.06,paint,.03);cowl.position.set(0,.98,-.8);cowl.userData.oldDash=true;g.add(cowl);
+  for(const side of [-1,1]){const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute([side*.74,.95,-.98,side*.74,.95,-.44,side*.7,1.56,-.44,side*.74,.95,-.98,side*.7,1.56,-.44,side*.69,1.56,-.56],3));q.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,.8,1],2));q.computeVertexNormals();const o=new THREE.Mesh(q,glass);o.userData.oldDash=true;g.add(o);}
   const roof=roundedHousing(1.46,.09,2.05,.12,paint,.04);roof.position.set(0,1.59,.4);roof.userData.oldDash=true;g.add(roof);
   const hatch=roundedHousing(1.48,.6,.12,.08,paint,.03);hatch.position.set(0,1.02,1.79);hatch.rotation.x=.12;g.add(hatch);
   const rearGlass=new THREE.Mesh(new THREE.PlaneGeometry(1.22,.42),glass);rearGlass.position.set(0,1.3,1.62);rearGlass.rotation.x=.32;g.add(rearGlass);
   for(const side of [-1,1]){
-    const pillarA=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.66,4,6),paint);pillarA.position.set(side*.7,1.25,-.72);pillarA.rotation.x=-.62;pillarA.rotation.z=side*.1;pillarA.userData.oldDash=true;g.add(pillarA);
+    const pillarA=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.66,4,6),paint);pillarA.position.set(side*.71,1.285,-.77);pillarA.rotation.x=.635;pillarA.rotation.z=side*.08;pillarA.userData.oldDash=true;g.add(pillarA);
     const pillarC=roundedHousing(.08,.6,.34,.03,paint,.01);pillarC.position.set(side*.71,1.27,1.42);pillarC.rotation.x=.18;pillarC.userData.oldDash=true;g.add(pillarC);
     const pillarB=new THREE.Mesh(new THREE.BoxGeometry(.04,.58,.07),plastic);pillarB.position.set(side*.745,1.25,.25);pillarB.userData.oldDash=true;g.add(pillarB);
     // the plastic rubbing strip along the doors, and the door cuts
@@ -8810,14 +8814,16 @@ function grimeTexture(baseTex, kind, seed = 1) {
   g.drawImage(src, 0, 0, 256, 256);
   let r = seed * 7919; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
   const col = { blood: [90, 18, 10], soot: [20, 18, 15], oil: [14, 12, 8], mortar: [150, 146, 132], ash: [110, 104, 92], wax: [210, 200, 170] }[kind] || [40, 30, 20];
-  const n = kind === 'blood' ? 22 : 34;
+  // ash falls in small dry flecks, and gets rubbed in below the breastbone
+  if (kind === 'ash') { for (let i = 0; i < 90; i++) { const x = rnd() * 256, y = 90 + Math.pow(rnd(), .8) * 166, rr = .8 + rnd() * 2.6; g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${.1 + rnd() * .22})`; g.beginPath(); g.ellipse(x, y, rr, rr * (.35 + rnd() * .5), rnd() * 3, 0, Math.PI * 2); g.fill(); } }
+  const n = kind === 'blood' ? 22 : kind === 'ash' ? 0 : 34;
   for (let i = 0; i < n; i++) {
     const x = rnd() * 256, y = kind === 'mortar' || kind === 'oil' ? 140 + rnd() * 116 : rnd() * 256, rr = 4 + rnd() * (kind === 'blood' ? 26 : 18);
     const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},${.35 + rnd() * .4})`); gr.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`);
     g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rr, rr * (.5 + rnd()), rnd() * 3, 0, Math.PI * 2); g.fill();
     if (kind === 'blood' && rnd() < .5) { g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},.55)`; g.fillRect(x, y, 1.5 + rnd() * 2, 10 + rnd() * 40); }
   }
-  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${rnd() * .12})`; g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1); }
+  for (let i = 0; i < (kind === 'ash' ? 300 : 900); i++) { g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${rnd() * .12})`; g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.copy(baseTex.repeat || new THREE.Vector2(1, 1)); return t;
 }
 // A face coming apart: dark and flesh-pink strokes dragged across it, in the manner of a
@@ -9581,7 +9587,7 @@ deaths = createDeaths({ THREE, zones: () => zones, zoneName: () => currentZone, 
   shot: (o) => { emptying.TP.shot = o; if (!o) emptying.TP.snap = true; }, story: (o) => { cancelHold(); keys.clear(); storyScene = o; setCinema(true); }, endStory: () => { storyScene = null; setCinema(false); clearLines(); $('subtitle-wrap').classList.remove('visible'); } });
 // v60 — what the table does with Il Primo's absence (js/vanishing.js)
 const _vTimers = [];
-vanishing = createVanishing({ society: () => society, rite: () => emptying?.RITE, running: () => gameStarted && !gameEnded, now: () => elapsed, zone: () => currentZone,
+vanishing = createVanishing({ society: () => society, rite: () => emptying?.RITE, running: () => gameStarted && !gameEnded, now: () => elapsed, zone: () => currentZone, ui: () => society?.S?.ui,
   canAct: () => playerInputEnabled(), busy: () => !!storyScene || dialogueOpen || docOpen || doorTransitioning || linesPending() || !!society?.S?.ui || !!society?.ext?.busy?.() || !!emptying?.RITE?.game || !!PERIL.reflex,
   later: (sec, fn) => _vTimers.push({ at: elapsed + sec, fn }), block: (v) => { emptyBlock = !!v; if (v) keys.clear(); }, clearLines, nightBusy: () => !!emptying?.primo?.busy, audio: () => audio,
   flags: () => storyFlags, got: (id) => collected.has(id), seats: () => storyRef.tableSeats, v3: (x, y, z) => new THREE.Vector3(x, y, z),

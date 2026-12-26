@@ -163,6 +163,8 @@ const STYLES = {
   pulled: { n: 900, len: .085, w: .010, off: .003, lift: .004, seg: 8, cap: .003, part: .012, wisps: 26, flow: (d, p, t, n, x) => lay(d.set((x.t[0] - .012) * 9, .05 - (x.t[1] < .17 ? .5 : 0), -1), n) },
   // long, a parting on the left, put behind one ear and let fall on the other side
   tucked: { n: 1050, len: .27, w: .013, off: .004, lift: .004, seg: 13, part: -.018, wisps: 30, flow: (d, p, t, n, x) => { const s = x.t[0] > -.018 ? 1 : -1, y = p.y + DY, over = ss(y, .115, .175); if (p.z > -.022 && y > .1) d.set(s * (s > 0 ? .75 : 1.0) * Math.pow(over, 1.4), s > 0 ? -.16 : -.42, s > 0 ? -1 : -.62); else d.set(s * .1 * over, -1, -.12); return lay(d, n); } },
+  // long and pushed back with the fingers, many times a day: off the brow, behind the ears, some of it already on its way back
+  pushed: { n: 1200, len: .23, w: .0105, off: .007, lift: .012, seg: 13, curl: .0034, cf: 7, cap: .005, hi: .007, wisps: 16, flow: (d, p, t, n, x) => { const y = p.y + DY; if (p.z > -.05 && y > .1) d.set(x.t[0] * 5, y > .2 ? .12 : -.14, -1); else d.set(Math.sign(x.t[0]) * .14, -1, y > .1 ? -.35 : -.08); return lay(d, n); } },
   receding: { n: 760, len: .055, w: .011, off: .003, lift: .003, flow: (d, p, t, n, x) => lay(d.set(x.t[0] * 2, x.t[1] < .17 ? -.75 : -.05, -1), n), hi: .017, skip: (x, R) => x.t[1] > .19 && x.t[2] > -.03 && R() < .6 },
   bald: { n: 520, len: .03, w: .009, off: .002, lift: .001, cap: .002, flow: (d, p, t, n, x) => lay(d.set(x.t[0] * 2, -.8, -1), n), only: (x, y, z) => .172 - y },
   fringe: { n: 900, len: .095, w: .013, off: .005, lift: .006, seg: 8, hi: -.003, flow: (d, p, t, n, x) => x.t[2] > -.02 && x.t[1] > .175 ? lay(d.set(-.55 - x.t[0] * 3, -.3 - t * 1.2, .8 - t * .8), n) : lay(d.set(x.t[0] * 4, -1, -.35), n) },
@@ -219,7 +221,7 @@ export function addBeard(P, color, o = {}) {
 }
 
 // ---- the head ---------------------------------------------------------------------------------------
-const FACE = { first: { style: 'back', eyes: 0x5d6a63 }, tobia: { eyes: 0x4b3a26 }, ines: { eyes: 0x4a3524 }, ottavio: { eyes: 0x6c7a80 }, anna: { eyes: 0x4d4430 }, dario: { eyes: 0x5f7480 }, sergio: { eyes: 0x4a3a2a }, marta: { eyes: 0x66724f }, pino: { eyes: 0x3f3020 }, gabri: { eyes: 0x5a6e62, fringe: true }, walter: { eyes: 0x5b6a70, style: 'tight' }, livia: { eyes: 0x6f8088, style: 'tucked' }, franco: { eyes: 0x3d2c1e }, don_remo: { eyes: 0x788489 }, the_widow: { eyes: 0x6a6f6a } };
+const FACE = { first: { style: 'back', eyes: 0x5d6a63 }, tobia: { eyes: 0x4b3a26 }, ines: { eyes: 0x4a3524 }, ottavio: { eyes: 0x6c7a80 }, anna: { eyes: 0x4d4430 }, dario: { eyes: 0x5f7480 }, sergio: { eyes: 0x4a3a2a, style: 'pushed' }, marta: { eyes: 0x66724f }, pino: { eyes: 0x3f3020 }, gabri: { eyes: 0x5a6e62, fringe: true }, walter: { eyes: 0x5b6a70, style: 'tight' }, livia: { eyes: 0x6f8088, style: 'tucked' }, franco: { eyes: 0x3d2c1e }, don_remo: { eyes: 0x788489 }, the_widow: { eyes: 0x6a6f6a } };
 export const skinOf = (P) => META && META.heads[P.headName] ? META.heads[P.headName].skin : null, skinRelief = () => common().nor;
 export function headFor(key, female) {
   if (!META) return null; if (META.heads[key]) return key;
