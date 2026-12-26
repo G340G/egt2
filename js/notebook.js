@@ -59,7 +59,7 @@ const PAST = {
   'house-game': 'the knife, the tape recorder, the table', 'empty-chair': 'he went out for a smoke. They all looked at his chair', 'porch': 'the watch, the step, the footprints. They stop',
   'talk-mass': 'Don Remo talked', 'clue-mass': 'the Mass register', 'candles': 'three candles. Something opened under the house', 'talk-photo': 'the Widow talked', 'talk-voicemail': 'the Widow talked',
   'clue-photo': 'the photograph she burned and kept', 'clue-voicemail': 'Aurelio’s CD player', 'darkroom': 'his archive, all six', 'house-canal': 'looked into the ditch', 'house-hospital': 'drove to the hospital and back',
-  'clue-butcher-ledger': 'Franco’s ledger. Everybody by weight', 'service': 'went in. The windows were lit', 'house-plugs': 'listened to the room', 'listen': 'the white'
+  'clue-butcher-ledger': 'his ledger. No animals in it. Everybody, by the second', 'service': 'went in. The windows were lit', 'house-plugs': 'listened to the room', 'listen': 'the white'
 };
 const ACTS = [
   { upTo: 2, t: 'The fourteenth place', over: 'They sat me down. The chair was already warm.' },

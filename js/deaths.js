@@ -278,8 +278,8 @@ export function createDeaths(G) {
   function play(id, then) {
     const make = SC[id]; if (!make || st.on) return false; let S; try { S = make(); } catch (e) { console.error(e); return false; }
     const save = G.keep(), hits = new Set(); st.on = id; let done = false; S.hit = (t, at, f) => { const k = at.toFixed(2) + f.toString().length; if (t >= at && !hits.has(k)) { hits.add(k); if (t < at + 1.5) f(); } };
-    const finish = () => { if (done) return; done = true; G.engrave(0); G.shot(null); try { S.end?.(); } catch (e) { console.error(e); } S.c.cast.forEach(n => { G.unwield(n); G.pose(n, null); n.lookAt = null; n.bodyPose = null; n.forceEmo = null; n.posed = false; if (n.rig) n.rig.eyesShut = 0; G.home(n); }); const n = G.cultist(id[0].toUpperCase() + id.slice(1)); n.object.parent?.remove(n.object); zg(S.c.zone).add(n.object); n.object.rotation.set(0, 0, 0); n.bodyPose = null; S.c.g.parent?.remove(S.c.g); S.c.g.traverse(o => { if (o.isMesh) o.geometry?.dispose?.(); if (o.isLight) o.shadow?.map?.dispose?.(); }); A()?.setMuffle?.(false, .6); st.on = null; G.endStory(); G.restore(save, S.at, S.face); then?.(Math.round(st.scene?.away || 0)); };
-    S.sound?.(); G.place(S.at, S.face);
+    const finish = (cut) => { if (done) return; done = true; wet().emissiveIntensity = 1; G.engrave(0); G.shot(null); try { S.end?.(); } catch (e) { console.error(e); } S.c.cast.forEach(n => { G.unwield(n); G.pose(n, null); n.lookAt = null; n.bodyPose = null; n.forceEmo = null; n.posed = false; if (n.rig) n.rig.eyesShut = 0; G.home(n); }); const n = G.cultist(id[0].toUpperCase() + id.slice(1)); n.object.parent?.remove(n.object); zg(S.c.zone).add(n.object); n.object.rotation.set(0, 0, 0); n.bodyPose = null; S.c.g.parent?.remove(S.c.g); S.c.g.traverse(o => { if (o.isMesh) o.geometry?.dispose?.(); if (o.isLight) o.shadow?.map?.dispose?.(); }); A()?.setMuffle?.(false, .6); st.on = null; st.finish = null; if (!cut) { G.endStory(); G.restore(save, S.at, S.face); } then?.(Math.round(st.scene?.away || 0)); };
+    st.finish = finish; S.sound?.(); G.place(S.at, S.face);
     st.scene = { type: 'v8', t: 0, dur: S.dur, i: 0, lines: S.lines, death: id, skippable: true, update(s, dt) {
       const t = s.t; let i = 0; while (i + 1 < S.shots.length && t >= S.shots[i + 1][0]) i++; const [a, eye, look, fov, o = {}] = S.shots[i], b = S.shots[i + 1]?.[0] ?? S.dur, u = Math.min(1, (t - a) / (b - a));
       G.shot({ pos: o.eye2 ? eye.clone().lerp(o.eye2, u) : eye.clone(), look: o.look2 ? look.clone().lerp(o.look2, u) : look.clone(), fov: o.fov2 ? lerp(fov, o.fov2, u) : fov, hide: !o.tobia });
@@ -287,7 +287,7 @@ export function createDeaths(G) {
       // the one thing he can do is not look. It does not stop, and he hears all of it
       const down = G.held('KeyE'); s.dn = Math.max(0, Math.min(1, (s.dn || 0) + (down ? dt * 3.2 : -dt * 2.4))); if (down) s.away = (s.away || 0) + dt; if (t > 4 && !s.told) { s.told = true; G.hint(); }
       if (s.dn > .02) { const f = S.face.clone().sub(S.at).setY(0).normalize(), e = S.at.clone().setY(1.6), q = ease(s.dn); G.shot({ pos: e.addScaledVector(f, .05), look: S.at.clone().addScaledVector(f, lerp(2.4, .55, q)).setY(lerp(1.0, 0, q)), fov: 52, hide: true }); G.engrave(0, true); s.shot = -1; return t >= S.dur ? finish() : undefined; }
-      let k = 0, gain; for (const [x, y, z, w] of S.engrave || []) if (t >= x && t < y) { k = z; gain = w; } G.engrave(k, s.shot !== i, gain); s.shot = i;
+      let k = 0, gain; for (const [x, y, z, w] of S.engrave || []) if (t >= x && t < y) { k = z; gain = w; } wet().emissiveIntensity = k > .3 ? 8 : 1; G.engrave(k, s.shot !== i, gain); s.shot = i;
       if (t >= S.dur) finish();
     }, skip() { finish(); } };
     G.story(st.scene); return true;
@@ -296,5 +296,5 @@ export function createDeaths(G) {
   function tick(dt) { if (st.tap <= 0 || G.zoneName() !== 'cellar' || st.on) return; st.tap -= dt; st.tapT = (st.tapT ?? 6) - dt; if (st.tapT > 0) return; st.tapN++; st.tapT = 7 + st.tapN * 3.2; for (let i = 0; i < Math.max(1, 4 - Math.floor(st.tapN / 3)); i++) setTimeout(() => A()?.mechanicalNoise(.07, 230, 3, .15, .4), i * 420); }
   // for the tests: run the scene forward to a moment without drawing anything in between
   function seek(t) { const s = st.scene; while (st.on && s.t < t) { const d = Math.min(.08, t - s.t); s.t += d; s.update(s, d); while (s.i < s.lines.length && s.t >= s.lines[s.i][0]) s.i++; } return s && s.t; }
-  return { play, rest, tick, seek, scenes: Object.keys(SC), get on() { return st.on; }, left: st.left };
+  return { play, abort: () => st.finish?.(true), rest, tick, seek, scenes: Object.keys(SC), get on() { return st.on; }, left: st.left };
 }

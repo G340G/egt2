@@ -50,9 +50,9 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 
 **Seven deaths, played whole** (`js/deaths.js`). Franco on the altar, Anna behind the bricks, Marta under the burin, Walter and the shed, Gabri in the canal, Livia in the taped confessional, Sergio in the lamp that is nearly the sun. Each lasts 40 to 52 seconds, happens where Tobia is, and leaves something behind it in the world. At the worst moment the picture turns into a black-and-white engraving in which only the blood has a colour.
 
-**Three of them cannot be missed.** The house still decides when, but it waits until Tobia is somewhere he can see it: one by the end of Act II’s first errands, two by the drive, three by the ledger. Hold **E** during a death to look at the floor instead. The sound goes on, and the journal remembers.
+**Three of them cannot be missed.** The house still decides when, but it waits until Tobia is somewhere he can see it: one by the end of Act II’s first errands, two by the drive, three by the ledger. However long Tobia dawdles, it never spends one out of his sight if that would leave fewer than three. Hold **E** during a death to look at the floor instead. The sound goes on, and the journal remembers.
 
-**The last service.** After the ledger the church windows are lit, and nobody has said anything about a service. Somebody is holding one. When Tobia walks out, the church comes down behind him.
+**The last service.** After the ledger the church windows are lit, and nobody has said anything about a service. Somebody is holding one. The earplugs at the table wait until it is over. When Tobia walks out, the church comes down behind him.
 
 **Open your eyes.** Being killed is no longer the end of the night. Under the last page there is a button: he comes to on the boards of the porch with blood down his front, all of it from his nose. Nothing he found is lost, nobody who died is alive, and the one who did it lays him a bowl.
 
@@ -1275,6 +1275,7 @@ npx playwright install chromium      # once
 npm run test:path                    # the whole chain, about 15 minutes
 npm run test:path -- --until=ditch   # stop after the ditch, about 7 minutes
 npm run test:path -- --busy          # keep the house permanently busy while the two should come to the ditch
+npm run test:path -- --idle          # first sit in the house for 25 minutes of game time; the deaths must still be there to see
 npm run test:path -- --headed        # watch it in a window
 ```
 

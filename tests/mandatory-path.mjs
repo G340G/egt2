@@ -6,6 +6,7 @@
 //   npm run test:path -- --until=ditch     stop once the ditch is done
 //   npm run test:path -- --busy       keep the house permanently busy while the
 //                                      two from the house should come to the ditch
+//   npm run test:path -- --idle       first sit in the house for 25 minutes of game time
 //   npm run test:path -- --watch      say every 20 seconds what it is waiting for
 //   npm run test:path -- --headed     watch it in a window
 //
@@ -240,6 +241,9 @@ async function run() {
   await find('clue: the tuning fork', 'home', 'fork');
   await find('clue: the carved beam', 'home', 'beam');
 
+  // --idle: twenty-five minutes of doing nothing in the house. The deaths he is owed must still be there afterwards
+  if (args.idle) { const t0 = gameT; await until('twenty-five minutes of sitting about', new Function(`return (window.__idle = (window.__idle || 0) + 1) > ${25 * 60}`), { max: 1600, chunk: 1000 }); console.log('      · meanwhile: ' + await page.evaluate(() => window.__epi.tragedy.log.map(a => a.slice(0, 2).join(' ')).join(', '))); }
+
   section('THE KNIFE AND THE TAPE');
   await atTable();
   await until('Dario sets the recorder on the table', rite('R.game || R.gameDone'), { max: 300, chunk: 1000 });
@@ -319,11 +323,17 @@ async function run() {
   await door('abattoir', 'road');
   // v70: the church windows are lit, and nobody said anything about a service
   await until('from the road, the church windows are lit', flag('service-lit'), { max: 20 });
+  // whoever hurries straight home: the table waits for the service
+  await task('walk: road → home (in a hurry)', 'road', 'door_home', inZone('home')); await atTable();
+  { await until('seventy seconds at the table', new Function('return (window.__hurry = (window.__hurry || 0) + 1) > 140'), { max: 90 }); }
+  if (await page.evaluate(rite('R.plugs || R.plugsDone'))) throw new Stuck('the earplugs began before the service');
+  await door('home', 'road');
   await door('road', 'church');
   await until('the service, whoever is left to hold it', flag('service-seen'), { max: 90 });
   await until('and he can leave', canAct, { max: 120, chunk: 1000 });
   await door('church', 'road');
   await until('the church comes down behind him', flag('church-collapsed'), { max: 60 });
+  await until('three of the others’ deaths have been seen', () => window.__epi.tragedy.witnessed >= 3, { max: 90 }).catch(() => {});
   const T = await page.evaluate(() => { const t = window.__epi.tragedy; return { witnessed: t.witnessed, log: t.log }; });
   console.log('      · the deaths: ' + T.log.map(([m, id, z]) => `${id} (${m}, ${z})`).join(', '));
   if (T.witnessed < 3) throw new Stuck(`only ${T.witnessed} of the others’ deaths were seen; a playthrough must show three at least`);
@@ -343,8 +353,12 @@ async function opensHisEyes(label, how) {
   const before = await page.evaluate(() => ({ clues: window.__epi.collected.size, flags: window.__epi.storyFlags.size }));
   await page.evaluate(how); await until(`${label}: he is dead`, () => !!window.__bot.state().ended, { max: 90, endOk: true });
   await page.clock.runFor(3000); gameT += 3;
-  const id = await page.evaluate(() => { const b = ['cometo-death', 'cometo-ending'].map(i => document.getElementById(i)).find(b => b.style.display !== 'none' && b.closest('.active')); b?.click(); return b?.id; });
+  const id = await page.evaluate(() => { const b = ['cometo-death', 'cometo-ending'].map(i => document.getElementById(i)).find(b => b.style.display !== 'none' && b.closest('.active')); return b?.id; });
   if (!id) throw new Stuck(`${label}: no way back is offered`);
+  // with the mouse, on an ordinary screen: a button that cannot be reached is not a button
+  await page.setViewportSize({ width: 1280, height: 720 }); const box = await page.evaluate((id) => { const b = document.getElementById(id), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: r.x + r.width / 2, y: r.y + r.height / 2, on: b === e || b.contains(e), h: innerHeight }; }, id);
+  if (!box.on || box.y > box.h - 10) throw new Stuck(`${label}: the button is off the screen or covered (${JSON.stringify(box)})`);
+  await page.mouse.click(box.x, box.y); await page.setViewportSize({ width: 640, height: 360 });
   await until(`${label}: he opens his eyes on the porch`, () => !window.__bot.state().ended && window.__bot.zone() === 'road' && window.__epi.tragedyBusy().input, { max: 60, endOk: true });
   const now = await page.evaluate(() => { const E = window.__epi, S = E.society(); return { clues: E.collected.size, flags: E.storyFlags.size, hunted: !!S.S.ending || !!E.peril.reflex, V: S._req.scene || null }; });
   if (now.clues < before.clues || now.flags < before.flags) throw new Stuck(`${label}: something was undone (${JSON.stringify([before, now])})`);
