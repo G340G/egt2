@@ -5211,6 +5211,7 @@ function triggerDeath(reason='THE ROOM HAS FOUND YOU',copy='The recording contin
   clearSavedEvidence();
   bloodSplat(1.6);
   if(gameEnded)return;gameEnded=true;controls.unlock();keys.clear();$('hud').classList.add('hidden-hud');$('death-title').textContent=reason;$('death-copy').textContent=copy;$('death-screen').classList.add('active');$('cometo-death').style.display=canComeTo()&&!/HAS BEEN KILLED/.test(reason)?'':'none';COMETO.title=reason;audio?.killSting();
+  $('death-final').textContent=$('cometo-death').style.display!=='none'?'':'NOBODY IS LAYING A BOWL FOR YOU HERE. THE NIGHT BEGINS AGAIN.';
   { const host = document.querySelector('#death-screen .death-content'); let el = $('death-epilogue'); const h = epilogueHTML();
     if (h && host) { if (!el) { el = document.createElement('div'); el.id = 'death-epilogue'; host.append(el); } $('death-screen').scrollTop = 0; el.innerHTML = h; } }
 }
@@ -6025,7 +6026,7 @@ const tragedyIn = (zn) => Object.keys(TRAGEDY).filter(id => (tragedy.ripeSince[i
 const serviceDue = () => collected.has('butcher-ledger') && !!emptying?.RITE?.hospitalDone && !storyFlags.has('service-seen') && !storyFlags.has('church-collapsed');
 function hassocks() {
   if (storyRef.hassocks) return; const g = storyRef.hassocks = new THREE.Group(); g.userData.noBatch = true; zones.church.group.add(g);
-  const cloth = [0xb7a480, 0x9a9c86, 0xb59a85].map(c => new THREE.MeshStandardMaterial({ map: fabricTexture('wool', c), roughness: 1 })), wax = mat(0xd9cfb4, .7, { emissive: 0x3a2410 }), fl = new THREE.SpriteMaterial({ map: softTex(), color: 0xffb35c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const cloth = [0x8c8472, 0x7e7c6e, 0x877a70].map(c => new THREE.MeshStandardMaterial({ map: fabricTexture('wool', c), roughness: 1 })), wax = mat(0xd9cfb4, .7, { emissive: 0x3a2410 }), fl = new THREE.SpriteMaterial({ map: softTex(), color: 0xffb35c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   for (let i = 0; i < 14; i++) { const last = i === 13, x = -1.92 + i * .295, h = last ? .19 : .115 + (i * 7 % 3) * .008, b = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2, 12, 5, 12), cloth[i * 5 % 3]), p = b.geometry.attributes.position;
     // sewn, not sawn: the corners are pulled in and the sides belly out. Two knees leave two hollows; the last has none
     for (let k = 0; k < p.count; k++) { const u = p.getX(k), y = p.getY(k), v = p.getZ(k), r = (1 - u * u) * (1 - v * v), q = 1 - .1 * u * u * v * v, e = 1 - .13 * y * y, kn = Math.exp(-(((Math.abs(u) - .46) / .3) ** 2)) * (1 - v * v); p.setXYZ(k, u * .128 * q * e, h / 2 * y * (1 - .16 * Math.max(u * u, v * v)) + (y > 0 ? (last ? .035 * r : -.042 * kn) * y : 0), v * .125 * q * e); }
@@ -7529,9 +7530,9 @@ function printTexture(kind, hex, back) {
     const base = new THREE.Color(hex); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgb(${base.r * 255},${base.g * 255},${base.b * 255})`; ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 6000; i++) { ctx.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.035)'; ctx.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
     const draw = (cx, k, sc) => {
-      // v59: the thorax is mapped with v running down from the neck and u turning right-to-left as seen from the
-      // front, so a print is drawn flipped to come out upright (and mirrored on the front only)
-      if (!k) return; const front = cx !== w / 2; ctx.save(); ctx.translate(cx, h * (k === 'beast' ? .6 : .62)); ctx.scale(front ? -sc : sc, -sc); ctx.globalAlpha = k === 'beast' ? .92 : sc > 2 ? .7 : .42; const ink = '#a8a192';
+      // the cloth is mapped with v running down from the neck and u turning left to right as seen from outside, all the
+      // way round: a print is drawn upside down to come out upright, and never mirrored
+      if (!k) return; ctx.save(); ctx.translate(cx, h * (k === 'beast' ? .6 : .62)); ctx.scale(sc, -sc); ctx.globalAlpha = k === 'beast' ? .92 : sc > 2 ? .7 : .42; const ink = '#a8a192';
       if (k === 'reel') { ctx.strokeStyle = ink; ctx.lineWidth = 3; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 26, 0, 20, 0, Math.PI * 2); ctx.stroke(); for (let q = 0; q < 3; q++) { ctx.beginPath(); ctx.moveTo(sd * 26, 0); ctx.lineTo(sd * 26 + Math.cos(q * 2.1) * 18, Math.sin(q * 2.1) * 18); ctx.stroke(); } } ctx.beginPath(); ctx.moveTo(-26, 20); ctx.lineTo(26, 20); ctx.stroke(); }
       else if (k === 'road') { ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(-6, -34); ctx.lineTo(6, -34); ctx.lineTo(40, 30); ctx.lineTo(-40, 30); ctx.fill(); ctx.fillStyle = '#111'; for (let y = -26; y < 28; y += 12) ctx.fillRect(-2, y, 4, 6); ctx.fillStyle = ink; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.fillText('1979', 0, 50); }
       else if (k === 'beast') drawBeast(ctx);
