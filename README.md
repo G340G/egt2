@@ -20,7 +20,7 @@ The full story bible (premise, the hidden truth, who is who, the thirteen missio
 
 **Act II — The house without him.** What Tobia answered decides who comes for whom. His watch on the porch and his footprints, which stop in the middle of a field. The 1977 clipping on the road; Don Remo and the mass register; the three candles; the Widow, the burned photograph and Aurelio's Discman. Seven clues open the hatch: the dark room (the archive). The ditch. Somebody goes down at the table from SATRAGNOSIUM, and Tobia drives them through the fog.
 
-**Act III — The ledger.** In the slaughterhouse, Il Primo's ledger: every member, what they did after his chair was empty, and the seconds. The last line is Tobia's, at 03:17. The earplugs at the table. The platter.
+**Act III — The ledger.** In the slaughterhouse, Il Primo's ledger: every member, what they did after his chair was empty, and the seconds. The last line is Tobia's, at 03:17. A service in the church that nobody announced. The earplugs at the table. The platter.
 
 ## The people
 
@@ -49,6 +49,14 @@ The four slaughterhouse forms are sculptural and stylised rather than anatomical
 **The church.** A brick Gothic nave after three real ones: Sant’Andrea in Vercelli, San Francesco in Piacenza and the abbey of Chiaravalle della Colomba. Clustered piers, pointed ribs, lancets of old glass, a stone altar with blind arches, a hollow confessional with a real lattice. Five statues stand under sheets. Sometimes there is a sixth.
 
 **Seven deaths, played whole** (`js/deaths.js`). Franco on the altar, Anna behind the bricks, Marta under the burin, Walter and the shed, Gabri in the canal, Livia in the taped confessional, Sergio in the lamp that is nearly the sun. Each lasts 40 to 52 seconds, happens where Tobia is, and leaves something behind it in the world. At the worst moment the picture turns into a black-and-white engraving in which only the blood has a colour.
+
+**Three of them cannot be missed.** The house still decides when, but it waits until Tobia is somewhere he can see it: one by the end of Act II’s first errands, two by the drive, three by the ledger. Hold **E** during a death to look at the floor instead. The sound goes on, and the journal remembers.
+
+**The last service.** After the ledger the church windows are lit, and nobody has said anything about a service. Somebody is holding one. When Tobia walks out, the church comes down behind him.
+
+**Open your eyes.** Being killed is no longer the end of the night. Under the last page there is a button: he comes to on the boards of the porch with blood down his front, all of it from his nose. Nothing he found is lost, nobody who died is alive, and the one who did it lays him a bowl.
+
+**The house and the road.** The farmhouse is brick with the plaster coming off it: slatted shutters, a tiled roof, a brick arch before the door and one lamp over it. Under each lamp the wet road takes the light and draws it out long.
 
 **Between the missions** (`js/dread.js`). The lamps on the road go out in pairs, always behind him. The Widow’s dead television comes on, and shows the room from the corner. Neither can hurt him.
 

@@ -15,6 +15,9 @@ function part(body, name) {
   const key = body + name; if (cache[key]) return cache[key];
   const q = META.bodies[body].parts[name]; if (!q) return null; const g = new THREE.BufferGeometry(), n = q.n;
   const p16 = new Int16Array(BIN, q.pos, n * 3), pos = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) pos[i] = p16[i] * 1.2 / 32767;
+  // the slope from the neck to the shoulder, and a rounder, narrower cap to the arm: cut straight from the body in its
+  // A pose they come out as a coat hanger once the arms hang down
+  if (name !== 'hand' && name !== 'trousers' && name !== 'belt') { const ss = THREE.MathUtils.smoothstep, bell = (v, c, w) => Math.exp(-(((v - c) / w) ** 2)); for (let i = 0; i < n * 3; i += 3) { const x = Math.abs(pos[i]), y = pos[i + 1]; if (y < .5 || x > .32) continue; pos[i + 1] += .017 * bell(x, .092, .042) * ss(y, .545, .59) - .012 * bell(x, .215, .05) * ss(y, .505, .56); pos[i + 2] *= 1 - .1 * bell(x, .225, .05); } }
   const u16 = new Uint16Array(BIN, q.uv, n * 2), uv = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) uv[i] = u16[i] / 65535 * 4 - 1;
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(BIN, q.nor, n * 4), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(BIN, q.si, n * 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(BIN, q.sw, n * 4), 4, true));

@@ -113,4 +113,6 @@ Rule: when he is in the room, his flame is the only light. Everything you see of
 
 **The people** should look like somebody met once at a petrol station: real bones, tired skin, clothes that have been slept in. No face is monstrous. What is wrong is how still they are.
 
+**The farmhouse** is a cascina, not a cabin: brick under failing plaster, brick courses, iron tie-plates, slatted shutters closed upstairs, a round breathing hole under the ridge, a tiled roof, a brick arch. One lamp over the arch does all the work, and the rest of the front is what that lamp leaves.
+
 **The night is blue-black.** Outside there is no brown any more, except under a lamp. The sodium lamps are the only warm thing on the plain, which is why it matters when they go out.

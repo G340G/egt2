@@ -84,7 +84,7 @@ export function makePerson(key, spec) {
   // arms
   P.arms = [];
   for (const sd of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(sd * 0.21 * W, 0.24 * k, 0); chest.add(sh);
+    const sh = new THREE.Group(); sh.position.set(sd * (GARMENTS_READY ? (fem ? .188 : .195) : .21) * W, 0.24 * k, 0); chest.add(sh);
     const delt = sph(0.05 * W * ease, top, 14, 10); delt.scale.set(1.0, 1.1, 1.05); delt.position.set(-sd * 0.004, -0.03, 0); sh.add(piece(delt)); // deltoid cap over the joint
     const ua = piece(mesh(limbGeometry('upper', k, W, { female: fem, ease: kind === 'tee' ? 1.1 : ease * 1.04 }), top)); sh.add(ua);
     const el = new THREE.Group(); el.position.y = -0.3 * k; sh.add(el);
@@ -103,7 +103,7 @@ export function makePerson(key, spec) {
   // neck: wider than deep, the sternocleidomastoids running down to a broad base (ANSUR neck circumference 393 / 330 mm)
   { const nr = (fem ? [[0.11, .043, .042, .046], [0.06, .045, .044, .047], [0.0, .05, .048, .05], [-0.03, .062, .05, .06]] : [[0.11, .052, .052, .055], [0.06, .055, .056, .057], [0.0, .06, .058, .06], [-0.03, .075, .062, .07]]).map(([y, rx, rf, rb]) => ({ y, rx: rx * W, rf, rb, z: -0.008 })); const nm = new THREE.Mesh(loft(nr, 14), s.hood ? M(s.hair[1], 0.95) : skin); nm.castShadow = true; neck.add(nm); P.neckMesh = nm; }
   if (!s.hood && !s.female && !HEADS_READY) { const ad = sph(0.011, skin, 8, 6); ad.scale.set(0.8, 1.2, 0.7); ad.position.set(0, 0.045, 0.042); neck.add(ad); }
-  const head = new THREE.Group(); head.position.y = 0.072; neck.add(head); P.head = head;
+  const head = new THREE.Group(); head.position.y = HEADS_READY ? 0.054 : 0.072; neck.add(head); P.head = head;
   if (s.hood) {
     // quarry blasting hood: heavy canvas over head and shoulders, an opaque visor, a metal catch
     const hm = M(0x4a4334, 0.98); const hood = sph(0.15, hm, 16, 12); hood.scale.set(1.0, 1.25, 1.05); hood.position.y = 0.1; head.add(hood);

@@ -18,6 +18,8 @@ export function createDread(G) {
   // ---- the lamps on the road ------------------------------------------------------------------
   const L = { phase: 0, t: 0, n: 0, man: null, seen: 0 };
   const setPair = (p, k) => p.forEach(l => l.set(k));
+  // the light is behind him: an edge down both sides, and nothing where the face is
+  function rim(z, back) { if (!L.rim) L.rim = G.lamp?.(0xffb066, 6.5); if (L.rim) { L.rim.position.set(.35, 2.5, back); L.rim.intensity = 26; } }
   function lamps(dt) {
     const N = G.nave(); if (!N || L.phase === 9 || !G.flag('primo-gone')) return; const p = G.pos(); L.t += dt;
     if (L.phase === 0) { if (L.t > 24) { L.phase = 1; L.t = 0; } return; }
@@ -31,13 +33,13 @@ export function createDread(G) {
     }
     if (L.phase === 2) {   // the pair he is facing comes back, if it is far enough off
       if (L.t < 9) return; const q = N.filter(q => { const d = Math.hypot(p.x, p.z - q[0].z); return d > 13 && d < 42 && sees(0, 1.5, q[0].z, .8); }).sort((a, b) => Math.abs(a[0].z - p.z) - Math.abs(b[0].z - p.z))[0]; if (!q) { if (L.t > 90) end(); return; }
-      L.q = q; if (!L.man) L.man = G.man(); const z = q[0].z + Math.sign(q[0].z - p.z) * .4; L.man.object.position.set(0, 0, z); L.man.object.rotation.y = Math.atan2(p.x, p.z - z); L.man.object.visible = true; setPair(q, 1); L.phase = 3; L.t = 0; L.seen = 0; A()?.mechanicalNoise(.05, 1500, 5, .3, 0); G.fear(.08); return;
+      L.q = q; if (!L.man) L.man = G.man(); const z = q[0].z + Math.sign(q[0].z - p.z) * .4; L.man.object.position.set(0, 0, z); L.man.object.rotation.y = Math.atan2(p.x, p.z - z); L.man.object.visible = true; rim(z, z + Math.sign(z - p.z) * 1.5); setPair(q, 1); L.phase = 3; L.t = 0; L.seen = 0; A()?.mechanicalNoise(.05, 1500, 5, .3, 0); G.fear(.08); return;
     }
     if (L.phase === 3) {   // he does nothing. He is there for as long as he is looked at, and not very long
-      const z = L.man.object.position.z, d = Math.hypot(p.x, p.z - z), on = sees(0, 1.4, z, .8); if (on) L.seen += dt; const fl = L.t > 3.2 ? (Math.sin(L.t * 47) > -.2 ? 1 : .12) : 1; setPair(L.q, fl);
-      if (L.seen > 4.6 || d < 9 || (L.seen > 1.2 && !on) || L.t > 16) { setPair(L.q, 0); A()?.mechanicalNoise(.05, 1200, 5, .34, 0); L.man.object.visible = false; L.phase = 4; L.t = 0; } return;
+      const z = L.man.object.position.z, d = Math.hypot(p.x, p.z - z), on = sees(0, 1.4, z, .8); if (on) L.seen += dt; const fl = L.t > 3.2 ? (Math.sin(L.t * 47) > -.2 ? 1 : .12) : 1; setPair(L.q, fl); if (L.rim) L.rim.intensity = 26 * fl;
+      if (L.seen > 4.6 || d < 9 || (L.seen > 1.2 && !on) || L.t > 16) { setPair(L.q, 0); A()?.mechanicalNoise(.05, 1200, 5, .34, 0); L.man.object.visible = false; if (L.rim) L.rim.intensity = 0; L.phase = 4; L.t = 0; } return;
     }
-    if (L.phase === 4 && L.t > 5.5) { end(); G.line('(The lamps come up again, all six. There is a cigarette end on the crown of the road. It is out. It is not cold.)'); G.note(); }
+    if (L.phase === 4 && L.t > 5.5) { end(); G.line('(The lamps come up again, all six. There is a cigarette end on the crown of the road. It is out. It is not cold.)'); G.note(L.man?.object.position.z ?? 22); }
   }
   function end() { G.nave().forEach(q => { q.out = false; setPair(q, 1); }); L.phase = 9; A()?.mechanicalNoise(.5, 180, 1.2, .2, 0); }
 

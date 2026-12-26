@@ -62,6 +62,7 @@ The answer Tobia gives at the table decides who comes for him (see *Doubt* below
 ### Act III — The ledger
 
 11. **The slaughterhouse.** On a table by the north wall lies Il Primo's ledger. It has no animals in it. It records *tonight*: every person at the table, what each did after the chair was empty, and the seconds each one took. The last line is Tobia's name and a time that has not happened yet.
+    From the road, the windows of the church are lit. **The service**: whoever is left is holding it, and one of them does not come out. If nobody is left, every candle is burning and fourteen hassocks stand in a row, thirteen of them knelt on. When Tobia leaves, the church comes down inward. Ines watches from the road with Il Primo's earplugs in: *he said after the last service. He was very exact about it.* A flash goes off at the edge of the field. Nobody in the road has a camera.
 12. **The earplugs.** Back at the table everybody has orange foam in their ears except Tobia, who has Il Primo's pair. If he puts them in, the house kills him in the silence (*The Watcher*). If he leaves them out, they stand up, one after another, and there is one door open: the hatch. The fall is black. He comes to on the cellar floor.
 13. **The platter.** In the cellar the black platter turns. Tobia listens to Il Bianco. What he hears, and what he does next (fill the fourteenth place, open the windows, touch nothing, or say the thirteen names aloud) is the ending.
 
@@ -80,6 +81,8 @@ Il Primo's absence is the engine of Act II. It is not a cutscene: it changes who
 
 - Killings **happen**, and they leave bodies. A death is either seen, or found afterwards where it happened. Nobody vanishes off the map without trace, and the house goes on eating with them.
 - **Seven of them die in front of him**, if he is near: Franco on the altar, Anna walled into a bay of the cellar, Marta with her own memoirs cut into her, Walter in the shed, Gabri in his car in the canal, Livia in the confessional with a gas stove, Sergio in a chair in the light of a lamp. The scene is not cut short and it is not explained. The people who do it are gentle, and tidy up.
+- **At least three are seen in any playthrough.** The house waits for him to be there. He can look at the floor (hold E); the sound does not stop, and the journal writes down that he looked away.
+- **When Tobia is killed he can open his eyes.** He is on the porch, there is no mark on him, his nose has bled down his front. Everything he found is still in his pockets, everybody dead is still dead, and the killer asks whether he slept. Whether he died is not said.
 - At the worst moment the picture becomes an engraving: black, white, and the red of the blood. It is used for nothing else.
 - When someone comes for Tobia, **surviving is hard**: a sequence of fast, different actions (break the grip, twist the wrist, shove, run) with no hints on hard difficulty. A mistake costs the next window, and a second mistake is death.
 

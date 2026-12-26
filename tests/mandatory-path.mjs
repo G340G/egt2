@@ -218,7 +218,12 @@ async function find(label, zone, id) {
 const clue = (c) => new Function(`return window.__epi.collected.has(${JSON.stringify(c)})`);
 const rite = (expr) => new Function(`const R = window.__epi.emptying().RITE; return !!(${expr});`);
 const inZone = (z) => new Function(`return window.__bot.zone() === ${JSON.stringify(z)}`);
-const door = (from, to) => task(`walk: ${from} → ${to}`, from, 'door_' + to, inZone(to));
+// through a door, and then a moment to look round, as a person does: what the house has ready for him happens on arrival
+async function door(from, to) {
+  await task(`walk: ${from} → ${to}`, from, 'door_' + to, inZone(to));
+  await page.evaluate(() => { window.__bot.calm = 0; });
+  await until(`(looking round: ${to})`, () => { const q = window.__epi.tragedyBusy(), B = window.__bot, on = q.input && !q.lines && !q.scene; B.calm = on ? (B.calm || 0) + 1 : 0; return B.calm > 5; }, { max: 40, quiet: true }).catch(e => { if (/ended/.test(e.message)) throw e; });
+}
 const atTable = () => page.evaluate(() => window.__bot.atTable());
 const section = (t) => console.log(`\n${t}`);
 
@@ -276,6 +281,10 @@ async function run() {
   await door('cellar', 'home');
   await door('home', 'road');
 
+  section('KILLED, AND BACK');
+  await opensHisEyes('a hand in the house', () => { const S = window.__epi.society(), k = ['walter', 'dario', 'franco', 'livia'].find(k => S.ext.alive(k)); S._kill(k, 'hands'); });
+  await opensHisEyes('an accident', () => window.__epi.triggerDeath('THE TEST', 'He stopped.'));
+
   section('THE DITCH');
   await task('look into the water by the white stake', 'road', 'canal-rope', rite('R.ropeFound'));
   await until('the paper on the rope is read', rite('R.ditch'), { max: 120 });
@@ -285,7 +294,7 @@ async function run() {
   if (UNTIL === 'ditch') return;
 
   section('THE HOSPITAL (THE CAR)');
-  await door('road', 'home');
+  await task('walk: road → home', 'road', 'door_home', inZone('home'));
   // v68: Walter starts to say something, and the question is lost behind another one. He must answer again
   if (await page.evaluate(() => window.__epi.society().ext.alive('walter') && !window.__epi.society()._req.active && !window.__epi.society()._req.reqs.walter)) {
     await page.evaluate(() => { const S = window.__epi.society(); S._req.reqs.walter = { state: 'beckon' }; S._startTalk('walter'); window.__epi.clearLines(); });
@@ -308,6 +317,16 @@ async function run() {
   await door('road', 'abattoir');
   await find('clue: Il Primo’s ledger (tonight)', 'abattoir', 'butcher-ledger');
   await door('abattoir', 'road');
+  // v70: the church windows are lit, and nobody said anything about a service
+  await until('from the road, the church windows are lit', flag('service-lit'), { max: 20 });
+  await door('road', 'church');
+  await until('the service, whoever is left to hold it', flag('service-seen'), { max: 90 });
+  await until('and he can leave', canAct, { max: 120, chunk: 1000 });
+  await door('church', 'road');
+  await until('the church comes down behind him', flag('church-collapsed'), { max: 60 });
+  const T = await page.evaluate(() => { const t = window.__epi.tragedy; return { witnessed: t.witnessed, log: t.log }; });
+  console.log('      · the deaths: ' + T.log.map(([m, id, z]) => `${id} (${m}, ${z})`).join(', '));
+  if (T.witnessed < 3) throw new Stuck(`only ${T.witnessed} of the others’ deaths were seen; a playthrough must show three at least`);
   await door('road', 'home');
   await atTable();
   await page.evaluate(() => { window.__bot.prefer = /^“Ask |leave them out/i; });
@@ -317,6 +336,21 @@ async function run() {
   await task('listen to the White', 'cellar', 'listen', flag('listened-to-white'));
   await until('an ending', () => !!window.__bot.state().ended, { max: 400, chunk: 1000, endOk: true });
   const st = await state(); if (st.ended !== 'ending') throw new Stuck(`expected an ending, got ${st.ended}`);
+}
+
+// v70: killed, and then not: the button under a death puts him back on the porch with nothing undone
+async function opensHisEyes(label, how) {
+  const before = await page.evaluate(() => ({ clues: window.__epi.collected.size, flags: window.__epi.storyFlags.size }));
+  await page.evaluate(how); await until(`${label}: he is dead`, () => !!window.__bot.state().ended, { max: 90, endOk: true });
+  await page.clock.runFor(3000); gameT += 3;
+  const id = await page.evaluate(() => { const b = ['cometo-death', 'cometo-ending'].map(i => document.getElementById(i)).find(b => b.style.display !== 'none' && b.closest('.active')); b?.click(); return b?.id; });
+  if (!id) throw new Stuck(`${label}: no way back is offered`);
+  await until(`${label}: he opens his eyes on the porch`, () => !window.__bot.state().ended && window.__bot.zone() === 'road' && window.__epi.tragedyBusy().input, { max: 60, endOk: true });
+  const now = await page.evaluate(() => { const E = window.__epi, S = E.society(); return { clues: E.collected.size, flags: E.storyFlags.size, hunted: !!S.S.ending || !!E.peril.reflex, V: S._req.scene || null }; });
+  if (now.clues < before.clues || now.flags < before.flags) throw new Stuck(`${label}: something was undone (${JSON.stringify([before, now])})`);
+  if (now.hunted) throw new Stuck(`${label}: he is still being killed`);
+  const a = await page.evaluate(() => { const p = window.__epi.playerAnchor.position; return [p.x, p.z]; }); await page.keyboard.down('KeyS'); await page.clock.runFor(1200); await page.keyboard.up('KeyS');
+  const b = await page.evaluate(() => { const p = window.__epi.playerAnchor.position; return [p.x, p.z]; }); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < .3) throw new Stuck(`${label}: he cannot walk away`);
 }
 
 async function finish(code) { await browser.close().catch(() => {}); server.close(); process.exit(code); }
@@ -330,7 +364,7 @@ try {
   await finish(errs.length ? 1 : 0);
 } catch (e) {
   const st = await state().catch(() => null);
-  console.log(`\nFAIL — ${e.message}`);
+  console.log(`\nFAIL — ${e.message}`); console.log('  deaths:    ' + await page.evaluate(() => JSON.stringify(window.__epi.tragedy.log)).catch(() => '?'));
   if (st) console.log(`  where:     ${st.zone}\n  objective: ${st.objective}\n  ditch: ${st.ditch} · hospital: ${st.hospital} · free to act: ${st.input}\n  flags:     ${st.flags.join(' ')}`);
   console.log('  the house: ' + await page.evaluate(() => { const S = window.__epi.society(), R = S._req, E = window.__epi.emptying().RITE; return JSON.stringify({ busy: S.ext.busy(), grave: S.ext.grave?.(), active: R.active, scene: R.scene, priv: R.priv?.phase, kissing: R.kissing, intruder: R.intruder?.phase, feud: R.feud?.phase, gather: !!S.S.gather.active, ui: S.S.ui?.title, plugs: E.plugs?.phase, canalSeen: E.canalSeen, canalTold: E.canalTold, people: S.ext.present().map(q => q.key) }); }).catch(e => e.message));
   if (pageErrors.length) console.log('  page errors:\n    ' + [...new Set(pageErrors)].slice(0, 10).join('\n    '));

@@ -48,6 +48,7 @@ const LEADS = {
   'house-game': { soon: 30, p: 'Sit at the table tonight. Wait for the recorder.', f: 'Sit at the table. When the tape starts, you’ll know.', c: 'They want you at the table tonight. Don’t drink everything they pour.', d: 'There’s a game at the table tonight. With a knife. Don’t play.', n: 'sit at the table and wait for the recorder' },
   'house-canal': { p: 'Aurelio liked the water behind the house. Under the big tree.', c: '(Not looking at you.) Don’t go behind the house, to the ditch under the big poplar. Not in the dark.', f: 'Aurelio left something in the scolo. Behind the house, south-west. By the white stake.', d: 'Behind the house, across the field: the ditch under the big poplar. Look in the water.', o: 'ditch. poplar. behind house. look down.', n: 'the ditch behind the house, under the big poplar — look into the water' },
   'house-hospital': { soon: 15, p: 'Somebody is not well. You have a car.', c: 'Go back to the house. Somebody is on the floor. Please.', f: 'Somebody is sick at the table. You drive. Take them.', d: 'One of them’s collapsed. Get them to the hospital before Il Primo says not to.', n: 'somebody is sick at the house — the car, the hospital' },
+  'service': { soon: 5, c: 'Is there a light on in the church? There shouldn’t be.', d: 'They have started without you.', n: 'the church. The windows are lit, and nobody said anything about a service' },
   'house-plugs': { soon: 25, p: 'Come back to the table. Listen to the room.', c: 'Come and sit. Just listen. Nobody will say anything.', f: 'Back to the table. Listen.', d: 'They want you at the table. Listening. Don’t put anything in your ears.', n: 'back to the table — listen to the room' },
   'listen': { p: 'The platter is in the cellar. It has been waiting for you.', c: 'The record is in the cellar. You don’t have to.', f: 'The White. The cellar. Now you can.', d: 'The black record in the cellar. Go on, then.', o: 'the record. cellar. put your hand on it.', n: 'the black platter in the cellar' }
 };
@@ -58,7 +59,7 @@ const PAST = {
   'house-game': 'the knife, the tape recorder, the table', 'empty-chair': 'he went out for a smoke. They all looked at his chair', 'porch': 'the watch, the step, the footprints. They stop',
   'talk-mass': 'Don Remo talked', 'clue-mass': 'the Mass register', 'candles': 'three candles. Something opened under the house', 'talk-photo': 'the Widow talked', 'talk-voicemail': 'the Widow talked',
   'clue-photo': 'the photograph she burned and kept', 'clue-voicemail': 'Aurelio’s CD player', 'darkroom': 'his archive, all six', 'house-canal': 'looked into the ditch', 'house-hospital': 'drove to the hospital and back',
-  'clue-butcher-ledger': 'Franco’s ledger. Everybody by weight', 'house-plugs': 'listened to the room', 'listen': 'the white'
+  'clue-butcher-ledger': 'Franco’s ledger. Everybody by weight', 'service': 'went in. The windows were lit', 'house-plugs': 'listened to the room', 'listen': 'the white'
 };
 const ACTS = [
   { upTo: 2, t: 'The fourteenth place', over: 'They sat me down. The chair was already warm.' },
@@ -90,7 +91,7 @@ const her = (k) => ['ines', 'anna', 'livia', 'marta', 'widow'].includes(k);
 
 // ---- v60: the notebook is a notebook ----------------------------------------------------------------
 // Where each step happens, for the map he draws at the back. The map is not a map: it is who sent him where.
-const PLACE = { house: 'house', 'talk-list': 'table', 'clue-list': 'table', 'talk-fork': 'table', 'clue-fork': 'table', 'clue-beam': 'table', 'clue-clipping': 'mailbox', 'talk-mass': 'church', 'clue-mass': 'church', candles: 'church', 'church-collapse': 'church', 'talk-photo': 'ruin', 'clue-photo': 'ruin', 'talk-voicemail': 'ruin', 'clue-voicemail': 'ruin', cd: 'ruin', 'clue-butcher-ledger': 'abattoir', forest: 'abattoir', tea: 'abattoir', carcasses: 'abattoir', darkroom: 'darkroom', 'house-game': 'table', 'house-canal': 'ditch', 'house-hospital': 'hospital', 'house-plugs': 'table', listen: 'cellar' };
+const PLACE = { house: 'house', 'talk-list': 'table', 'clue-list': 'table', 'talk-fork': 'table', 'clue-fork': 'table', 'clue-beam': 'table', 'clue-clipping': 'mailbox', 'talk-mass': 'church', 'clue-mass': 'church', candles: 'church', 'church-collapse': 'church', 'talk-photo': 'ruin', 'clue-photo': 'ruin', 'talk-voicemail': 'ruin', 'clue-voicemail': 'ruin', cd: 'ruin', 'clue-butcher-ledger': 'abattoir', forest: 'abattoir', tea: 'abattoir', carcasses: 'abattoir', darkroom: 'darkroom', 'house-game': 'table', 'house-canal': 'ditch', 'house-hospital': 'hospital', 'house-plugs': 'table', service: 'church', listen: 'cellar' };
 const OUT_PLACE = { diesel: 'shed', lamp: 'graves', phone: 'poplars', thermos: 'church' };
 const ZONE_PLACE = { home: 'house', church: 'church', abattoir: 'abattoir', ruin: 'ruin', cellar: 'cellar', darkroom: 'darkroom', road: 'road' };
 // across the two back pages: x 0..200, y 0..100. Roughly where things are on the plain, as he remembers it.

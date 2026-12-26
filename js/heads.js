@@ -181,6 +181,9 @@ function addHair(head, D, style, color, roots, R, face) {
     const front = x.t[2] > .02 && x.t[1] > .185 && !face?.fringe, nape = S.len < .1 && x.t[2] < -.02 && x.t[1] < .115, len = S.len * (.72 + R() * .5) * (front && S.len < .1 ? .85 : nape ? .42 : 1);
     K.add(x.p, x.v, { len, width: S.w * (.7 + R() * .6), seg: S.seg || 6, off: (S.cap ?? .004) + .0012 + S.off * (.15 + R() * .9), flat: S.curl ? .35 : .75, lift: S.lift * (.3 + R()), curl: S.curl ? S.curl * (.6 + R() * .7) : 0, curlF: (S.cf || 9) * (.8 + R() * .4), tone: .62 + R() * .55, dir: (d, p, t, n) => { S.flow(d, p, t, n, x); d.normalize(); if (nape) { d.set(x.t[0] * 2, -1, .32).normalize(); return d; } d.x += (x.v % 7 - 3) * .035; return d; } });
   }
+  // no hem is one line: single hairs below it, and the finest of them at the brow and the temples
+  const loose = sampler(D, R, (x, y, z) => { const v = test(x, y, z); return v > .0005 && v < .009; }); if (loose) for (let i = 0; i < (S.len < .02 ? 90 : 200); i++) { const x = loose(), back = x.t[2] < .012; K.add(x.p, x.v, { len: (back ? .013 + S.len * .12 : .009 + S.len * .1) * (.6 + R()), width: .0022 + R() * .002, seg: 4, off: .0012, flat: .9, lift: .0015 * R(), curl: S.curl ? S.curl * .5 : .0006, curlF: 6, tone: .7 + R() * .5, dir: (d, p, t, n) => { S.flow(d, p, t, n, x); d.normalize(); d.x += (R() - .5) * .25; return d.normalize(); } }); }
+  if (S.len > .09 && !S.bun) for (let i = 0; i < 130; i++) { const x = pick(); K.add(x.p, x.v, { len: S.len * (1.02 + R() * .22), width: S.w * (.16 + R() * .16), seg: (S.seg || 6) + 2, off: (S.cap ?? .004) + .0012 + S.off * (.3 + R()), flat: .72, lift: S.lift * R(), curl: S.curl ? S.curl * (.6 + R() * .7) : .0012, curlF: (S.cf || 5), tone: .6 + R() * .5, dir: (d, p, t, n) => { S.flow(d, p, t, n, x); d.normalize(); d.x += (x.v % 7 - 3) * .04; return d; } }); }
   if (S.bun) { const [bx, by, bz, br] = S.bun, bs = { c: new THREE.Vector3(bx, by, bz), R: () => br }; const B = new Cards(bs, R); for (let i = 0; i < 90; i++) { const a = R() * 6.28, z = R() * 2 - 1, r = Math.sqrt(1 - z * z), p = new THREE.Vector3(bx + Math.cos(a) * r * br, by + Math.sin(a) * r * br, bz + z * br), sp = R() < .5 ? 1 : -1; B.add(p, 0, { len: .07, width: .016, seg: 7, off: R() * .004, flat: .99, tone: .6 + R() * .5, dir: (d, q, t, n) => d.set(-n.y * sp, n.x * sp, .35) }); }
     for (const [k, v] of [['p', B.p], ['n', B.n], ['u', B.u], ['c', B.c]]) { if (k === 'p') B.off = K.p.length / 3; K[k].push(...v); } K.i.push(...B.i.map(q => q + B.off)); K.root.push(...B.root); }
   // colour: every lock a little different, dark where it leaves the head; bleached hair has its own roots
@@ -257,4 +260,10 @@ export function moveEyes(P, target, dt, held = 0) {
   if (G.t < 0) { G.t = .35 + Math.random() * (held > .5 ? 1.6 : 2.6); const a = held > .5 ? .035 : .3; G.tx = (Math.random() - .5) * a * 2; G.ty = (Math.random() - .5) * a; }
   const x = (target ? (G.lx || 0) * held : 0) + G.tx, y = (target ? (G.ly || 0) * held : 0) + G.ty, k = Math.min(1, dt * 26); G.x += (x - G.x) * k; G.y += (y - G.y) * k;
   for (const e of P.eyes) e.rotation.set(G.y, G.x, 0);
+}
+// wet hair pushed off the face: what hangs in front of the brow goes to the temples and stays there
+export function wetHair(P, on) {
+  const m = P?.hairMesh; if (!m) return; const a = m.geometry.attributes.position, U = m.userData; if (!U.dry) U.dry = a.array.slice(); a.array.set(U.dry);
+  if (on) for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i) + DY, z = a.getZ(i); if (z < .015 || y > .205) continue; const d = clamp((.205 - y) / .03, 0, 1), s = x + .012 < 0 ? -1 : 1; a.setXYZ(i, x + (s * (.074 + Math.abs(x) * .12) - x) * d, a.getY(i), z + (Math.min(z, .035 + .02 * Math.sin(i)) - z) * d); }
+  a.needsUpdate = true;
 }
