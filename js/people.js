@@ -496,7 +496,7 @@ export const BIANCO = {
   ines: ['When Il Bianco comes for you, I will be there. Nobody fills alone in this house.', 'I can hear it in some of them already. A whistle under the breath.', 'Eat. Il Bianco fills the empty ones first.'],
   ottavio: ['(He presses his palm to the table.) I cannot hear Il Bianco. That is why it frightens me most. I will not know when it starts.', 'The record is not music. It is the shape of Il Bianco, cut into lacquer.'],
   anna: ['My husband was full before anyone. Il Bianco took him in his sleep. He was smiling.', 'I keep his bowl full so Il Bianco has somewhere else to go.'],
-  dario: ['Il Bianco is not death. It is being completed.', 'Listen. Under the fridge, under the rain. It is there. It is always there.', 'Aurelio heard it first. We are only following.'],
+  dario: ['Il Bianco is not death. It is being completed.', 'Listen. Under the fridge, under the clock. It is there. It is always there.', 'Aurelio heard it first. We are only following.'],
   sergio: ['Il Bianco, Il Bianco. You know what it is? Carbon monoxide and a priest with a good voice.', 'They will tell you it fills you. Ask them what it fills you with.'],
   marta: ['I carve each one into the beams when Il Bianco takes them. There is a beam for you already. I do not remember cutting it.', 'Il Bianco is white the way a sheet is white. You only see the stain.'],
   pino: ['On the road you can outrun Il Bianco. In this house you just sit and wait for it.', 'Ten years of engines. Il Bianco is the only noise I cannot drive out of.'],

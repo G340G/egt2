@@ -42,9 +42,11 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
-## Version 70.1 — nothing in the air but fog
+## Version 71 — nebbia
 
-The pale specks that blew past outside the farmhouse are gone, and so are the round drops in the rain. What falls now is a thin drizzle, nearly straight down. The dead leaves on the road are few, small, soaked flat and almost the colour of the asphalt.
+**Fixed: red and green specks on the road and round the lamps.** Browsers that protect against fingerprinting change the pixels of a canvas by one, and some turn 255 into 0: every glow in the game came out full of coloured holes. The glows are now worked out in numbers, and in those browsers every other canvas is mended before it reaches the graphics card (`js/clean.js`). `tests/photograph.mjs --scramble` behaves like such a browser.
+
+**It does not rain.** No rain, no lightning, nothing blowing in the air. It is January in the low plain: still, and fog down to the ground. The fog is thicker and paler than what stands in it, the lamps swell in it, and it lies on the fields. The lamp on the front of the farmhouse can be seen from anywhere on the road. The dead leaves are few, small and dark.
 
 ## Version 70 — the bodies, the church, the notebook
 
@@ -1301,6 +1303,6 @@ The included workflow builds and deploys the site. A local `node_modules` folder
 - Faces combine procedural geometry with credited archival-photo textures listed in `ASSET_CREDITS.md`.
 - NPCs use articulated arms and legs, gaze, blinking and posture shifts.
 - Audio is generated in Web Audio: wind, room tone, machinery, chains, hoists, hinges, clocks, pipes, distant knocks and delayed collapse sounds.
-- The environment includes industrial yards, canals, winter wheat, maize, waterlogged rice plots, trees, fog, rain, lightning and an accelerated day/night cycle.
+- The environment includes industrial yards, canals, winter wheat, maize, waterlogged rice plots, trees, fog and an accelerated day/night cycle.
 - Add `?lowfx` to the URL to disable the depth-of-field lens effect on slower machines.
 - No analytics or browser fingerprint collection is included. The browser may show a generic anti-fingerprinting notice because the game uses WebGL and Canvas for rendering and textures.

@@ -13,6 +13,7 @@
 // The road is narrow (two lanes of 2.5 m, half a metre of gravel) and it stands two metres above the
 // fields on its bank. Leave the gravel and the car goes down the bank into the ditch.
 import * as THREE from 'three';
+import { glowTexture } from './clean.js';
 
 export const ROAD = { half: 2.55, shoulder: 3.1, lane: 1.3, bankFoot: 6.6, ditch: 8.6, field: -1.42 };
 
@@ -80,7 +81,7 @@ function frostTree(sd, upright) {
   const t = tx(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return new THREE.MeshStandardMaterial({ map: t, alphaTest: .3, side: THREE.DoubleSide, roughness: 1, color: 0xd4dbe2 });
 }
 function tuftTex() { const t = tx(cv(128, 96, (g, w, h) => { for (let i = 0; i < 70; i++) { const x = 20 + rnd() * 88, k = (rnd() - .5) * 46, y = 6 + rnd() * 50; g.strokeStyle = rnd() < .5 ? '#c9cfce' : rnd() < .5 ? '#8f8a74' : '#6a674f'; g.lineWidth = 1 + rnd() * 1.6; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + k * .2, h * .6, x + k, y); g.stroke(); } })); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }
-function fogTexG() { return tx(cv(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 32, 1, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,240,210,.5)'); gr.addColorStop(1, 'rgba(255,240,210,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), 1, 1); }
+function fogTexG() { const t = glowTexture(64, [[0, 255, 255, 255, 1], [.3, 255, 240, 210, .5], [1, 255, 240, 210, 0]]); t.colorSpace = THREE.SRGBColorSpace; return t; }
 // ---------------------------------------------------------------------------------------------------
 // The alignment: straights and circular bends, as a road engineer would lay them; a sample every metre.
 const SEGS = [[120, 0], [70, 1 / 260], [170, 0], [74, -1 / 70], [40, 0], [58, 1 / 62], [160, 0], [96, -1 / 160], [210, 0], [66, 1 / 45], [110, 0], [52, -1 / 95], [52, 1 / 95], [250, 0], [84, -1 / 55], [190, 0], [110, 1 / 210], [200, 0]];
