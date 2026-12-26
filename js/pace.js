@@ -22,3 +22,11 @@ export function createPacer({ renderer, setScale, settings, low = false, maxScal
     },
   };
 }
+
+// a sound parameter that is watched every frame: told something only when the value has really moved.
+// (Written every frame, each one kept a list of thousands of instructions for the sound card to read.)
+const told = new WeakMap();
+export function easeParam(param, v, ctx, tc) {
+  const was = told.get(param); if (was !== undefined && Math.abs(v - was) <= Math.max(.0004, Math.abs(was) * .03)) return;
+  told.set(param, v); param.setTargetAtTime(v, ctx.currentTime, tc);
+}

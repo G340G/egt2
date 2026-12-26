@@ -6,7 +6,10 @@
 //   npm run test:path -- --until=ditch     stop once the ditch is done
 //   npm run test:path -- --busy       keep the house permanently busy while the
 //                                      two from the house should come to the ditch
+//   npm run test:path -- --watch      say every 20 seconds what it is waiting for
 //   npm run test:path -- --headed     watch it in a window
+//
+//   npm run test:path -- --profile=300  from 300 s of game time on, also say where the time goes
 //
 // What it does: serves the repository on a local static server, opens the game
 // in Chromium (Playwright) with ?test, and walks the one road to the record
@@ -26,13 +29,14 @@
 //
 // Speed: the page clock is driven by Playwright (page.clock), the WebGL draw is
 // skipped (the update loop still runs every frame) and frames are 40 ms, so the
-// whole chain takes about 8–15 minutes of real time instead of most of an hour.
+// whole chain takes about four minutes of real time instead of most of an hour.
 //
 // Offline: Three.js 0.160.0 is served from node_modules/three when it is
 // installed (npm install), otherwise it is fetched from jsDelivr as the game
 // does. Every other outside request (fonts, archival photos) is dropped.
 // =============================================================================
 import http from 'node:http';
+import { quietPointer } from './pointer.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -84,7 +88,7 @@ await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\//, r => {
   r.fulfill({ path: path.join(THREE_DIR, sub), contentType: 'text/javascript' });
 });
 await page.clock.install();
-await page.addInitScript(() => {
+await quietPointer(page); await page.addInitScript(() => {
   // 40 ms frames: the game caps a frame at 40 ms, so this is the most game time a frame can carry
   window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 40);
   window.cancelAnimationFrame = (h) => clearTimeout(h);
@@ -98,7 +102,9 @@ await page.evaluate((busy) => {
   const E = window.__epi, $ = (id) => document.getElementById(id);
   const draw = E.renderer.render;
   E.renderer.render = () => {};   // the update loop runs; only the draw is skipped
-  window.__draw = (on) => { E.renderer.render = on ? draw : () => {}; };
+  // and the page is not composited for nobody: no canvas, no moving interface (four times faster)
+  const still = document.createElement('style'); still.textContent = '#world{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important}'; document.head.appendChild(still);
+  window.__draw = (on) => { E.renderer.render = on ? draw : () => {}; still.disabled = !!on; };
   const zoneName = () => Object.entries(E.zones).find(([, z]) => z.group.visible)?.[0];
   const B = window.__bot = {
     answers: [], zone: zoneName,
@@ -169,6 +175,7 @@ const state = () => page.evaluate(() => window.__bot.state());
 class Stuck extends Error {}
 
 // let the game run, answering what opens, until the goal holds or the time (game seconds) runs out
+let beat = Date.now();
 async function until(label, goal, { max = 180, chunk = 500, endOk = false, quiet = false } = {}) {
   for (let s = 0, step = chunk; ; s += step / 1000) {
     if (await page.evaluate(goal)) { if (!quiet) console.log(`  ✓ ${label.padEnd(44)} ${stamp()}`); return; }
@@ -179,8 +186,11 @@ async function until(label, goal, { max = 180, chunk = 500, endOk = false, quiet
     // while a blow is coming the bot looks four times a second, like a person: an escape step is open for .8 s
     step = (await page.evaluate(() => !!window.__epi.peril.reflex && !window.__epi.peril.reflex.done)) ? Math.min(250, chunk) : chunk;
     await page.clock.runFor(step); gameT += step / 1000;
+    if (args.profile && Date.now() - beat > 20000 && gameT > +args.profile) { const c = await page.context().newCDPSession(page); await c.send('Profiler.enable'); await c.send('Profiler.start'); await page.clock.runFor(400); gameT += .4; const { profile } = await c.send('Profiler.stop'); await c.detach(); const dt = profile.timeDeltas, by = {}, nd = new Map(profile.nodes.map(n => [n.id, n])); profile.samples.forEach((id, i) => { const f = nd.get(id).callFrame, k = f.functionName + ' ' + f.url.split('/').pop() + ':' + (f.lineNumber + 1); by[k] = (by[k] || 0) + dt[i] / 1000; }); Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 14).forEach(([k, v]) => console.log('        ' + v.toFixed(0).padStart(6) + ' ms  ' + k)); }
+    if (args.watch && Date.now() - beat > 20000) { beat = Date.now(); console.log(`      … ${label}: ${stamp()} · ${JSON.stringify(await page.evaluate(() => { const E = window.__epi, q = (f) => { try { const v = f(); return typeof v === 'object' && v ? v.id ?? v.phase ?? v.type ?? '{}' : v; } catch (e) { return '?'; } }; return { zone: q(() => window.__bot.zone()), death: q(() => E.deaths().on), night: q(() => E.primoNight()), armed: q(() => E.tragedy.armed), act: q(() => E.tragedyBusy().input), busy: q(() => JSON.stringify(E.tragedyBusy())) }; }))}`); }
   }
 }
+
 const canAct = () => window.__epi.tragedyBusy().input && !window.__epi.WARD.inside;
 // press E on one thing, as often as it takes, until its goal holds
 async function task(label, zone, id, goal, { max = 120, tries = 6 } = {}) {

@@ -42,6 +42,22 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 70 — the bodies, the church, the notebook
+
+**The people.** Faces and bodies are rebuilt on the MakeHuman CC0 base meshes: fourteen different heads with their own age, bones, skin and hair, clothes cut and draped on the body, hands with real fingers. Everybody keeps the silhouette and habits they had.
+
+**The church.** A brick Gothic nave after three real ones: Sant’Andrea in Vercelli, San Francesco in Piacenza and the abbey of Chiaravalle della Colomba. Clustered piers, pointed ribs, lancets of old glass, a stone altar with blind arches, a hollow confessional with a real lattice. Five statues stand under sheets. Sometimes there is a sixth.
+
+**Seven deaths, played whole** (`js/deaths.js`). Franco on the altar, Anna behind the bricks, Marta under the burin, Walter and the shed, Gabri in the canal, Livia in the taped confessional, Sergio in the lamp that is nearly the sun. Each lasts 40 to 52 seconds, happens where Tobia is, and leaves something behind it in the world. At the worst moment the picture turns into a black-and-white engraving in which only the blood has a colour.
+
+**Between the missions** (`js/dread.js`). The lamps on the road go out in pairs, always behind him. The Widow’s dead television comes on, and shows the room from the corner. Neither can hurt him.
+
+**The notebook** holds all the missions, in one page called TONIGHT. The box on the screen no longer lists anything: it is a slip of paper that says something has been written down.
+
+**The car.** The drive has a real dashboard: dials, a lit radio, a wet windscreen, bare branches in the headlamps.
+
+**The heat.** The picture is capped at 60 frames a second (30, 60 or the screen’s own rate in the settings), the resolution follows what the graphics card can do, still objects are drawn in groups, and lights are counted by what they add to the picture. A quiet room asks for a small part of the work it did in version 69.
+
 ## Version 69 — they come outside
 
 **Fixed: killers who stalled away from the farmhouse.** Somebody who decided while Tobia was already out, or who had only a plan for one place (Franco's board, Ines's tea, Walter's pit, Pino's van), never came at all until he went through a door. Now, if he stays out, they come after him on foot, on the road, in the church, the empty house, the cellar and the slaughterhouse, and go back to their own plan when he is home again. A van parked for him does not wait for ever, whoever is left far behind or caught on something finds another way round, and nobody hunts during the ditch, the earplugs or the night Il Primo goes out.

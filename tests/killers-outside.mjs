@@ -11,6 +11,7 @@
 // he goes out, or while he is already out), and what he looks at (them, elsewhere, or both).
 // =============================================================================
 import http from 'node:http';
+import { quietPointer } from './pointer.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -54,7 +55,7 @@ async function play(c) {
   page.on('pageerror', e => errs.push(e.message));
   await page.route(u => u.origin !== BASE, r => { const m = r.request().url().match(/cdn\.jsdelivr\.net\/npm\/three@[\d.]+\/(.*)$/); if (m && THREE_DIR) r.fulfill({ path: path.join(THREE_DIR, m[1].split('?')[0]), contentType: 'text/javascript' }); else if (m) r.continue(); else r.abort(); });
   await page.clock.install();
-  await page.addInitScript(() => { window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 40); window.cancelAnimationFrame = (h) => clearTimeout(h); });
+  await quietPointer(page); await page.addInitScript(() => { window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 40); window.cancelAnimationFrame = (h) => clearTimeout(h); });
   await page.goto(`${BASE}/index.html?test`, { timeout: 120000 });
   for (let i = 0; i < 240 && !(await page.evaluate(() => !!window.__epi)); i++) await page.clock.runFor(500);
   const run = (ms) => page.clock.runFor(ms);

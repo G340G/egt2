@@ -346,7 +346,7 @@ img[data-logo]{opacity:0;transition:opacity .4s}img[data-logo].ready{opacity:1}
 #urgent.visible{opacity:1}
 body:has(.subtitle-wrap.visible) #urgent{bottom:auto;top:13%}
 /* Tonight: the page the notebook opens at */
-.nb-page.night .nb-body{overflow:hidden}
+.nb-page.night .nb-body{overflow:visible}
 .nb-page.night p,.nb-page.night ul{margin:0}
 .nb-page.night h4{margin:0;font-weight:400;font-size:1.22em;line-height:var(--lh);color:#7c1d12;transform:rotate(-.7deg);transform-origin:0 50%}
 .nb-page.night h4:not(:first-child){margin-top:var(--lh)}
@@ -425,3 +425,5 @@ body:has(.subtitle-wrap.visible) #urgent{bottom:auto;top:13%}
 .epilogue .epilogue-blank{border:0;color:var(--paper-dim);opacity:.6;letter-spacing:.1em}
 /* v60 — francescan: no watermark, no tape stamp, no phone readout; a plain frame */
 .topbar{background:none;border-bottom:0}.brand,.recording,.bottom-right{display:none!important}#vignette{z-index:4}
+
+#hud.rest .topbar,#hud.rest .bottom-left{opacity:0;transition:opacity 1.6s}

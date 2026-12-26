@@ -29,7 +29,9 @@ function common() {
   const names = Object.keys(META.morphs), M = names.map(k => { const [a, b, c] = META.morphs[k]; return { hot: new Uint16Array(BIN, a, c), d: new Int16Array(BIN, b, c * 3) }; });
   const dense = M.map(m => { const a = new Float32Array(n * 3); m.hot.forEach((v, i) => { for (let k = 0; k < 3; k++) a[v * 3 + k] = m.d[i * 3 + k] * .05 / 32767; }); return a; });
   const loader = new THREE.TextureLoader(), tex = (f, srgb) => { const t = loader.load(new URL(f, BASE).href); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  return (shared = { n, uv, T, weld, part, index, lash, names, M, dense, tex, nor: tex('skin-n.jpg'), skins: {}, morphN: null, shown: index.filter((v, i) => part[index[i - i % 3]] !== 1 && !(i < META.index[1] && part[index[i - i % 3]] === 2 && T[index[i - i % 3] * 3 + 1] < .02)) });
+  // the nape belongs to the neck: a face that hangs below the hairline there would stand off it like a collar
+  const nape = (i) => { let y = 0, z = 0; for (let k = 0; k < 3; k++) { y += T[index[i + k] * 3 + 1] / 3; z += T[index[i + k] * 3 + 2] / 3; } return z < -.008 && y < .058; };
+  return (shared = { n, uv, T, weld, part, index, lash, names, M, dense, tex, nor: tex('skin-n.jpg'), skins: {}, morphN: null, shown: index.filter((v, i) => part[index[i - i % 3]] !== 1 && !(i < META.index[1] && part[index[i - i % 3]] === 2 && T[index[i - i % 3] * 3 + 1] < .02) && !(i < META.index[1] && nape(i - i % 3))) });
 }
 // normals across the UV seams: the copies of one point share theirs
 function weldedNormals(pos, index, weld) {
@@ -175,8 +177,9 @@ function addHair(head, D, style, color, roots, R, face) {
   const K = new Cards(shape, R); let made = 0;
   for (let i = 0; i < S.n * 2 && made < S.n; i++) {
     const x = pick(); if (S.skip?.(x, R)) continue; made++;
-    const front = x.t[2] > .02 && x.t[1] > .185 && !face?.fringe, len = S.len * (.72 + R() * .5) * (front && S.len < .1 ? .85 : 1);
-    K.add(x.p, x.v, { len, width: S.w * (.7 + R() * .6), seg: S.seg || 6, off: (S.cap ?? .004) + .0012 + S.off * (.15 + R() * .9), flat: S.curl ? .35 : .75, lift: S.lift * (.3 + R()), curl: S.curl ? S.curl * (.6 + R() * .7) : 0, curlF: (S.cf || 9) * (.8 + R() * .4), tone: .62 + R() * .55, dir: (d, p, t, n) => { S.flow(d, p, t, n, x); d.normalize(); d.x += (x.v % 7 - 3) * .035; return d; } });
+    // at the nape short hair lies down on the neck: nothing sticks out behind
+    const front = x.t[2] > .02 && x.t[1] > .185 && !face?.fringe, nape = S.len < .1 && x.t[2] < -.02 && x.t[1] < .115, len = S.len * (.72 + R() * .5) * (front && S.len < .1 ? .85 : nape ? .42 : 1);
+    K.add(x.p, x.v, { len, width: S.w * (.7 + R() * .6), seg: S.seg || 6, off: (S.cap ?? .004) + .0012 + S.off * (.15 + R() * .9), flat: S.curl ? .35 : .75, lift: S.lift * (.3 + R()), curl: S.curl ? S.curl * (.6 + R() * .7) : 0, curlF: (S.cf || 9) * (.8 + R() * .4), tone: .62 + R() * .55, dir: (d, p, t, n) => { S.flow(d, p, t, n, x); d.normalize(); if (nape) { d.set(x.t[0] * 2, -1, .32).normalize(); return d; } d.x += (x.v % 7 - 3) * .035; return d; } });
   }
   if (S.bun) { const [bx, by, bz, br] = S.bun, bs = { c: new THREE.Vector3(bx, by, bz), R: () => br }; const B = new Cards(bs, R); for (let i = 0; i < 90; i++) { const a = R() * 6.28, z = R() * 2 - 1, r = Math.sqrt(1 - z * z), p = new THREE.Vector3(bx + Math.cos(a) * r * br, by + Math.sin(a) * r * br, bz + z * br), sp = R() < .5 ? 1 : -1; B.add(p, 0, { len: .07, width: .016, seg: 7, off: R() * .004, flat: .99, tone: .6 + R() * .5, dir: (d, q, t, n) => d.set(-n.y * sp, n.x * sp, .35) }); }
     for (const [k, v] of [['p', B.p], ['n', B.n], ['u', B.u], ['c', B.c]]) { if (k === 'p') B.off = K.p.length / 3; K[k].push(...v); } K.i.push(...B.i.map(q => q + B.off)); K.root.push(...B.root); }
