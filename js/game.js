@@ -22,6 +22,7 @@ import { createEmptying } from './emptying.js';
 import { createNotebook } from './notebook.js';
 import { createOutings } from './outings.js';
 import { createVanishing } from './vanishing.js';
+import { glowTexture, guardCanvases } from './clean.js';
 import { createPadania } from './padania.js';
 import { createNotebookUI } from './notebookui.js';
 import { createDread } from './dread.js';
@@ -165,6 +166,7 @@ try {
   fatal.classList.remove('hidden');
   throw error;
 }
+const CANVAS_MENDED = guardCanvases(renderer);   // v71: browsers that scramble canvases
 // v70: one sample per pixel, and the edges smoothed by the card (4x), instead of 1.8 times the pixels unsmoothed
 const BASE_RATIO = LOW_STRAIN ? .8 : Math.min(window.devicePixelRatio || 1, 1);
 renderer.setPixelRatio(BASE_RATIO);
@@ -806,12 +808,13 @@ function updateLamps(t) {
 }
 function addFog(group, count, span, color = 0xd6d9d6, seed = 10) {
   const fogGroup = new THREE.Group(); group.add(fogGroup);
-  const texCanvas = document.createElement('canvas'); texCanvas.width = texCanvas.height = 128;
-  const ctx = texCanvas.getContext('2d'); const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  grad.addColorStop(0, 'rgba(255,255,255,.82)'); grad.addColorStop(.48, 'rgba(255,255,255,.24)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
-  const fogTex = new THREE.CanvasTexture(texCanvas);
+  const fogTex = glowTexture(128, [[0, 255, 255, 255, .82], [.48, 255, 255, 255, .24], [1, 255, 255, 255, 0]], .0625, .96875);
   const fogMaterial = new THREE.SpriteMaterial({ map: fogTex, color, transparent: true, opacity: .10, depthWrite: false });
+  // v71: it lies on the ground instead of being cut off by it
+  fogMaterial.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('gl_Position = projectionMatrix * mvPosition;', 'gl_Position = projectionMatrix * mvPosition; vHigh = dot(vec3(viewMatrix[1]), mvPosition.xyz) + cameraPosition.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <opaque_fragment>', 'diffuseColor.a *= smoothstep(0.0, 2.4, vHigh);\n#include <opaque_fragment>');
+  };
   let s = seed;
   const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
   for (let i = 0; i < count; i++) {
@@ -822,10 +825,6 @@ function addFog(group, count, span, color = 0xd6d9d6, seed = 10) {
   return fogGroup;
 }
 // a drop or a speck is round, even a hand's breadth from the eye
-function dropTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 15);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c);
-}
 function makeLabelTexture(text, width = 512, height = 128) {
   const c = document.createElement('canvas'); c.width = width; c.height = height; const x = c.getContext('2d');
   x.fillStyle = '#d2c8b3'; x.fillRect(0, 0, width, height); x.fillStyle = 'rgba(35,31,25,.16)';
@@ -1663,7 +1662,7 @@ function canalMaterial() {
   m.customProgramCacheKey = () => 'canal'; return m;
 }
 function buildRoad() {
-  const z = newZone('road', 0xb09a7b, .021, { minX: -68, maxX: 68, minZ: -65, maxZ: 65 }, [0, 0, 29]);
+  const z = newZone('road', 0xb09a7b, .034, { minX: -68, maxX: 68, minZ: -65, maxZ: 65 }, [0, 0, 29]);
   // Road, drainage ditches, canal and the flat Po Valley horizon.
   addPlane(z.group, 0, .005, 0, 12, 130, M.asphalt);
   for (let x of [-6.6, 6.6]) addBox(z.group, x, .08, 0, .17, .15, 130, M.darkWood, { castShadow: false });
@@ -1715,7 +1714,7 @@ function buildRoad() {
   // The farmhouse's false golden window.
   addLight(z.group,0xffb35d,2.1,18,0,2.0,-7,{decay:1.5});
   // the lamp over the arch: it is what shows the plaster, the shutters and how much of both has gone
-  addLamp(z.group,0,5.05,-8.2,{color:0xffbe84,intensity:17,distance:13,flicker:.05});
+  addLamp(z.group,0,5.05,-8.2,{color:0xffbe84,intensity:30,distance:15,flicker:.05}).light.userData.landmark=true;   // v71: seen from anywhere on the road: it is where he is going
   const firstPrimo=makeNPC(z.group,-2.15,-5.45,'The First',0x4b463d,1);
   firstPrimo.isOpeningPrimo=true;firstPrimo.radius=4.0;firstPrimo.prompt='[ E ] SPEAK — IL PRIMO';
   if (firstPrimo.head) firstPrimo.head.material = headMaterial();
@@ -3268,12 +3267,7 @@ function resolveEnding(choice) {
 // Weather and an intrusive camera director: the camera sometimes behaves like
 // a hidden observer rather than a neutral first-person instrument.
 // -----------------------------------------------------------------------------
-// v70.1: a fine drizzle, nearly straight down: threads, never dots. Nothing else hangs in the air out here but the fog
-const RAIN_N=420,rainDrops=new Float32Array(RAIN_N*3),rainStreakArray=new Float32Array(RAIN_N*6);
-for(let i=0;i<RAIN_N;i++){rainDrops[i*3]=(Math.random()-.5)*30;rainDrops[i*3+1]=Math.random()*13;rainDrops[i*3+2]=(Math.random()-.5)*30;}
-const rainStreakGeometry=new THREE.BufferGeometry();rainStreakGeometry.setAttribute('position',new THREE.BufferAttribute(rainStreakArray,3));
-const rainStreaks=new THREE.LineSegments(rainStreakGeometry,new THREE.LineBasicMaterial({color:0x9daaa8,transparent:true,opacity:.13}));rainStreaks.frustumCulled=false;scene.add(rainStreaks);
-const weatherState={lightning:0,nextLightning:36+Math.random()*38,wind:0};
+// v71: it does not rain here. It is January in the low plain: no wind, no sky, and the fog down to the ground
 const playerRig=new THREE.Group();playerRig.visible=false;controls.getObject().add(playerRig);
 const playerCoat=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.66,5,9),M.darkWood);playerCoat.position.y=.98;playerRig.add(playerCoat);
 const playerHead=new THREE.Mesh(new THREE.SphereGeometry(.19,12,10),M.black);playerHead.position.y=1.58;playerRig.add(playerHead);
@@ -3310,30 +3304,20 @@ function updateDayNight(dt,t) {
     if(isOutside)z.moon.color.lerpColors(moonNightColor,moonDayColor,sun);else z.moon.color.setHex(0xc0b49c);
   }
   if(isOutside){
-    const dawn=new THREE.Color(0x2b343d),day=new THREE.Color(0xa39a88),nightCol=new THREE.Color(0x10161d);
+    const dawn=new THREE.Color(0x2b343d),day=new THREE.Color(0xa39a88),nightCol=new THREE.Color(currentZone==='road'?0x363b39:0x10161d);   // v71: the fog holds what light there is: at night the plain is paler than what stands in it
     const sky=new THREE.Color().lerpColors(nightCol,day,sun);
     if(sun<.24)sky.lerp(dawn,Math.sin((.24-sun)/.24*Math.PI)*.24);
     scene.background.copy(sky);if(scene.fog?.color)scene.fog.color.copy(sky);
   }
   
   // v70: the eye opens a little in the dark places; every room has its own stop
-  const stop=({home:1.62,cellar:1.5,church:1.3,abattoir:1.2,ruin:1.75,forest:1.8,darkroom:1.25,road:1.3})[currentZone]||1.08; renderer.toneMappingExposure+=((storyScene?Math.min(stop,1.45):stop)-renderer.toneMappingExposure)*Math.min(1,dt*1.6);
+  const stop=({home:1.62,cellar:1.5,church:1.3,abattoir:1.2,ruin:1.75,forest:1.8,darkroom:1.25,road:1.8})[currentZone]||1.08; renderer.toneMappingExposure+=((storyScene?Math.min(stop,1.45):stop)-renderer.toneMappingExposure)*Math.min(1,dt*1.6);
   const wind=.5+Math.sin(t*.00013)*.5;
   for(const tree of windTrees){if(!tree.parent)continue;const a=Math.sin(t*.0007+tree.userData.windPhase)*(.008+wind*.018);tree.rotation.z=a;tree.rotation.x=Math.cos(t*.00053+tree.userData.windPhase)*.012;}
   for(const plant of cropPlants){if(!plant.parent)continue;const sway=Math.sin(t*.0011+plant.userData.windPhase)*plant.userData.windBase;plant.rotation.z=sway;}   // v70: the plant moves as one piece (its leaves were 1,400 separate drawings)
 }
 function updateWeather(dt,t){
   if(currentZone==='road')CANAL.t.value=t*.001;
-  const p=currentPosition();const outdoors=currentZone==='road';rainStreaks.visible=outdoors;
-  if(outdoors){
-    // the drops stay where they are in the world when he walks: they are only wrapped round him
-    const wrap=(v,c)=>c+((v-c+15)%30+30)%30-15,a=rainStreakArray;
-    for(let i=0;i<RAIN_N;i++){const k=i*3,q=i*6,len=.26+(i%7)*.03;rainDrops[k+1]-=dt*(7.5+(i%5)*.6);rainDrops[k]-=dt*.35;if(rainDrops[k+1]<0)rainDrops[k+1]+=13;
-      const x=wrap(rainDrops[k],p.x),y=rainDrops[k+1],z=wrap(rainDrops[k+2],p.z);a[q]=x;a[q+1]=y;a[q+2]=z;a[q+3]=x-.014;a[q+4]=y-len;a[q+5]=z;}
-    rainStreakGeometry.attributes.position.needsUpdate=true;
-  }
-  weatherState.nextLightning-=dt;if(weatherState.nextLightning<=0&&outdoors){weatherState.lightning=.18;weatherState.nextLightning=38+Math.random()*55;glitchPulse=Math.max(glitchPulse,.7);}
-  if(weatherState.lightning>0){weatherState.lightning-=dt;const flash=weatherState.lightning>0?Math.sin(Math.PI*(weatherState.lightning/.18))*1.4:0;const amb=zone?.ambient;if(amb)amb.intensity=.18+flash;}
   if(zone?.mist)zone.mist.rotation.y=Math.sin(t*.00007)*.012;
 }
 function updateCameraDirector(dt,t){
@@ -4117,11 +4101,7 @@ function glow(color, intensity = 1) {
 }
 function softTex() {
   if (SOFT_TEX) return SOFT_TEX;
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.5, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  SOFT_TEX = new THREE.CanvasTexture(c); return SOFT_TEX;
+  SOFT_TEX = glowTexture(64, [[0, 255, 255, 255, 1], [.5, 255, 255, 255, .35], [1, 255, 255, 255, 0]], .0625, .9375); return SOFT_TEX;
 }
 function isVisibleChain(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 function respawnParticle(e, i, first) {
@@ -5274,7 +5254,7 @@ function loop() {
   audio.setTension(Math.max(dread, presence * .9)); updateLens(dt); updateZoom(dt);
   glitchPulse = Math.max(0, glitchPulse - dt * 1.45);
   glitchPass.uniforms.time.value = t * .001;
-  baconPass.uniforms.time.value = t * .001; baconPass.uniforms.grade.value = .6 + dread * .15; if (baconPass.uniforms.earth) baconPass.uniforms.earth.value = ({ road: .4, forest: .3, provinciale: .12, ruin: .35 })[currentZone] ?? 0;
+  baconPass.uniforms.time.value = t * .001; baconPass.uniforms.grade.value = .6 + dread * .15; if (baconPass.uniforms.earth) baconPass.uniforms.earth.value = ({ road: .4, forest: .3, provinciale: .12, ruin: .35 })[currentZone] ?? 0; if (baconPass.uniforms.lift) { const u = baconPass.uniforms.lift, to = currentZone === 'road' ? 1.6 : 1; u.value += (to - u.value) * .05; }
   glitchPass.uniforms.strength.value = .9 + dread * .4;
   { const cut = !!storyScene && storyScene.type !== 'hold', viol = !!PERIL.reflex || (society?._req?.scene === 'strike' || society?._req?.scene === 'dead');
     const want = viol ? .45 : cut ? .3 : .07; INK.v += (want - INK.v) * Math.min(1, (t - (INK.t ?? t)) * .0015); INK.t = t; INK.s = (INK.s ?? 0) + ((cut ? 1 : 0) - (INK.s ?? 0)) * .02;
@@ -9093,7 +9073,7 @@ function lightBudget(dt) {
   for (const l of _lb.list) {
     const k = (l.isPointLight ? 'point' : 'spot') + (l.castShadow ? 'Shadow' : ''); l.getWorldPosition(_lb.v); _lb.v.sub(_lb.c); const d = _lb.v.length(), reach = l.distance || 30, ahead = _lb.v.dot(fwd) / (d + .01);
     // what a death scene is lit by is never traded for a lamp down the road, however small it is
-    kinds[k].push({ l, score: (l.userData.staged && l.intensity > .01 ? 1e6 : 0) + (l.intensity > .01 ? Math.sqrt(l.intensity) * reach : .0001) / (1 + Math.max(0, d - reach * .5) ** 2 * .06 + d * .22) * (d > 5 && ahead < 0 ? .6 : 1) * (l.visible ? 1.3 : 1) });
+    kinds[k].push({ l, score: (l.userData.staged && l.intensity > .01 ? 1e6 : l.userData.landmark && ahead > 0 ? 1e3 : 0) + (l.intensity > .01 ? Math.sqrt(l.intensity) * reach : .0001) / (1 + Math.max(0, d - reach * .5) ** 2 * .06 + d * .22) * (d > 5 && ahead < 0 ? .6 : 1) * (l.visible ? 1.3 : 1) });
   }
   for (const [k, arr] of Object.entries(kinds)) { if (arr.length <= LIGHT_BUDGET[k]) { arr.forEach(x => x.l.visible = true); continue; } arr.sort((a, b) => b.score - a.score); arr.forEach((x, i) => { x.l.visible = i < LIGHT_BUDGET[k]; }); }
 }
@@ -9590,7 +9570,7 @@ outings = createOutings({ THREE, elapsed: () => elapsed, zone: () => currentZone
   affect: (k, fx, why) => society?.ext?.affect(k, fx, why), nm: (k) => society?.ext?.nm(k) || k, lying: (k) => notebook?.lying(k), note: (st, k, t, id) => notebook?.outing(k, t, id), springTrap: nbSpringTrap,
   journal: (e) => { const i = journal.findIndex(j => j.id === e.id); if (i >= 0) journal.splice(i, 1); journal.push(e); updateJournalCount(); }, audio: () => audio,
   distTo: (v) => Math.hypot(v.x - playerAnchor.position.x, v.z - playerAnchor.position.z), ring: (v) => { if (v > .3) audio?.phoneBuzz?.(); } });
-if (TEST_MODE) window.__epi = { triggerDeath: (a, b) => triggerDeath(a, b), deaths: () => deaths, sixth: () => sixth, dread: () => dread70, tragedy, playDeath: (id) => { tragedy.armed = null; resolveTragedy(id, TRAGEDY[id].zone); }, batcher, pacer, engrave, INK, clearLines, vanishing: () => vanishing, padania: () => padania, loopV64: (c) => startLoopV64(c || 'preserve', () => { resolveEnding(c || 'preserve'); $('ending-screen').classList.add('active'); }), primoNight: () => emptying?.primo, wieldT: (n, k) => wield(n, k), poseT: (n, a, b, k) => setAttackPose(n, a, b, k), bloodTick: (dt) => updateBlood(dt), discman: () => discman, notebook: () => notebook, nbUI: () => nbUI, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
+if (TEST_MODE) window.__epi = { mended: CANVAS_MENDED, triggerDeath: (a, b) => triggerDeath(a, b), deaths: () => deaths, sixth: () => sixth, dread: () => dread70, tragedy, playDeath: (id) => { tragedy.armed = null; resolveTragedy(id, TRAGEDY[id].zone); }, batcher, pacer, engrave, INK, clearLines, vanishing: () => vanishing, padania: () => padania, loopV64: (c) => startLoopV64(c || 'preserve', () => { resolveEnding(c || 'preserve'); $('ending-screen').classList.add('active'); }), primoNight: () => emptying?.primo, wieldT: (n, k) => wield(n, k), poseT: (n, a, b, k) => setAttackPose(n, a, b, k), bloodTick: (dt) => updateBlood(dt), discman: () => discman, notebook: () => notebook, nbUI: () => nbUI, outings: () => outings, currentStep: () => currentStep(), WARD, DARK, wardrobeIn: () => wardrobeIn(), wardrobeKey: () => wardrobeKey(), wardHidden: () => wardHidden(), toggleFlashlight: () => toggleFlashlight(), get torch() { return flashlightOn; }, emptying: () => emptying, mosh, MOSH, startGraveScene: () => startGraveScene(), keys: () => keys, deathFall, LOW_STRAIN, passNote, ES, LINES, attend, beginInteraction, ambient: (t) => ambientLine(t), bloodSplat, markConsequence, vanCut, tools, dig: () => ({ entry: digEntry, progress: digProgress, done: digDone, target: activeTarget?.id }), inspectTarget, grave, skullKiss, skullState, liftSkull, reburySkull, completeDig, endGraveScene, coverTexture, openDocument, closeDocument, docOpen: () => docOpen, renderer, scene3: scene, peril: PERIL, vio: () => society.violence(), reflexKey, talk: (n) => openDialogue(n), people: socialPeople, society: () => society, fastLines: (k) => { LINE_SPEED = k; }, tick: (sec, step = .1) => { for (let t = 0; t < sec; t += step) { elapsed += step; society.update(step); tragedyTick(step); if (gameEnded) break; } }, welcome, zones, storyFlags, collected, tragedy, TRAGEDY, tragedyBusy: () => ({ scene: !!storyScene, dlg: dialogueOpen, door: doorTransitioning, fate: !!cultFateActive, idle: society?.idle?.(), lines: linesPending(), input: playerInputEnabled(), q: LINES.queue.length, held: convoHeld() }), storyStage, resolveTragedy, tragedyTick, findTarget, walkNPC, stepWorld: (dt) => { elapsed += dt; society.update(dt); (attachRig.list || []).forEach(n => { if (!n.object.visible || !n.object.parent) return; n.rig._frame = -1; driveRig(n, elapsed * 1000, dt); }); }, journal, cultRoster, storyRef, enterZone, startStation, queueStation, camera, playerAnchor, SETTINGS, startDrive, startDarioEavesdrop, startChoirEgg, revealEndingChoices, beginListening, finishListening, finaleThenV6, collectClue, get scene() { return storyScene; }, set scene(v) { storyScene = v; }, skip: () => skipStoryScene(), startGame: () => startGame(), makeSmoker, SMOKE_POSE: () => SMOKE_POSE, setSmokePose: (o) => Object.assign(SMOKE_POSE, o), tension, audio, storyLineTest: (t) => storyLine(t), beginListening, att, blood, startApocalypse, attendantHeard, placeStalker, tickPorch: (dt) => updatePorchPrimo(dt), jobState, openBench, startCrollo, startGraveScene, porch, look, house, makeNPC, THREE, openDialogue, setJournalTab, openJournal, people: () => cultRoster.map(n => ({ name: n.name, persona: !!n.persona, pivot: !!n.headPivot })) };
 
 updateProgress();
 requestAnimationFrame(loop);

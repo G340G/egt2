@@ -62,7 +62,7 @@ export function createPadania(G) {
         }` });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, y, z); mesh.renderOrder = 5 + i; mesh.frustumCulled = false; group.add(mesh); return mesh;
   });
-  sheets(root, 170, 170, 0, 0, G.low ? [[.3, .055, 0], [.9, .035, 67]] : [[.16, .030, 0], [.42, .026, 31], [.74, .020, 67], [1.08, .014, 103], [2.5, .008, 151]]);
+  sheets(root, 170, 170, 0, 0, G.low ? [[.3, .055, 0], [.9, .035, 67]] : [[.16, .034, 0], [.42, .032, 31], [.74, .027, 67], [1.08, .022, 103], [2.5, .008, 151]]);
   // and a little of it has got into the church, and lies between the pews
   const Ch = G.zones().church; if (Ch) sheets(Ch.group, 17.4, 28.6, 0, -2.5, [[.14, .05, 11], [.4, .03, 47]]);
   // the light under a lamp: a halo in the air and the pool it makes in the fog
@@ -80,8 +80,8 @@ export function createPadania(G) {
   const nave = [];   // the pairs, for whoever wants to put them out (js/dread.js)
   for (const zz of [40, 22, 4]) { const pair = []; pair.out = false; nave.push(pair); for (const s of [-1, 1]) {
     const lm = addLamp(root, s * 6.95, 4.3, zz, { style: 'post', rotY: -s * Math.PI / 2, color: 0xffa250, intensity: 17, distance: 16, flicker: .03 });
-    const lx = s * 6.13, h = halo(lx, 4.15, zz, 0xf4a65c, 4.6, .2), sh = addLightShaft(root, V(lx, 4.2, zz), V(lx, 0, zz), 2.1, 0xffa860, .022), pl = pool(lx, zz, 11, 0xf0924a, .17), wet = onRoad(lx, zz, s);
-    pair.push({ x: lx, z: zz, set(k) { if (lm.entry) lm.entry.k = k; h.material.opacity = .2 * k; wet.forEach(m => { m.opacity = m.userData.k * k; }); pl.k = k; const o = sh?.mesh || sh; if (o && 'visible' in o) o.visible = k > .05; } });
+    const lx = s * 6.13, h = halo(lx, 4.15, zz, 0xf4a65c, 4.6, .2), far = halo(lx, 3.7, zz, 0xd8883c, 13, .15), sh = addLightShaft(root, V(lx, 4.2, zz), V(lx, 0, zz), 2.1, 0xffa860, .022), pl = pool(lx, zz, 11, 0xf0924a, .17), wet = onRoad(lx, zz, s);
+    pair.push({ x: lx, z: zz, set(k) { if (lm.entry) lm.entry.k = k; h.material.opacity = .2 * k; far.material.opacity = .15 * k; wet.forEach(m => { m.opacity = m.userData.k * k; }); pl.k = k; const o = sh?.mesh || sh; if (o && 'visible' in o) o.visible = k > .05; } });
   } }
   // the newspaper in the mailbox, until he takes it: the one pale thing on the left of the road
   const post = { halo: halo(-7.22, 1.5, 20.1, 0xf2d6a0, 1.5, 0), pool: pool(-7.1, 20.2, 4, 0xe8b878, .16), light: new THREE.PointLight(0xffd9a0, 0, 3.4, 1.5), k: 1 }; post.light.position.set(-6.9, 1.95, 20.5); root.add(post.light);
@@ -255,7 +255,7 @@ export function createPadania(G) {
     if (!S.out && G.flags().has('primo-gone')) { S.out = true; S.shrines.road.hearts[13].visible = true; for (const o of Object.values(S.shrines)) o.want = o.low = 0; }
     if (!Z.group.visible && !Ch?.group.visible) return;
     fogU.uT.value = t; const want = .8 + dread * .45 + (S.out ? .25 : 0) - (Z.group.visible ? 0 : .45); fogU.uAmt.value += (want - fogU.uAmt.value) * Math.min(1, dt * .3);
-    const F = G.scene.fog?.color, bg = G.scene.background; if (F) fogU.uCol.value.copy(bg?.isColor ? bg : F).multiplyScalar(Z.group.visible ? 2.1 : 1.35);
+    const F = G.scene.fog?.color, bg = G.scene.background; if (F) fogU.uCol.value.copy(bg?.isColor ? bg : F).multiplyScalar(Z.group.visible ? 1.3 : 1.35);
     { G.camera.getWorldPosition(cam); const d = Math.hypot(cam.x, cam.z + 35), k = Math.max(0, Math.min(1, (d - 30) / 16)); S.shape.material.opacity = k * .8; S.shape.visible = k > .01; if (F) S.shape.material.color.copy(bg?.isColor ? bg : F).multiplyScalar(.5); }
     { const on = Z.interactables.some(i => i.id === 'clipping') ? 1 : 0; post.k += (on - post.k) * Math.min(1, dt * 1.5); const b = post.k * (.85 + Math.sin(t * 1.4) * .15); post.halo.material.opacity = b * .3; post.pool.k = b; post.light.intensity = b * 1.7; }
     for (const o of Object.values(S.shrines)) { const to = Math.max(o.want, o.low * (.55 + .45 * Math.sin(t * 2.3) * Math.sin(t * .9)));   /* the road's lamp is guttering when he comes: a red point on the verge */ o.k += (to - o.k) * Math.min(1, dt * 1.6); const fl = o.k * (.86 + Math.sin(t * 7.3 + o.at.x) * .07 + Math.sin(t * 17.1) * .05); o.light.intensity = Math.max(.001, fl * 3.6); o.cup.emissiveIntensity = fl * 2.4; o.halo.material.opacity = fl * .34; o.pool.k = fl; }

@@ -2229,7 +2229,7 @@ export function createEmptying(G) {
       mem.forEach((n, i) => { const a = i / Math.max(1, mem.length) * Math.PI * 2, r = .85 + (i % 2) * .5;
         const tx = Math.max(B.minX + .5, Math.min(B.maxX - .5, p.x + Math.cos(a) * r)), tz = Math.max(B.minZ + .5, Math.min(B.maxZ - .5, p.z + Math.sin(a) * r));
         X().crowdStep(n, tx, tz, .7, dt, mem, { delay: n._plugDelay || 0, stop: .1, face: p }); n.lookAt = tobiaHead(); n.stareUntil = now() + 2; });
-      if (Pl.t > 3 && !Pl.w1) { Pl.w1 = true; G.line('(Through the foam, nothing. Not the fridge. Not the rain on the window. Not your own breath. They are all looking at you now: not at your face. At your ears.)'); }
+      if (Pl.t > 3 && !Pl.w1) { Pl.w1 = true; G.line('(Through the foam, nothing. Not the fridge. Not the clock on the wall. Not your own breath. They are all looking at you now: not at your face. At your ears.)'); }
       if (Pl.t > 8 && !Pl.w2) { Pl.w2 = true; G.line('(You are the one who watches now. You see their mouths move. You see Franco pick up the knife. You hear it arrive a second late, the way he always said it would.)'); G.peril?.shake?.(.6); }
       if (Pl.t > 12.5 && !Pl.w3) { Pl.w3 = true; G.block(true); veilTo('#000', 1, 1.2);
         later(1.4, () => G.end({ id: 'watcher', title: 'The Watcher', copy: 'You put his earplugs in. In the silence they were very gentle with you. They stood round your chair so close you could not see the table, and nobody said anything you could hear, and when it was done Ines put your bowl beside Aurelio’s and set the place again.', small: 'ENDING / THE WATCHER', voice: 'He wore them so the sound could not make a claim on him. It made one on you.',

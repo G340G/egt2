@@ -165,7 +165,7 @@ export function createPrimoNight(G, H) {
       return;
     }
     if (S.phase === 'whisper') {
-      // he bends to your ear. Everything stops: the room, the fridge, the rain, the White. The window behind him
+      // he bends to your ear. Everything stops: the room, the fridge, the clock, the White. The window behind him
       S.lean = Math.min(1, S.pt / 1.2) * (S.pt < 6.4 ? 1 : Math.max(0, 1 - (S.pt - 6.4) / 1));
       const th = tobiaHead(), h = head();
       shot(th.clone().add(V(.22, .02, .25)), h.clone().lerp(V(-9.8, 1.4, 3.85), .22), 46, -.03);
