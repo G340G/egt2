@@ -102,3 +102,17 @@ Rules: the road is the brightest thing on screen and the only thing you can rely
 | Wardrobe depth guides ([Tint Tone & Shade](https://tinttoneandshade.com/resources/standard-wardrobe-depth)) | A carcass depth of about 600 mm, for hangers about 450 mm wide. | The proportions of the louvred armadio. |
 
 Rule: when he is in the room, his flame is the only light. Everything you see of him, you see through louvres, in bands.
+
+## 9. The engraving, the church, and the people (v70)
+
+**The engraving.** The worst seconds of a death are drawn in black dots on white paper, like an old plate of an anatomy book left in the rain. Two rules keep it strong. It is only for the moment of violence, never for atmosphere. And only blood keeps its colour: brick, wood and skin go to black and white, so the eye goes where the wound is. It cuts in on a change of shot; it does not fade in.
+
+**One light, again.** In each death there is one lamp, and it has a reason to be there: the altar candles, the pendant over the cellar table, the shed on fire, the ceiling light of a car, a stove, Franco’s lamp. The faces of the people who are doing it are lit as gently as the face of the person it is being done to.
+
+**The church** is Po Valley brick Gothic, not cathedral Gothic: low, broad, warm, with bands of brick and pale stone, limewash coming off in sheets, and small windows set high. The references are Sant’Andrea in Vercelli, San Francesco in Piacenza and Chiaravalle della Colomba. The light is always from the altar end, and the door end is always the dark one.
+
+**The people** should look like somebody met once at a petrol station: real bones, tired skin, clothes that have been slept in. No face is monstrous. What is wrong is how still they are.
+
+**The farmhouse** is a cascina, not a cabin: brick under failing plaster, brick courses, iron tie-plates, slatted shutters closed upstairs, a round breathing hole under the ridge, a tiled roof, a brick arch. One lamp over the arch does all the work, and the rest of the front is what that lamp leaves.
+
+**The night is blue-black.** Outside there is no brown any more, except under a lamp. The sodium lamps are the only warm thing on the plain, which is why it matters when they go out.

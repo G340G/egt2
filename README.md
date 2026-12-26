@@ -20,7 +20,7 @@ The full story bible (premise, the hidden truth, who is who, the thirteen missio
 
 **Act II — The house without him.** What Tobia answered decides who comes for whom. His watch on the porch and his footprints, which stop in the middle of a field. The 1977 clipping on the road; Don Remo and the mass register; the three candles; the Widow, the burned photograph and Aurelio's Discman. Seven clues open the hatch: the dark room (the archive). The ditch. Somebody goes down at the table from SATRAGNOSIUM, and Tobia drives them through the fog.
 
-**Act III — The ledger.** In the slaughterhouse, Il Primo's ledger: every member, what they did after his chair was empty, and the seconds. The last line is Tobia's, at 03:17. The earplugs at the table. The platter.
+**Act III — The ledger.** In the slaughterhouse, Il Primo's ledger: every member, what they did after his chair was empty, and the seconds. The last line is Tobia's, at 03:17. A service in the church that nobody announced. The earplugs at the table. The platter.
 
 ## The people
 
@@ -41,6 +41,32 @@ The full story bible (premise, the hidden truth, who is who, the thirteen missio
 The world uses recognisable objects rather than generic display blocks wherever the object carries story weight: a 1970s saloon car, an enamel thermos, a radiant LPG heater with ceramic panels and hose, wax earplugs in a brass case, a reel-to-reel transport, a 16 mm projector, a cast-metal church bell with clapper and rope, a turntable cabinet, a trowel, tableware, wooden chairs and a rusted combine harvester. The dark archive and the slaughterhouse use damp plaster, brick, timber, metal and paper to keep the spaces materially grounded.
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
+
+## Version 70 — the bodies, the church, the notebook
+
+**The people.** Faces and bodies are rebuilt on the MakeHuman CC0 base meshes: fourteen different heads with their own age, bones, skin and hair, clothes cut and draped on the body, hands with real fingers. Everybody keeps the silhouette and habits they had.
+
+**The church.** A brick Gothic nave after three real ones: Sant’Andrea in Vercelli, San Francesco in Piacenza and the abbey of Chiaravalle della Colomba. Clustered piers, pointed ribs, lancets of old glass, a stone altar with blind arches, a hollow confessional with a real lattice. Five statues stand under sheets. Sometimes there is a sixth.
+
+**Seven deaths, played whole** (`js/deaths.js`). Franco on the altar, Anna behind the bricks, Marta under the burin, Walter and the shed, Gabri in the canal, Livia in the taped confessional, Sergio in the lamp that is nearly the sun. Each lasts 40 to 52 seconds, happens where Tobia is, and leaves something behind it in the world. At the worst moment the picture turns into a black-and-white engraving in which only the blood has a colour.
+
+**Three of them cannot be missed.** The house still decides when, but it waits until Tobia is somewhere he can see it: one by the end of Act II’s first errands, two by the drive, three by the ledger. However long Tobia dawdles, it never spends one out of his sight if that would leave fewer than three. Hold **E** during a death to look at the floor instead. The sound goes on, and the journal remembers.
+
+**The last service.** After the ledger the church windows are lit, and nobody has said anything about a service. Somebody is holding one. The earplugs at the table wait until it is over. When Tobia walks out, the church comes down behind him.
+
+**Open your eyes.** Being killed is no longer the end of the night. Under the last page there is a button: he comes to on the boards of the porch with blood down his front, all of it from his nose. Nothing he found is lost, nobody who died is alive, and the one who did it lays him a bowl.
+
+**The house and the road.** The farmhouse is brick with the plaster coming off it: slatted shutters, a tiled roof, a brick arch before the door and one lamp over it. Under each lamp the wet road takes the light and draws it out long.
+
+**Between the missions** (`js/dread.js`). The lamps on the road go out in pairs, always behind him. The Widow’s dead television comes on, and shows the room from the corner. Neither can hurt him.
+
+**The notebook** holds all the missions, in one page called TONIGHT. The box on the screen no longer lists anything: it is a slip of paper that says something has been written down.
+
+**The car.** The drive has a real dashboard: dials, a lit radio, a wet windscreen, bare branches in the headlamps.
+
+**The heat.** The picture is capped at 60 frames a second (30, 60 or the screen’s own rate in the settings), the resolution follows what the graphics card can do, still objects are drawn in groups, and lights are counted by what they add to the picture. A quiet room asks for a small part of the work it did in version 69.
+
+**Questions that wait.** “Where is he?” holds up the whole night, and could be lost for good: by walking away from it, by a door, or by speaking to somebody while it was being asked. Now they ask again. Questioned at the ditch, a question that gets lost counts as saying nothing.
 
 ## Version 69 — they come outside
 
@@ -1251,6 +1277,7 @@ npx playwright install chromium      # once
 npm run test:path                    # the whole chain, about 15 minutes
 npm run test:path -- --until=ditch   # stop after the ditch, about 7 minutes
 npm run test:path -- --busy          # keep the house permanently busy while the two should come to the ditch
+npm run test:path -- --idle          # first sit in the house for 25 minutes of game time; the deaths must still be there to see
 npm run test:path -- --headed        # watch it in a window
 ```
 

@@ -12,6 +12,7 @@ import { bloodTexture, paintDrop, fleshMats } from './flesh.js';
 import { ROAD, headBeams } from './drive.js';
 import { pillMesh, amberVial, scatter as scatterPills } from './pills.js';
 import * as TREES from './trees.js';
+import { easeParam } from './pace.js';
 import { createPrimoNight } from './primo.js';
 
 export function createEmptying(G) {
@@ -453,7 +454,7 @@ export function createEmptying(G) {
     BI.lastDrop = now();
   }
   function biancoTick(dt) {
-    const B = bed(); if (B) B.g.gain.setTargetAtTime(BI.dropping ? 0 : .004 + BI.level * .03, B.ctx.currentTime, .4);
+    const B = bed(); if (B) easeParam(B.g.gain, BI.dropping ? 0 : .004 + BI.level * .03, B.ctx, .4);
     if (!G.running()) return;
     BI.nextFrag -= dt; BI.nextDrop -= dt;
     if (BI.nextFrag <= 0) { BI.nextFrag = 80 - BI.level * 50 + Math.random() * 40; fragment(); }
@@ -566,7 +567,7 @@ export function createEmptying(G) {
         if (!read) { read = 1; G.passNote('tapes', { hand: 'tape', lines: ['IL BIANCO — prova 3 (A.)', 'IL BIANCO / non c’è', 'TOBIA'], sign: '' }); raise(.04); return; }
         // he threads the one with his name: eleven minutes of hiss, then nothing
         G.line('(You thread the one with your name on it. The reels turn. Hiss.)'); raise(.06);
-        const B = bed(); if (B) B.g.gain.setTargetAtTime(.06, B.ctx.currentTime, .6);
+        const B = bed(); if (B) easeParam(B.g.gain, .06, B.ctx, .6);
         later(5, () => { dropOut(2.2); const pr = X()?.present?.() || []; const walter = pr.find(q => q.key === 'walter'), gabri = pr.find(q => q.key === 'gabri');
           later(2.4, () => G.line(walter ? '(Walter has stopped chewing. He starts again when the sound comes back.)' : gabri ? '(Gabri has his ear down by the speaker, and his eyes shut.)' : '(Nobody looks at the machine.)')); });
       } };
@@ -1454,6 +1455,8 @@ export function createEmptying(G) {
     }
     if (D.phase === 'ask') {
       ns.forEach(n => { if (n) { n.walking = false; faceTo(n, p.x, p.z, dt); n.lookAt = tobiaHead(); } });
+      // whatever took the question away (a door, a blow, somebody else talking), it has had its answer: he walked off, or he said nothing
+      if (D.t > 4) { if (soc()?.S?.ui?.title === 'THE DITCH') D.lost = 0; else if ((D.lost = (D.lost || 0) + dt) > 4 && !soc()?.S?.ui) { if (here) ditchCalm(D, 'silent'); else ditchWrong(D, 'walked'); } }
       return;
     }
     if (D.phase === 'after' && D.t > 3.5 && !soc()?._req?.scene) ditchEnd(D.how);
@@ -1732,6 +1735,11 @@ export function createEmptying(G) {
     }
   }
   function drownKey(code) { return RITE.drown?.key ? RITE.drown.key(code) : false; }
+  // v70: killed at the ditch, and awake on the porch: whatever happened down there has happened
+  function comeTo() {
+    if (RITE.drown) { RITE.drown = null; } const D = RITE.ditch; if (D && D.phase !== 'done' && !RITE.canalDone && D.phase !== 'wait') ditchEnd('fled');
+    TP.shot = null; TP.snap = true; const P = body(); if (P?.root) P.root.rotation.set(0, P.root.rotation.y, 0);
+  }
   function ditchEnd(how) {
     const D = RITE.ditch || (RITE.ditch = {}); if (D.phase === 'done') return;
     D.phase = 'done'; D.how = how;
@@ -2695,7 +2703,7 @@ export function createEmptying(G) {
     TP, BODY, BI, RITE, raise, dropOut, pending, hasten,
     urgent: () => urgent(),
     _pillNow: () => { const Pl = RITE.pills || (RITE.pills = { next: 0, n: 0, offer: null, used: new Set() }); Pl.next = 0; }, _offerNow: () => { const Pl = RITE.pills; Pl.n = Math.max(1, Pl.n); Pl.next0 = 1; Pl.offer = null; }, _pills: () => RITE.pills, _swallow: () => swallow(RITE.pills.offer), _refusePills: () => refusePills(RITE.pills.offer, 'wall'), _od: (N) => overdose(N || 'Pino'),
-    _start: startGame, _canal: (live = true) => startCanal(live), _ditch: () => RITE.ditch, _ditchStart: () => { RITE.ditch = RITE.ditch || { phase: 'wait', t: 0 }; ditchStart(); }, _drown: (how = 'accuse') => { const D = RITE.ditch || (RITE.ditch = {}); D.who = ditchPair(); D.phase = 'drown'; drownStart(D, how); return D.who; }, _drownKey: (c) => drownKey(c), _dbgShot: (o) => { TP.dbgShot = o ? { pos: V(...o.pos), look: V(...o.look), fov: o.fov } : null; }, _drownR: () => RITE.drown, _cold: (w) => ditchCold(w || ditchPair()), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
+    comeTo, bodyRoot: () => body()?.root, _start: startGame, _canal: (live = true) => startCanal(live), _ditch: () => RITE.ditch, _ditchStart: () => { RITE.ditch = RITE.ditch || { phase: 'wait', t: 0 }; ditchStart(); }, _drown: (how = 'accuse') => { const D = RITE.ditch || (RITE.ditch = {}); D.who = ditchPair(); D.phase = 'drown'; drownStart(D, how); return D.who; }, _drownKey: (c) => drownKey(c), _dbgShot: (o) => { TP.dbgShot = o ? { pos: V(...o.pos), look: V(...o.look), fov: o.fov } : null; }, _drownR: () => RITE.drown, _cold: (w) => ditchCold(w || ditchPair()), _toOffer: () => { const g = RITE.game; if (!g) return false; release(g.fn); g.phase = 'gabri'; endGabri(true); return RITE.game?.phase; }, _play: () => play(), _knife: () => KNIFE, _press: () => onKey('Space'), _wounded: () => RITE.wounded, _refuse: () => refuse('waited'), _vomit: () => vomit(), _aurelio: () => { buildAurelio(); buildTapes(); return !!RITE.aurelio; }, _complete: () => completeAurelio(), _body: () => P, _torch: () => TORCH, _splash: (x, z, k) => splash(x, z, k), _ground: (x, z) => groundAt(x, z), _audio: () => G.audio(), _occ: () => occ,
     _collapse: () => { const c = hospitalCandidate(); if (c) collapse(c[0], c[1]); return c; }, _hospital: () => beginHospital(), _hospR: () => RITE.hospital, _tp: () => TP, _leave: () => leaveThem(false), _endDrive: () => { const s = { t: 0 }; endHospital(s); },
     _now: () => now(), _find: () => FIND.on && { t: FIND.on.t, obj: FIND.on.obj.position.toArray(), lens: FIND.on.lens, short: FIND.on.short, lean: FIND.on.lean, step: FIND.on.step, body: body().root.position.toArray(), cam: TP.pos.toArray(), look: TP.look.toArray(), seated: !!soc()?.seated }, _hemo: (how = 'self') => { RITE.hemoDone = false; hemorrhage(how); }, _faceCam: FACE_CAM, _handsCam: HANDS_CAM, _plugs: () => startPlugs(), _fall: (how = 'went') => fall(how), _stand: () => RITE.plugs && standUp(RITE.plugs)
   };

@@ -46,3 +46,8 @@ Everything else you hear (the bell, the engine, the organ and choir, the harpsic
 
 The harpsichord follows published dimensions of Flemish single-manual instruments after Ruckers (about 1.8–2.0 m long, 0.73–0.85 m wide, case about 24–27 cm deep, roughly 92 cm high on its stand). The lid motto *MUSICA COMES LAETITIAE MEDICINA DOLORUM* is the one on Andreas Ruckers’ 1640 harpsichord in the Yale Collection of Musical Instruments. The cemetery plaque *HODIE MIHI, CRAS TIBI* is a traditional inscription on Italian cemetery gates.
 
+## People
+
+| In-game use | Source | Licence |
+|---|---|---|
+| Heads, hands and body forms (`assets/heads/`, built by `scripts/build-heads.py` and `scripts/build-garments.py`) | [MakeHuman](http://www.makehumancommunity.org/) base mesh, morph targets and skins | CC0 1.0. The fourteen faces, the hair, the clothes and the paint on them are made for this game. |

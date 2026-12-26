@@ -71,10 +71,18 @@ export function createPadania(G) {
 
   // ---- the axis ----------------------------------------------------------------------------------------------
   // lamps in pairs, facing each other across the road
-  for (const zz of [40, 22, 4]) for (const s of [-1, 1]) {
-    addLamp(root, s * 6.95, 4.3, zz, { style: 'post', rotY: -s * Math.PI / 2, color: 0xffa250, intensity: 9, distance: 16, flicker: .03 });
-    const lx = s * 6.13; halo(lx, 4.15, zz, 0xf4a65c, 4.6, .2); addLightShaft(root, V(lx, 4.2, zz), V(lx, 0, zz), 2.1, 0xffa860, .022); pool(lx, zz, 11, 0xf0924a, .17);
-  }
+  // what a lamp does to a wet road: a pool under it, and its own light drawn out long towards whoever is looking
+  const flat = (w, l, x, z, color, k) => { const m = new THREE.MeshBasicMaterial({ map: softTex(), color, transparent: true, opacity: k, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); m.userData.k = k; const o = new THREE.Mesh(new THREE.PlaneGeometry(w, l), m); o.rotation.x = -Math.PI / 2; o.position.set(x, .03, z); o.renderOrder = 2; o.userData.noBatch = true; root.add(o); return m; };
+  const onRoad = (lx, z, s) => [flat(12, 12, lx - s * 2.2, z, 0xd87c34, .62), flat(1.9, 16, lx - s * 1.6, z, 0xffa850, .6), flat(.6, 10, lx - s * 1.7, z, 0xffdca8, .55)];
+  // the edge lines, nearly worn away: they are what says that it is a road and which way it goes
+  { const lt = canvasTex(32, 1024, (g, w, h) => { g.clearRect(0, 0, w, h); for (let y = 0; y < h; y += 2) { const a = .55 + .35 * Math.sin(y * .021) * Math.sin(y * .087 + 1); for (let x = 3; x < w - 3; x += 2) if (Math.random() < a) { g.fillStyle = `rgba(214,206,184,${(.35 + Math.random() * .5).toFixed(2)})`; g.fillRect(x, y, 2, 2); } } }); lt.wrapS = lt.wrapT = THREE.RepeatWrapping; lt.repeat.set(1, 7);
+    const lm = new THREE.MeshStandardMaterial({ map: lt, transparent: true, depthWrite: false, roughness: .8, emissive: 0x2a2620, emissiveMap: lt }); for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(.17, 74), lm); o.rotation.x = -Math.PI / 2; o.position.set(s * 5.35, .024, 28); root.add(o); } }
+  const nave = [];   // the pairs, for whoever wants to put them out (js/dread.js)
+  for (const zz of [40, 22, 4]) { const pair = []; pair.out = false; nave.push(pair); for (const s of [-1, 1]) {
+    const lm = addLamp(root, s * 6.95, 4.3, zz, { style: 'post', rotY: -s * Math.PI / 2, color: 0xffa250, intensity: 17, distance: 16, flicker: .03 });
+    const lx = s * 6.13, h = halo(lx, 4.15, zz, 0xf4a65c, 4.6, .2), sh = addLightShaft(root, V(lx, 4.2, zz), V(lx, 0, zz), 2.1, 0xffa860, .022), pl = pool(lx, zz, 11, 0xf0924a, .17), wet = onRoad(lx, zz, s);
+    pair.push({ x: lx, z: zz, set(k) { if (lm.entry) lm.entry.k = k; h.material.opacity = .2 * k; wet.forEach(m => { m.opacity = m.userData.k * k; }); pl.k = k; const o = sh?.mesh || sh; if (o && 'visible' in o) o.visible = k > .05; } });
+  } }
   // the newspaper in the mailbox, until he takes it: the one pale thing on the left of the road
   const post = { halo: halo(-7.22, 1.5, 20.1, 0xf2d6a0, 1.5, 0), pool: pool(-7.1, 20.2, 4, 0xe8b878, .16), light: new THREE.PointLight(0xffd9a0, 0, 3.4, 1.5), k: 1 }; post.light.position.set(-6.9, 1.95, 20.5); root.add(post.light);
   pool(0, -7.4, 12, 0xf0924a, .15);   // the porch
@@ -257,5 +265,5 @@ export function createPadania(G) {
     const far = order[NL]?.d || 1e9;   // the one that is about to be dropped has already faded
     for (let i = 0; i < NL; i++) { const l = order[i]; if (l) { fogU.uL.value[i].set(l.x, l.z, l.reach, 0); fogU.uC.value[i].copy(l.c).multiplyScalar(l.k * Math.min(1, Math.max(0, (1 - l.d / far) * 3))); } else fogU.uC.value[i].setRGB(0, 0, 0); }
   }
-  return { fresco, tick, atDitch, S, root, _look: (id) => look(S.shrines[id]) };
+  return { nave, fresco, tick, atDitch, S, root, _look: (id) => look(S.shrines[id]) };
 }

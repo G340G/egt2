@@ -29,7 +29,9 @@ function common() {
   const names = Object.keys(META.morphs), M = names.map(k => { const [a, b, c] = META.morphs[k]; return { hot: new Uint16Array(BIN, a, c), d: new Int16Array(BIN, b, c * 3) }; });
   const dense = M.map(m => { const a = new Float32Array(n * 3); m.hot.forEach((v, i) => { for (let k = 0; k < 3; k++) a[v * 3 + k] = m.d[i * 3 + k] * .05 / 32767; }); return a; });
   const loader = new THREE.TextureLoader(), tex = (f, srgb) => { const t = loader.load(new URL(f, BASE).href); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  return (shared = { n, uv, T, weld, part, index, lash, names, M, dense, tex, nor: tex('skin-n.jpg'), skins: {}, morphN: null, shown: index.filter((v, i) => part[index[i - i % 3]] !== 1 && !(i < META.index[1] && part[index[i - i % 3]] === 2 && T[index[i - i % 3] * 3 + 1] < .02)) });
+  // the nape belongs to the neck: a face that hangs below the hairline there would stand off it like a collar
+  const nape = (i) => { let y = 0, z = 0; for (let k = 0; k < 3; k++) { y += T[index[i + k] * 3 + 1] / 3; z += T[index[i + k] * 3 + 2] / 3; } return z < -.008 && y < .058; };
+  return (shared = { n, uv, T, weld, part, index, lash, names, M, dense, tex, nor: tex('skin-n.jpg'), skins: {}, morphN: null, shown: index.filter((v, i) => part[index[i - i % 3]] !== 1 && !(i < META.index[1] && part[index[i - i % 3]] === 2 && T[index[i - i % 3] * 3 + 1] < .02) && !(i < META.index[1] && nape(i - i % 3))) });
 }
 // normals across the UV seams: the copies of one point share theirs
 function weldedNormals(pos, index, weld) {
@@ -157,6 +159,12 @@ const STYLES = {
   knot: { n: 760, len: .15, w: .014, off: .003, lift: .002, seg: 9, flow: (d, p, t, n) => lay(d.set(0, .1 - DY, -.12).sub(p), n), bun: [0, .102 - DY, -.122, .033] },
   curls: { n: 1000, len: .055, w: .012, off: .004, lift: .008, curl: .0055, cf: 9, cap: .009, flow: (d, p, t, n, x) => lay(d.set(x.t[0] * 9 + .1, -.55, x.t[2] * 6 + .1), n).addScaledVector(n, .28 - t * .5) },
   tight: { n: 1000, len: .03, w: .010, off: .002, lift: .003, curl: .0035, cf: 8, cap: .005, flow: (d, p, t, n, x) => lay(d.set(x.t[0] * 7, -.5, x.t[2] * 5), n).addScaledVector(n, .16 - t * .4) },
+  // drawn back off the face under a scarf; it has been a long day and some of it has come out
+  pulled: { n: 900, len: .085, w: .010, off: .003, lift: .004, seg: 8, cap: .003, part: .012, wisps: 26, flow: (d, p, t, n, x) => lay(d.set((x.t[0] - .012) * 9, .05 - (x.t[1] < .17 ? .5 : 0), -1), n) },
+  // long, a parting on the left, put behind one ear and let fall on the other side
+  tucked: { n: 1050, len: .27, w: .013, off: .004, lift: .004, seg: 13, part: -.018, wisps: 30, flow: (d, p, t, n, x) => { const s = x.t[0] > -.018 ? 1 : -1, y = p.y + DY, over = ss(y, .115, .175); if (p.z > -.022 && y > .1) d.set(s * (s > 0 ? .75 : 1.0) * Math.pow(over, 1.4), s > 0 ? -.16 : -.42, s > 0 ? -1 : -.62); else d.set(s * .1 * over, -1, -.12); return lay(d, n); } },
+  // long and pushed back with the fingers, many times a day: off the brow, behind the ears, some of it already on its way back
+  pushed: { n: 1200, len: .23, w: .0105, off: .007, lift: .012, seg: 13, curl: .0034, cf: 7, cap: .005, hi: .007, wisps: 16, flow: (d, p, t, n, x) => { const y = p.y + DY; if (p.z > -.05 && y > .1) d.set(x.t[0] * 5, y > .2 ? .12 : -.14, -1); else d.set(Math.sign(x.t[0]) * .14, -1, y > .1 ? -.35 : -.08); return lay(d, n); } },
   receding: { n: 760, len: .055, w: .011, off: .003, lift: .003, flow: (d, p, t, n, x) => lay(d.set(x.t[0] * 2, x.t[1] < .17 ? -.75 : -.05, -1), n), hi: .017, skip: (x, R) => x.t[1] > .19 && x.t[2] > -.03 && R() < .6 },
   bald: { n: 520, len: .03, w: .009, off: .002, lift: .001, cap: .002, flow: (d, p, t, n, x) => lay(d.set(x.t[0] * 2, -.8, -1), n), only: (x, y, z) => .172 - y },
   fringe: { n: 900, len: .095, w: .013, off: .005, lift: .006, seg: 8, hi: -.003, flow: (d, p, t, n, x) => x.t[2] > -.02 && x.t[1] > .175 ? lay(d.set(-.55 - x.t[0] * 3, -.3 - t * 1.2, .8 - t * .8), n) : lay(d.set(x.t[0] * 4, -1, -.35), n) },
@@ -164,20 +172,28 @@ const STYLES = {
   bob: { n: 1000, len: .185, w: .016, off: .005, lift: .005, seg: 10, flow: (d, p, t, n, x) => { lay(hang(d, p, x, -.014, .3, .0), n); if (t > .75) d.x -= Math.sign(x.t[0] - .014) * .35; return d; } },
   longcurls: { n: 1150, len: .24, w: .015, off: .006, lift: .006, seg: 13, curl: .007, cf: 15, cap: .008, flow: (d, p, t, n, x) => lay(hang(d, p, x, .004, .5), n) },
 };
-const STYLE_OF = { short: 'short', crop: 'crop', bleach: 'crop', knot: 'knot', curls: 'curls', receding: 'receding', bald: 'bald', overeye: 'fringe', fringe: 'fringe', long: 'long', bob: 'bob', longcurls: 'longcurls', collar: 'back', longtop: 'back' };
+const STYLE_OF = { short: 'short', crop: 'crop', bleach: 'crop', knot: 'knot', curls: 'curls', pulled: 'pulled', receding: 'receding', bald: 'bald', overeye: 'fringe', fringe: 'fringe', long: 'long', bob: 'bob', longcurls: 'longcurls', collar: 'back', longtop: 'back' };
 
 function addHair(head, D, style, color, roots, R, face) {
-  if (style === 'scarf') return addScarf(head, D);
+  if (style === 'scarf') { addHair(head, D, 'pulled', color, roots, R, face); return addScarf(head, D); }
   const S = STYLES[face?.style || STYLE_OF[style] || 'short'], shape = D.shape, base = new THREE.Color(color), mat = hairMaterial(0xffffff), hi = S.hi || 0;
-  const test = (x, y, z) => { const v = scalpAt(x, y, z, hi); return S.only ? Math.min(v, S.only(x, y, z)) : v; };
+  // nobody's hairline is ruled: it wanders by a centimetre, and it is a little higher at the parting
+  const h0 = R() * 6, edge = (x) => .0052 * Math.sin(x * 88 + h0) + .0034 * Math.sin(x * 223 + h0 * 2.3) + .0022 * Math.sin(x * 511 + h0 * 5);
+  const test = (x, y, z) => { let v = scalpAt(x, y, z, hi); if (z > .012) v += edge(x) * (face?.fringe ? .4 : 1) - (S.part != null ? .007 * bell(x, S.part, .008) : 0); return S.only ? Math.min(v, S.only(x, y, z)) : v; };
   const cap = underCap(D, S.cap ?? .004, capMat(new THREE.Color(color).multiplyScalar(.8)), test); cap.position.y = DY; cap.castShadow = false; head.add(cap);
   const pick = sampler(D, R, (x, y, z) => test(x, y, z) > .001); if (!pick) return;
   const K = new Cards(shape, R); let made = 0;
   for (let i = 0; i < S.n * 2 && made < S.n; i++) {
     const x = pick(); if (S.skip?.(x, R)) continue; made++;
-    const front = x.t[2] > .02 && x.t[1] > .185 && !face?.fringe, len = S.len * (.72 + R() * .5) * (front && S.len < .1 ? .85 : 1);
-    K.add(x.p, x.v, { len, width: S.w * (.7 + R() * .6), seg: S.seg || 6, off: (S.cap ?? .004) + .0012 + S.off * (.15 + R() * .9), flat: S.curl ? .35 : .75, lift: S.lift * (.3 + R()), curl: S.curl ? S.curl * (.6 + R() * .7) : 0, curlF: (S.cf || 9) * (.8 + R() * .4), tone: .62 + R() * .55, dir: (d, p, t, n) => { S.flow(d, p, t, n, x); d.normalize(); d.x += (x.v % 7 - 3) * .035; return d; } });
+    // at the nape short hair lies down on the neck: nothing sticks out behind
+    const front = x.t[2] > .02 && x.t[1] > .185 && !face?.fringe, nape = S.len < .1 && x.t[2] < -.02 && x.t[1] < .115, len = S.len * (.72 + R() * .5) * (front && S.len < .1 ? .85 : nape ? .42 : 1);
+    K.add(x.p, x.v, { len, width: S.w * (.7 + R() * .6), seg: S.seg || 6, off: (S.cap ?? .004) + .0012 + S.off * (.15 + R() * .9), flat: S.curl ? .35 : .75, lift: S.lift * (.3 + R()), curl: S.curl ? S.curl * (.6 + R() * .7) : 0, curlF: (S.cf || 9) * (.8 + R() * .4), tone: .62 + R() * .55, dir: (d, p, t, n) => { S.flow(d, p, t, n, x); d.normalize(); if (nape) { d.set(x.t[0] * 2, -1, .32).normalize(); return d; } d.x += (x.v % 7 - 3) * .035; return d; } });
   }
+  // no hem is one line: single hairs below it, and the finest of them at the brow and the temples
+  const loose = sampler(D, R, (x, y, z) => { const v = test(x, y, z); return v > .0005 && v < .009; }); if (loose) for (let i = 0; i < (S.len < .02 ? 90 : 200); i++) { const x = loose(), back = x.t[2] < .012; K.add(x.p, x.v, { len: (back ? .013 + S.len * .12 : .009 + S.len * .1) * (.6 + R()), width: .0022 + R() * .002, seg: 4, off: .0012, flat: .9, lift: .0015 * R(), curl: S.curl ? S.curl * .5 : .0006, curlF: 6, tone: .7 + R() * .5, dir: (d, p, t, n) => { S.flow(d, p, t, n, x); d.normalize(); d.x += (R() - .5) * .25; return d.normalize(); } }); }
+  if (S.len > .09 && !S.bun) for (let i = 0; i < 130; i++) { const x = pick(); K.add(x.p, x.v, { len: S.len * (1.02 + R() * .22), width: S.w * (.16 + R() * .16), seg: (S.seg || 6) + 2, off: (S.cap ?? .004) + .0012 + S.off * (.3 + R()), flat: .72, lift: S.lift * R(), curl: S.curl ? S.curl * (.6 + R() * .7) : .0012, curlF: (S.cf || 5), tone: .6 + R() * .5, dir: (d, p, t, n) => { S.flow(d, p, t, n, x); d.normalize(); d.x += (x.v % 7 - 3) * .04; return d; } }); }
+  // strands that have got away: at the temples and in front of the ears
+  for (let i = 0, left = S.wisps || 0; i < 6000 && left > 0; i++) { const x = pick(); if (x.t[2] < .02 || Math.abs(x.t[0]) < .035) continue; left--; const sd = Math.sign(x.t[0]); K.add(x.p, x.v, { len: .05 + R() * .06, width: .0024 + R() * .003, seg: 9, off: .003, lift: .004, curl: .002 + R() * .003, curlF: 5, tone: .7 + R() * .4, free: true, dir: (d, p, t, n) => d.set(sd * (.55 - t * .6) + n.x * .25, -1, .35 - t * .5 + n.z * .15) }); }
   if (S.bun) { const [bx, by, bz, br] = S.bun, bs = { c: new THREE.Vector3(bx, by, bz), R: () => br }; const B = new Cards(bs, R); for (let i = 0; i < 90; i++) { const a = R() * 6.28, z = R() * 2 - 1, r = Math.sqrt(1 - z * z), p = new THREE.Vector3(bx + Math.cos(a) * r * br, by + Math.sin(a) * r * br, bz + z * br), sp = R() < .5 ? 1 : -1; B.add(p, 0, { len: .07, width: .016, seg: 7, off: R() * .004, flat: .99, tone: .6 + R() * .5, dir: (d, q, t, n) => d.set(-n.y * sp, n.x * sp, .35) }); }
     for (const [k, v] of [['p', B.p], ['n', B.n], ['u', B.u], ['c', B.c]]) { if (k === 'p') B.off = K.p.length / 3; K[k].push(...v); } K.i.push(...B.i.map(q => q + B.off)); K.root.push(...B.root); }
   // colour: every lock a little different, dark where it leaves the head; bleached hair has its own roots
@@ -188,7 +204,7 @@ function addScarf(head, D) {   // a cotton scarf tied at the nape: the head itse
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), R = rng(5); g.fillStyle = '#5a463b'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 128; i += 2) { g.fillStyle = `rgba(0,0,0,${R() * .16})`; g.fillRect(0, i, 128, 1); g.fillRect(i, 0, 1, 128); } for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = 'rgba(196,170,138,.55)'; const X = x * 32 + (y % 2) * 16 + 8, Y = y * 32 + 12; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(X + Math.cos(k * 1.256) * 3.4, Y + Math.sin(k * 1.256) * 3.4, 1.9, 0, 7); g.fill(); } }
   const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2.4, 9); map.colorSpace = THREE.SRGBColorSpace;
   const cloth = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, side: THREE.DoubleSide });
-  const m = underCap(D, .011, cloth, (x, y, z) => { const ax = Math.abs(x); return z > .0 ? y - (.186 - .085 * ss(ax, .04, .078)) : y - (.055 + .04 * ss(z, -.06, 0)); }, .95), p = m.geometry.attributes.position, nr = m.geometry.attributes.normal, col = m.geometry.attributes.color;
+  const m = underCap(D, .011, cloth, (x, y, z) => { const ax = Math.abs(x); return z > .0 ? Math.min(y - (.186 - .085 * ss(ax, .04, .078)), .034 + .006 * Math.sin(x * 60) - z) : y - (.055 + .04 * ss(z, -.06, 0)); }, .95), p = m.geometry.attributes.position, nr = m.geometry.attributes.normal, col = m.geometry.attributes.color;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.sin(y * 210 + z * 130 + Math.sin(x * 50) * 1.4) * .0014 * ss(-z, -.06, .04); p.setXYZ(i, x + nr.getX(i) * f, y + nr.getY(i) * f, z + nr.getZ(i) * f); const s = .82 + f * 130; col.setXYZ(i, s, s, s); }
   m.geometry.computeVertexNormals(); m.position.y = DY; head.add(m);
   for (const sd of [-1, 1]) { const t = new THREE.Mesh(new THREE.ConeGeometry(.02, .11, 7, 3, true), cloth); t.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(t.geometry.attributes.position.count * 3).fill(.8), 3)); t.position.set(sd * .014, .012, -.088); t.rotation.set(.18, 0, sd * .2 + Math.PI * 0); t.scale.z = .35; head.add(t); }
@@ -205,7 +221,7 @@ export function addBeard(P, color, o = {}) {
 }
 
 // ---- the head ---------------------------------------------------------------------------------------
-const FACE = { first: { style: 'back', eyes: 0x5d6a63 }, tobia: { eyes: 0x4b3a26 }, ines: { eyes: 0x4a3524 }, ottavio: { eyes: 0x6c7a80 }, anna: { eyes: 0x4d4430 }, dario: { eyes: 0x5f7480 }, sergio: { eyes: 0x4a3a2a }, marta: { eyes: 0x66724f }, pino: { eyes: 0x3f3020 }, gabri: { eyes: 0x5a6e62, fringe: true }, walter: { eyes: 0x5b6a70, style: 'tight' }, livia: { eyes: 0x6f8088 }, franco: { eyes: 0x3d2c1e }, don_remo: { eyes: 0x788489 }, the_widow: { eyes: 0x6a6f6a } };
+const FACE = { first: { style: 'back', eyes: 0x5d6a63 }, tobia: { eyes: 0x4b3a26 }, ines: { eyes: 0x4a3524 }, ottavio: { eyes: 0x6c7a80 }, anna: { eyes: 0x4d4430 }, dario: { eyes: 0x5f7480 }, sergio: { eyes: 0x4a3a2a, style: 'pushed' }, marta: { eyes: 0x66724f }, pino: { eyes: 0x3f3020 }, gabri: { eyes: 0x5a6e62, fringe: true }, walter: { eyes: 0x5b6a70, style: 'tight' }, livia: { eyes: 0x6f8088, style: 'tucked' }, franco: { eyes: 0x3d2c1e }, don_remo: { eyes: 0x788489 }, the_widow: { eyes: 0x6a6f6a } };
 export const skinOf = (P) => META && META.heads[P.headName] ? META.heads[P.headName].skin : null, skinRelief = () => common().nor;
 export function headFor(key, female) {
   if (!META) return null; if (META.heads[key]) return key;
@@ -254,4 +270,10 @@ export function moveEyes(P, target, dt, held = 0) {
   if (G.t < 0) { G.t = .35 + Math.random() * (held > .5 ? 1.6 : 2.6); const a = held > .5 ? .035 : .3; G.tx = (Math.random() - .5) * a * 2; G.ty = (Math.random() - .5) * a; }
   const x = (target ? (G.lx || 0) * held : 0) + G.tx, y = (target ? (G.ly || 0) * held : 0) + G.ty, k = Math.min(1, dt * 26); G.x += (x - G.x) * k; G.y += (y - G.y) * k;
   for (const e of P.eyes) e.rotation.set(G.y, G.x, 0);
+}
+// wet hair pushed off the face: what hangs in front of the brow goes to the temples and stays there
+export function wetHair(P, on) {
+  const m = P?.hairMesh; if (!m) return; const a = m.geometry.attributes.position, U = m.userData; if (!U.dry) U.dry = a.array.slice(); a.array.set(U.dry);
+  if (on) for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i) + DY, z = a.getZ(i); if (z < .015 || y > .205) continue; const d = clamp((.205 - y) / .03, 0, 1), s = x + .012 < 0 ? -1 : 1; a.setXYZ(i, x + (s * (.074 + Math.abs(x) * .12) - x) * d, a.getY(i), z + (Math.min(z, .035 + .02 * Math.sin(i)) - z) * d); }
+  a.needsUpdate = true;
 }

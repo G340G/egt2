@@ -6,7 +6,11 @@
 //   npm run test:path -- --until=ditch     stop once the ditch is done
 //   npm run test:path -- --busy       keep the house permanently busy while the
 //                                      two from the house should come to the ditch
+//   npm run test:path -- --idle       first sit in the house for 25 minutes of game time
+//   npm run test:path -- --watch      say every 20 seconds what it is waiting for
 //   npm run test:path -- --headed     watch it in a window
+//
+//   npm run test:path -- --profile=300  from 300 s of game time on, also say where the time goes
 //
 // What it does: serves the repository on a local static server, opens the game
 // in Chromium (Playwright) with ?test, and walks the one road to the record
@@ -26,13 +30,14 @@
 //
 // Speed: the page clock is driven by Playwright (page.clock), the WebGL draw is
 // skipped (the update loop still runs every frame) and frames are 40 ms, so the
-// whole chain takes about 8–15 minutes of real time instead of most of an hour.
+// whole chain takes about four minutes of real time instead of most of an hour.
 //
 // Offline: Three.js 0.160.0 is served from node_modules/three when it is
 // installed (npm install), otherwise it is fetched from jsDelivr as the game
 // does. Every other outside request (fonts, archival photos) is dropped.
 // =============================================================================
 import http from 'node:http';
+import { quietPointer } from './pointer.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -84,7 +89,7 @@ await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\//, r => {
   r.fulfill({ path: path.join(THREE_DIR, sub), contentType: 'text/javascript' });
 });
 await page.clock.install();
-await page.addInitScript(() => {
+await quietPointer(page); await page.addInitScript(() => {
   // 40 ms frames: the game caps a frame at 40 ms, so this is the most game time a frame can carry
   window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 40);
   window.cancelAnimationFrame = (h) => clearTimeout(h);
@@ -98,7 +103,9 @@ await page.evaluate((busy) => {
   const E = window.__epi, $ = (id) => document.getElementById(id);
   const draw = E.renderer.render;
   E.renderer.render = () => {};   // the update loop runs; only the draw is skipped
-  window.__draw = (on) => { E.renderer.render = on ? draw : () => {}; };
+  // and the page is not composited for nobody: no canvas, no moving interface (four times faster)
+  const still = document.createElement('style'); still.textContent = '#world{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important}'; document.head.appendChild(still);
+  window.__draw = (on) => { E.renderer.render = on ? draw : () => {}; still.disabled = !!on; };
   const zoneName = () => Object.entries(E.zones).find(([, z]) => z.group.visible)?.[0];
   const B = window.__bot = {
     answers: [], zone: zoneName,
@@ -169,6 +176,7 @@ const state = () => page.evaluate(() => window.__bot.state());
 class Stuck extends Error {}
 
 // let the game run, answering what opens, until the goal holds or the time (game seconds) runs out
+let beat = Date.now();
 async function until(label, goal, { max = 180, chunk = 500, endOk = false, quiet = false } = {}) {
   for (let s = 0, step = chunk; ; s += step / 1000) {
     if (await page.evaluate(goal)) { if (!quiet) console.log(`  ✓ ${label.padEnd(44)} ${stamp()}`); return; }
@@ -179,8 +187,11 @@ async function until(label, goal, { max = 180, chunk = 500, endOk = false, quiet
     // while a blow is coming the bot looks four times a second, like a person: an escape step is open for .8 s
     step = (await page.evaluate(() => !!window.__epi.peril.reflex && !window.__epi.peril.reflex.done)) ? Math.min(250, chunk) : chunk;
     await page.clock.runFor(step); gameT += step / 1000;
+    if (args.profile && Date.now() - beat > 20000 && gameT > +args.profile) { const c = await page.context().newCDPSession(page); await c.send('Profiler.enable'); await c.send('Profiler.start'); await page.clock.runFor(400); gameT += .4; const { profile } = await c.send('Profiler.stop'); await c.detach(); const dt = profile.timeDeltas, by = {}, nd = new Map(profile.nodes.map(n => [n.id, n])); profile.samples.forEach((id, i) => { const f = nd.get(id).callFrame, k = f.functionName + ' ' + f.url.split('/').pop() + ':' + (f.lineNumber + 1); by[k] = (by[k] || 0) + dt[i] / 1000; }); Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 14).forEach(([k, v]) => console.log('        ' + v.toFixed(0).padStart(6) + ' ms  ' + k)); }
+    if (args.watch && Date.now() - beat > 20000) { beat = Date.now(); console.log(`      … ${label}: ${stamp()} · ${JSON.stringify(await page.evaluate(() => { const E = window.__epi, q = (f) => { try { const v = f(); return typeof v === 'object' && v ? v.id ?? v.phase ?? v.type ?? '{}' : v; } catch (e) { return '?'; } }; return { zone: q(() => window.__bot.zone()), death: q(() => E.deaths().on), night: q(() => E.primoNight()), armed: q(() => E.tragedy.armed), act: q(() => E.tragedyBusy().input), busy: q(() => JSON.stringify(E.tragedyBusy())) }; }))}`); }
   }
 }
+
 const canAct = () => window.__epi.tragedyBusy().input && !window.__epi.WARD.inside;
 // press E on one thing, as often as it takes, until its goal holds
 async function task(label, zone, id, goal, { max = 120, tries = 6 } = {}) {
@@ -208,7 +219,12 @@ async function find(label, zone, id) {
 const clue = (c) => new Function(`return window.__epi.collected.has(${JSON.stringify(c)})`);
 const rite = (expr) => new Function(`const R = window.__epi.emptying().RITE; return !!(${expr});`);
 const inZone = (z) => new Function(`return window.__bot.zone() === ${JSON.stringify(z)}`);
-const door = (from, to) => task(`walk: ${from} → ${to}`, from, 'door_' + to, inZone(to));
+// through a door, and then a moment to look round, as a person does: what the house has ready for him happens on arrival
+async function door(from, to) {
+  await task(`walk: ${from} → ${to}`, from, 'door_' + to, inZone(to));
+  await page.evaluate(() => { window.__bot.calm = 0; });
+  await until(`(looking round: ${to})`, () => { const q = window.__epi.tragedyBusy(), B = window.__bot, on = q.input && !q.lines && !q.scene; B.calm = on ? (B.calm || 0) + 1 : 0; return B.calm > 5; }, { max: 40, quiet: true }).catch(e => { if (/ended/.test(e.message)) throw e; });
+}
 const atTable = () => page.evaluate(() => window.__bot.atTable());
 const section = (t) => console.log(`\n${t}`);
 
@@ -225,6 +241,9 @@ async function run() {
   await find('clue: the tuning fork', 'home', 'fork');
   await find('clue: the carved beam', 'home', 'beam');
 
+  // --idle: twenty-five minutes of doing nothing in the house. The deaths he is owed must still be there afterwards
+  if (args.idle) { const t0 = gameT; await until('twenty-five minutes of sitting about', new Function(`return (window.__idle = (window.__idle || 0) + 1) > ${25 * 60}`), { max: 1600, chunk: 1000 }); console.log('      · meanwhile: ' + await page.evaluate(() => window.__epi.tragedy.log.map(a => a.slice(0, 2).join(' ')).join(', '))); }
+
   section('THE KNIFE AND THE TAPE');
   await atTable();
   await until('Dario sets the recorder on the table', rite('R.game || R.gameDone'), { max: 300, chunk: 1000 });
@@ -234,6 +253,9 @@ async function run() {
   section('THE NIGHT HE WENT OUT FOR A SMOKE');
   await page.evaluate(() => { window.__bot.prefer = /^“Ask /; });   // name somebody: the house turns on them, not on the bot
   await until('Il Primo goes out for a smoke', flag('primo-gone'), { max: 400, chunk: 1000 });
+  // somebody else is spoken to while it is being asked, which empties the queue of lines: it must be asked again
+  await until('"where is he?" is asked', () => window.__epi.vanishing().V.phase !== 'before', { max: 150 });
+  await page.evaluate(() => { if (!window.__epi.storyFlags.has('doubt-answered')) window.__epi.clearLines(); });
   await until('"where is he?" is answered', flag('doubt-answered'), { max: 150, chunk: 1000 });
 
   section('ACT II — THE ROAD, THE CHURCH, THE WIDOW');
@@ -266,6 +288,10 @@ async function run() {
   await door('cellar', 'home');
   await door('home', 'road');
 
+  section('KILLED, AND BACK');
+  await opensHisEyes('a hand in the house', () => { const S = window.__epi.society(), k = ['walter', 'dario', 'franco', 'livia'].find(k => S.ext.alive(k)); S._kill(k, 'hands'); });
+  await opensHisEyes('an accident', () => window.__epi.triggerDeath('THE TEST', 'He stopped.'));
+
   section('THE DITCH');
   await task('look into the water by the white stake', 'road', 'canal-rope', rite('R.ropeFound'));
   await until('the paper on the rope is read', rite('R.ditch'), { max: 120 });
@@ -275,7 +301,7 @@ async function run() {
   if (UNTIL === 'ditch') return;
 
   section('THE HOSPITAL (THE CAR)');
-  await door('road', 'home');
+  await task('walk: road → home', 'road', 'door_home', inZone('home'));
   // v68: Walter starts to say something, and the question is lost behind another one. He must answer again
   if (await page.evaluate(() => window.__epi.society().ext.alive('walter') && !window.__epi.society()._req.active && !window.__epi.society()._req.reqs.walter)) {
     await page.evaluate(() => { const S = window.__epi.society(); S._req.reqs.walter = { state: 'beckon' }; S._startTalk('walter'); window.__epi.clearLines(); });
@@ -298,6 +324,22 @@ async function run() {
   await door('road', 'abattoir');
   await find('clue: Il Primo’s ledger (tonight)', 'abattoir', 'butcher-ledger');
   await door('abattoir', 'road');
+  // v70: the church windows are lit, and nobody said anything about a service
+  await until('from the road, the church windows are lit', flag('service-lit'), { max: 20 });
+  // whoever hurries straight home: the table waits for the service
+  await task('walk: road → home (in a hurry)', 'road', 'door_home', inZone('home')); await atTable();
+  { await until('seventy seconds at the table', new Function('return (window.__hurry = (window.__hurry || 0) + 1) > 140'), { max: 90 }); }
+  if (await page.evaluate(rite('R.plugs || R.plugsDone'))) throw new Stuck('the earplugs began before the service');
+  await door('home', 'road');
+  await door('road', 'church');
+  await until('the service, whoever is left to hold it', flag('service-seen'), { max: 90 });
+  await until('and he can leave', canAct, { max: 120, chunk: 1000 });
+  await door('church', 'road');
+  await until('the church comes down behind him', flag('church-collapsed'), { max: 60 });
+  await until('three of the others’ deaths have been seen', () => window.__epi.tragedy.witnessed >= 3, { max: 90 }).catch(() => {});
+  const T = await page.evaluate(() => { const t = window.__epi.tragedy; return { witnessed: t.witnessed, log: t.log }; });
+  console.log('      · the deaths: ' + T.log.map(([m, id, z]) => `${id} (${m}, ${z})`).join(', '));
+  if (T.witnessed < 3) throw new Stuck(`only ${T.witnessed} of the others’ deaths were seen; a playthrough must show three at least`);
   await door('road', 'home');
   await atTable();
   await page.evaluate(() => { window.__bot.prefer = /^“Ask |leave them out/i; });
@@ -307,6 +349,25 @@ async function run() {
   await task('listen to the White', 'cellar', 'listen', flag('listened-to-white'));
   await until('an ending', () => !!window.__bot.state().ended, { max: 400, chunk: 1000, endOk: true });
   const st = await state(); if (st.ended !== 'ending') throw new Stuck(`expected an ending, got ${st.ended}`);
+}
+
+// v70: killed, and then not: the button under a death puts him back on the porch with nothing undone
+async function opensHisEyes(label, how) {
+  const before = await page.evaluate(() => ({ clues: window.__epi.collected.size, flags: window.__epi.storyFlags.size }));
+  await page.evaluate(how); await until(`${label}: he is dead`, () => !!window.__bot.state().ended, { max: 90, endOk: true });
+  await page.clock.runFor(3000); gameT += 3;
+  const id = await page.evaluate(() => { const b = ['cometo-death', 'cometo-ending'].map(i => document.getElementById(i)).find(b => b.style.display !== 'none' && b.closest('.active')); return b?.id; });
+  if (!id) throw new Stuck(`${label}: no way back is offered`);
+  // with the mouse, on an ordinary screen: a button that cannot be reached is not a button
+  await page.setViewportSize({ width: 1280, height: 720 }); const box = await page.evaluate((id) => { const b = document.getElementById(id), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: r.x + r.width / 2, y: r.y + r.height / 2, on: b === e || b.contains(e), h: innerHeight }; }, id);
+  if (!box.on || box.y > box.h - 10) throw new Stuck(`${label}: the button is off the screen or covered (${JSON.stringify(box)})`);
+  await page.mouse.click(box.x, box.y); await page.setViewportSize({ width: 640, height: 360 });
+  await until(`${label}: he opens his eyes on the porch`, () => !window.__bot.state().ended && window.__bot.zone() === 'road' && window.__epi.tragedyBusy().input, { max: 60, endOk: true });
+  const now = await page.evaluate(() => { const E = window.__epi, S = E.society(); return { clues: E.collected.size, flags: E.storyFlags.size, hunted: !!S.S.ending || !!E.peril.reflex, V: S._req.scene || null }; });
+  if (now.clues < before.clues || now.flags < before.flags) throw new Stuck(`${label}: something was undone (${JSON.stringify([before, now])})`);
+  if (now.hunted) throw new Stuck(`${label}: he is still being killed`);
+  const a = await page.evaluate(() => { const p = window.__epi.playerAnchor.position; return [p.x, p.z]; }); await page.keyboard.down('KeyS'); await page.clock.runFor(1200); await page.keyboard.up('KeyS');
+  const b = await page.evaluate(() => { const p = window.__epi.playerAnchor.position; return [p.x, p.z]; }); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < .3) throw new Stuck(`${label}: he cannot walk away`);
 }
 
 async function finish(code) { await browser.close().catch(() => {}); server.close(); process.exit(code); }
@@ -320,7 +381,7 @@ try {
   await finish(errs.length ? 1 : 0);
 } catch (e) {
   const st = await state().catch(() => null);
-  console.log(`\nFAIL — ${e.message}`);
+  console.log(`\nFAIL — ${e.message}`); console.log('  deaths:    ' + await page.evaluate(() => JSON.stringify(window.__epi.tragedy.log)).catch(() => '?'));
   if (st) console.log(`  where:     ${st.zone}\n  objective: ${st.objective}\n  ditch: ${st.ditch} · hospital: ${st.hospital} · free to act: ${st.input}\n  flags:     ${st.flags.join(' ')}`);
   console.log('  the house: ' + await page.evaluate(() => { const S = window.__epi.society(), R = S._req, E = window.__epi.emptying().RITE; return JSON.stringify({ busy: S.ext.busy(), grave: S.ext.grave?.(), active: R.active, scene: R.scene, priv: R.priv?.phase, kissing: R.kissing, intruder: R.intruder?.phase, feud: R.feud?.phase, gather: !!S.S.gather.active, ui: S.S.ui?.title, plugs: E.plugs?.phase, canalSeen: E.canalSeen, canalTold: E.canalTold, people: S.ext.present().map(q => q.key) }); }).catch(e => e.message));
   if (pageErrors.length) console.log('  page errors:\n    ' + [...new Set(pageErrors)].slice(0, 10).join('\n    '));

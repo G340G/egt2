@@ -39,6 +39,7 @@ export function raiseNave(z, G) {
   const rect = (x0, y0, x1, y1) => { const s = new THREE.Shape(); s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0, y1); s.closePath(); return s; };
 
   // the glass: grey and green quarries, a few reds, dirt in the leads, one night behind all of them
+  TEX.wash = wash;
   const pane = (seed) => canvasTex(256, 512, (c, w, h) => { let st = seed * 977 + 13; const r = () => ((st = (st * 9301 + 49297) % 233280) / 233280);
     c.fillStyle = '#0a0c0e'; c.fillRect(0, 0, w, h); const S = 32;
     for (let y = -S; y < h + S; y += S) for (let x = -S; x < w + S; x += S) { const v = r(), o = (y / S & 1) * S / 2, f = .45 + r() * .55 * (1 - y / h * .45); c.fillStyle = v < .06 ? '#050505' : v < .13 ? `rgb(${120 * f | 0},${26 * f | 0},${20 * f | 0})` : v < .2 ? `rgb(${150 * f | 0},${112 * f | 0},${50 * f | 0})` : `rgb(${88 * f | 0},${112 * f | 0},${124 * f | 0})`;
@@ -55,7 +56,11 @@ export function raiseNave(z, G) {
 
   // the arcade: pointed arches on clustered piers, and above them the wall with its small round lights
   for (const s of [-1, 1]) {
-    const S = rect(-12, -.6, 17, 11.3); for (let i = 0; i < 5; i++) { const c = -(B[i] + B[i + 1]) / 2, half = Math.abs(B[i] - B[i + 1]) / 2 - .42; S.holes.push(lancet(c, -.01, N.aSpring, half, 2.75)); S.holes.push(circle(c, 8.75, .72)); }
+    // the wall stands on the arches, and the arches on the piers: nothing of it comes down to the floor but the two ends
+    const S = new THREE.Shape(), bays = []; for (let i = 0; i < 5; i++) bays.push([-(B[i] + B[i + 1]) / 2, Math.abs(B[i] - B[i + 1]) / 2 - .42]); bays.sort((a, b) => a[0] - b[0]);
+    S.moveTo(-12, -.6); S.lineTo(bays[0][0] - bays[0][1], -.6);
+    for (const [c, half] of bays) { for (const v of lancet(c, N.aSpring - .01, N.aSpring, half, 2.75).getPoints(16).filter(v => v.y >= N.aSpring - .002).sort((a, b) => a.x - b.x)) S.lineTo(v.x, v.y); S.holes.push(circle(c, 8.75, .72)); }
+    S.lineTo(bays[4][0] + bays[4][1], -.6); S.lineTo(17, -.6); S.lineTo(17, 11.3); S.lineTo(-12, 11.3); S.closePath();
     const w = wall(S, .62, lime); w.rotation.y = Math.PI / 2; w.position.set(s * N.px - .31, 0, 0); g.add(w);
     for (let i = 0; i < 5; i++) { const c = (B[i] + B[i + 1]) / 2, half = Math.abs(B[i] - B[i + 1]) / 2 - .42;
       for (const off of [-.33, .33]) put(new THREE.TubeGeometry(new Rib(0, half + .06, N.aSpring, 2.83), 28, .1, 7), red, s * N.px + off, 0, c);
@@ -116,6 +121,18 @@ export function raiseNave(z, G) {
   { const m = mat(0xffffff, .95, { map: saints }); m.transparent = true; m.polygonOffset = true; m.polygonOffsetFactor = -2; put(new THREE.PlaneGeometry(10.2, 2.1), m, 0, 2.2, -16.73, false); }
   look(z.group, 3.9, 1.7, -16.3, 'The painted saints', 'Fourteen niches, thirteen saints. The faces have been taken off with a hammer, one by one, patiently. The fourteenth is smooth new plaster. It is still damp.', 2.4);
 
+  // the altar they use: a block of the same stone as the piers, cut with blind arches, on one step; the cloth is always clean
+  { const z0 = -12, W2 = 1.62; put(new THREE.BoxGeometry(4.6, .1, 2.1), pale, 0, .05, z0); put(new THREE.BoxGeometry(W2 * 2, .16, 1.18), pale, 0, .18, z0); put(new THREE.BoxGeometry(W2 * 2 - .22, .68, .98), pale, 0, .58, z0); put(new THREE.BoxGeometry(W2 * 2 + .06, .15, 1.24), pale, 0, .995, z0);
+    for (let k = 0; k < 7; k++) { const x = -1.32 + k * .44, a = put(new THREE.TubeGeometry(new Rib(.17, 0, .62, .17), 14, .022, 5), pale, x, 0, z0 + .5, false); a.castShadow = true; for (const s of [-1, 1]) put(new THREE.CylinderGeometry(.022, .022, .36, 7), pale, x + s * .17, .44, z0 + .5); const q = put(new THREE.PlaneGeometry(.31, .46), M.black, x, .5, z0 + .494, false); q.receiveShadow = false; }
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const x = s * (.62 + k * .4), h = .5 - k * .07, brass = mat(0x8a6a34, .42, { metalness: .75 }), wax = mat(0xe0d7bd, .6), zz = z0 - .42; put(new THREE.LatheGeometry([[0, 0], [.085, 0], [.08, .03], [.03, .06], [.018, .14], [.034, .19], [.016, .24], [.014, h - .05], [.045, h - .02], [.045, h], [0, h]].map(p => new THREE.Vector2(...p)), 14), brass, x, 1.07, zz); put(new THREE.CylinderGeometry(.017, .02, .3 - k * .06, 8), wax, x, 1.07 + h + .15 - k * .03, zz);
+      if (k !== (s > 0 ? 1 : 2)) { const f = put(new THREE.SphereGeometry(.013, 6, 5), new THREE.MeshStandardMaterial({ color: 0x221a10, emissive: 0xffa24a, emissiveIntensity: 3.4 }), x, 1.07 + h + .335 - k * .06, zz, false); f.scale.y = 2.2; } }
+    const l = new THREE.PointLight(0xffd6a4, 17, 8, 1.6); l.position.set(0, 2.15, z0 + .5); g.add(l); G.flicker({ light: l, base: 17, flicker: .06, phase: 1.3 }); }
+  // the confessional: a box of black oak with a shut door, and a lattice where the voice comes out. It is empty inside, and it is not deep
+  { const x = 6.5, zz = -9.35, W2 = .72, H = 2.35, oak = M.darkWood; for (const s of [-1, 1]) { put(G.box(.1, H, .1), oak, x + s * W2, H / 2, zz); put(G.box(.06, H, 1.1), oak, x + s * W2, H / 2, zz - .55); put(new THREE.ConeGeometry(.07, .3, 4), oak, x + s * W2, H + .2, zz); } put(G.box(W2 * 2, H, .06), oak, x, H / 2, zz - 1.1); put(G.box(W2 * 2 + .16, .1, 1.25), oak, x, H + .03, zz - .52);
+    put(G.box(W2 * 2 - .1, 1.1, .05), oak, x, .57, zz); put(G.box(W2 * 2 - .1, .42, .05), oak, x, 2.11, zz); for (const s of [-1, 1]) put(G.box(.26, .8, .05), oak, x + s * .54, 1.5, zz); for (let k = 0; k < 4; k++) put(G.box(.22, .82, .03), M.wood, x - .45 + k * .3, .57, zz + .035);
+    put(new THREE.TubeGeometry(new Rib(.42, 0, 1.92, .36), 18, .026, 6), M.wood, x, 0, zz + .05); for (let k = -5; k <= 5; k++) for (const s of [-1, 1]) { const c0 = k * .155, lo = Math.max(-.41, c0 - .4), hi = Math.min(.41, c0 + .4); if (hi - lo < .02) continue; const m = (lo + hi) / 2, a = put(new THREE.CylinderGeometry(.0085, .0085, (hi - lo) * Math.SQRT2, 5), oak, x + m, 1.5 + s * (m - c0), zz + s * .009, false); a.rotation.z = -s * Math.PI / 4; }
+    z.solids.push({ minX: 5.7, maxX: 7.3, minZ: -10.5, maxZ: -9.25 }); }
+
   // pews: boards on carved ends, the backs worn by hands
   for (let row = 0; row < 5; row++) for (const s of [-1, 1]) { const x = s * 3.35, zz = 5 - row * 3.7, w = 2.35, E = new THREE.Shape(); E.moveTo(-.3, 0); E.lineTo(.27, 0); E.lineTo(.27, .46); E.quadraticCurveTo(.12, .56, -.13, .6); E.lineTo(-.2, 1.0); E.quadraticCurveTo(-.27, 1.13, -.34, 1.0); E.lineTo(-.3, 0);
     for (const k of [-1, 1]) { const e = put(new THREE.ExtrudeGeometry(E, { depth: .055, bevelEnabled: true, bevelSize: .01, bevelThickness: .01, bevelSegments: 1 }), M.darkWood, x + k * w / 2 - .03, 0, zz); e.rotation.y = Math.PI / 2; const c = put(new THREE.TorusGeometry(.085, .014, 5, 16), M.wood, x + k * (w / 2 + .035), .74, zz + .2, false); c.rotation.y = Math.PI / 2; c.visible = false; }
@@ -137,14 +154,16 @@ export function raiseNave(z, G) {
   const sixth = veiled(7.75, 9.1, 1.74, 6, false); sixth.rotation.y = -2.1; sixth.visible = false; sixth.userData.noBatch = true;
 
   // water on the floor under the break in the vault, with rubble; candles that somebody keeps
-  const wet = mat(0x14110e, .06, { metalness: .2 }); wet.transparent = true; wet.opacity = .82; for (const [x, zz, r, e] of [[1.9, -1.6, .85, 1.6], [2.8, -.7, .4, 1.2], [-6.6, 6.7, .7, 1.4]]) { const o = put(new THREE.CircleGeometry(r, 26), wet, x, .026, zz, false); o.rotation.x = -Math.PI / 2; o.scale.y = e; }
+  // rain that came through the vault: thin, uneven, and mostly the reflection of something else
+  const wet = mat(0x1b1a19, .05, { metalness: .35 }); wet.transparent = true; wet.opacity = .5; wet.depthWrite = false;
+  for (const [x, zz, r, e] of [[1.9, -1.6, .85, 1.5], [2.8, -.7, .4, 1.2], [-6.6, 6.7, .7, 1.4]]) { const sh = new THREE.Shape(); for (let k = 0; k <= 60; k++) { const a = k / 60 * Math.PI * 2, q = r * (.72 + .16 * Math.sin(a * 2 + x) + .11 * Math.sin(a * 5 + zz * 3) + .07 * Math.sin(a * 9 + x * 4)); sh[k ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q * e); } const o = put(new THREE.ShapeGeometry(sh), wet, x, .026, zz, false); o.rotation.x = -Math.PI / 2; }
   for (let i = 0; i < 16; i++) { const a = i * 2.4, d = .2 + (i * 37 % 17) / 17 * .9, o = put(new THREE.DodecahedronGeometry(.05 + (i * 13 % 7) * .018, 0), i % 3 ? brick : lime, 4.1 + Math.cos(a) * d * .6, .05, -2.5 + Math.sin(a) * d); o.rotation.set(i, i * 2, 0); }
   { const x = 7.7, zz = .55, iron = lead, fl = new THREE.MeshStandardMaterial({ color: 0x221a10, emissive: 0xffa24a, emissiveIntensity: 3.2 }), wax = mat(0xd9cfb4, .6); put(new THREE.BoxGeometry(.9, .04, .5), iron, x, .92, zz); for (const [a, b] of [[-.4, -.2], [.4, -.2], [-.4, .2], [.4, .2]]) put(new THREE.CylinderGeometry(.014, .014, .92, 6), iron, x + a, .46, zz + b); for (let k = 0; k < 13; k++) { const h = .05 + (k * 29 % 11) * .012, cx = x - .36 + (k % 5) * .18, cz = zz - .15 + (k / 5 | 0) * .15; put(new THREE.CylinderGeometry(.018, .02, h, 8), wax, cx, .94 + h / 2, cz, false); if (k % 3 !== 1) { const f = put(new THREE.SphereGeometry(.012, 6, 5), fl, cx, .965 + h, cz, false); f.scale.y = 2.2; } } z.solids.push({ minX: x - .5, maxX: x + .5, minZ: zz - .3, maxZ: zz + .3 });
     const l = new THREE.PointLight(0xffbf86, 15, 9, 1.7); l.position.set(x - .1, 1.25, zz); g.add(l); G.flicker({ light: l, base: 15, flicker: .13, bulb: fl, phase: 2.2 }); }
   // the corona over the nave: a wheel of iron on a chain, most of its candles out
   { const y = 4.3, zz = .4; put(new THREE.TorusGeometry(1.0, .03, 6, 40), lead, 0, y, zz).rotation.x = Math.PI / 2; for (let k = 0; k < 3; k++) { const a = k * 2.094, p = new THREE.CatmullRomCurve3([new THREE.Vector3(Math.cos(a), y, zz + Math.sin(a)), new THREE.Vector3(0, y + 1.5, zz)]); put(new THREE.TubeGeometry(p, 1, .01, 4), lead, 0, 0, 0, false); } put(new THREE.CylinderGeometry(.012, .012, 5.3, 5), lead, 0, y + 4.1, zz, false);
     const fl = new THREE.MeshStandardMaterial({ color: 0x221a10, emissive: 0xffa24a, emissiveIntensity: 3 }), wax = mat(0xd9cfb4, .6); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, x = Math.cos(a), q = zz + Math.sin(a); put(new THREE.CylinderGeometry(.02, .022, .16, 7), wax, x, y + .1, q, false); if ([0, 1, 5, 6, 10].includes(k)) { const f = put(new THREE.SphereGeometry(.014, 6, 5), fl, x, y + .21, q, false); f.scale.y = 2.2; } }
-    const l = new THREE.PointLight(0xffd0a0, 62, 19, 1.55); l.position.set(0, y - .15, zz); g.add(l); G.flicker({ light: l, base: 62, flicker: .07, bulb: fl, phase: 4.1 }); }
+    const l = new THREE.PointLight(0xffdcbc, 62, 19, 1.55); l.position.set(0, y - .15, zz); g.add(l); G.flicker({ light: l, base: 62, flicker: .07, bulb: fl, phase: 4.1 }); }
   // the night outside: cold, from the clear side, and it does not reach the floor of the other aisle
   const moon = new THREE.SpotLight(0xa9bfd0, 620, 36, .62, .7, 1.25); moon.position.set(0, 9.8, -16.2); moon.target.position.set(0, 0, -3.5); g.add(moon, moon.target);
   const west = new THREE.PointLight(0x96adbe, 60, 19, 1.5); west.position.set(-3, 8.6, 5.6); g.add(west); const east = new THREE.PointLight(0x96adbe, 52, 18, 1.5); east.position.set(3, 8.6, -7.4); g.add(east);
@@ -153,4 +172,27 @@ export function raiseNave(z, G) {
   // the candles at the altar reach the painted wall
   { const l = new THREE.PointLight(0xffc890, 26, 11, 1.5); l.position.set(0, 2.6, -13.6); g.add(l); G.flicker({ light: l, base: 26, flicker: .08, phase: .7 }); }
   z.nave = { group: g, covered, sixth, moon, glasses }; return z.nave;
+}
+
+// v70 — THE SIXTH. Five statues stand under sheets along the aisles. When Tobia has spoken to the priest and gone up
+// towards the altar there is a sixth, by the door, without a plinth. It only ever moves when he is not looking, it
+// never runs, and it never touches him. When the candles are lit there is a sheet on the floor.
+export function createSixth(z, G) {
+  const N = z.nave, o = N.sixth, THREE = G.THREE, W = [[7.75, 9.1], [7.3, 5.9], [6.7, 2.6], [5.0, .3], [2.0, 1.2], [.55, -1.5], [.35, -4.4], [-.4, -7.1]], S = { k: -1, cool: 0, away: 0, over: false, item: null }, v = new THREE.Vector3(), f = new THREE.Vector3(), e = new THREE.Vector3();
+  const seen = (x, zz) => { G.camera.getWorldPosition(e); G.camera.getWorldDirection(f); v.set(x - e.x, 1.1 - e.y, zz - e.z); const d = v.length(); return d < .1 || v.dot(f) / d > .42; };
+  const mark = (x, zz) => { if (!S.item) S.item = G.look(z.group, x, 1.1, zz, 'A statue under a sheet', '', 2.1); S.item.point.set(x, 1.1, zz); };
+  function put(k) { S.k = k; const [x, zz] = W[k], p = G.pos(); o.visible = true; o.position.set(x, 0, zz); o.rotation.y = Math.atan2(p.x - x, p.z - zz); mark(x, zz); S.item.text = k < 3 ? 'The others are on plinths. This one is standing on the floor. The hem of the sheet is wet.' : 'You stand in front of it and hold your breath. Under the sheet, so does somebody else.'; if (k) G.sound(k / W.length); }
+  function heap() {   // nobody in it
+    const [x, zz] = W[Math.max(0, S.k)], geo = new THREE.PlaneGeometry(1.7, 1.5, 72, 64); geo.rotateX(-Math.PI / 2);
+    // cloth that fell straight down: rings of folds around where the head was, a long side trailing off
+    const p = geo.attributes.position, fold = (v) => 1 - Math.abs(Math.sin(v)); for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getZ(i), an = Math.atan2(b, a), r = Math.hypot(a, b), n = Math.sin(a * 5.1 + 1.7) * .5 + Math.sin(b * 4.3 - a * 2.2) * .5, k = Math.max(0, 1 - r / .85);
+      const sq = .5 + .16 * n + r * .12, h1 = fold(r * 17 + n * 2.4 + an * 1.0) * .075, h2 = fold(a * 7 - b * 11 + n * 3) * .06, h3 = fold(b * 19 + a * 6 + n * 2) * .022;
+      p.setXYZ(i, a * sq + .05 * Math.sin(b * 6) + Math.max(0, a - .45) * .5, .012 + (h1 + h2) * (.25 + k * 1.15) + h3 * (.35 + k) + k * k * .06, b * sq + .06 * Math.sin(a * 5 + 1)); } geo.computeVertexNormals();
+    const h = new THREE.Mesh(geo, o.isMesh ? o.material : (() => { let m = null; o.traverse(q => { if (!m && q.isMesh) m = q.material; }); return m; })()); h.position.set(x, 0, zz); h.castShadow = h.receiveShadow = true; z.group.add(h); o.visible = false; S.over = true; mark(x, zz); S.item.title = 'A sheet on the floor'; S.item.point.y = .3; S.item.text = 'It is still warm where a face would have been. You count the statues along the walls. Five. You count them again.';
+  }
+  return { S, put, heap, tick(dt) {
+    if (S.over || G.busy()) return; const p = G.pos(), up = p.z < -4.2, now = S.k >= 0 && seen(...W[S.k]); S.cool -= dt; S.away = now ? 0 : S.away + dt;
+    if (G.done()) { if (S.k >= 0 && !now && S.away > .6) heap(); return; }
+    if (!G.ready() || S.cool > 0 || S.away < .5) return; const n = S.k + 1; if (n >= W.length || (n === 0 && !up)) return; const [x, zz] = W[n]; if (seen(x, zz) || Math.hypot(p.x - x, p.z - zz) < 2.3) return; put(n); S.cool = n < 2 ? 12 : 7;
+  } };
 }
