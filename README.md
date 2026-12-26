@@ -42,6 +42,10 @@ The world uses recognisable objects rather than generic display blocks wherever 
 
 The four slaughterhouse forms are sculptural and stylised rather than anatomically graphic. The game's visual language is intentionally degraded: film grain, brief flash images, worn materials, fog, unstable light, and a camera that sometimes behaves like an observer rather than a neutral first-person view.
 
+## Version 71.1
+
+**Fixed: the game froze after drowning at the ditch.** If the two held Tobia under and he then opened his eyes on the porch, the keys never answered again and the murky water stayed on the screen. However the ditch ends, everything that belonged to it is now undone in one place. `npm run test:drowned` drowns him, wakes him and makes him walk.
+
 ## Version 71 — nebbia
 
 **Fixed: red and green specks on the road and round the lamps.** Browsers that protect against fingerprinting change the pixels of a canvas by one, and some turn 255 into 0: every glow in the game came out full of coloured holes. The glows are now worked out in numbers, and in those browsers every other canvas is mended before it reaches the graphics card (`js/clean.js`). `tests/photograph.mjs --scramble` behaves like such a browser.
